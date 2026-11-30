@@ -1080,6 +1080,15 @@
             }
 
             // ============ 自动读取 latest_record.txt ============
+            // 页面开着时定时心跳，页面关掉后服务空闲超时会自动退出、释放端口
+            let heartbeatTimer = null;
+            function startHeartbeat() {
+                if (heartbeatTimer) return;
+                heartbeatTimer = setInterval(function () {
+                    fetch('__ping?t=' + Date.now(), { cache: 'no-store' }).catch(function () { });
+                }, 45000);
+            }
+
             function autoLoadRecord() {
                 const hintTitle = dropZone.querySelector('h2');
                 const hintText = dropZone.querySelector('p');
@@ -1093,6 +1102,7 @@
                     })
                     .then(function (text) {
                         renderContent(text);
+                        startHeartbeat();
                     })
                     .catch(function (err) {
                         // file:// 下浏览器禁止网页读取本地文件，退回手动选择

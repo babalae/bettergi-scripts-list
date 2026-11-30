@@ -1,4 +1,4 @@
-﻿param([switch]$NoOpen, [int]$IdleMinutes = 480)
+﻿param([switch]$NoOpen, [int]$IdleMinutes = 2)
 
 # 在脚本所在目录启动一个只监听本机的静态服务，网页通过 http 打开后即可直接读取 latest_record.txt
 $ErrorActionPreference = 'Stop'
@@ -68,6 +68,18 @@ try {
         try {
             $ctx = $task.Result
             $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
+
+            # 页面开着时每 45 秒发一次心跳；页面关掉后心跳停止，服务空闲超时自动退出
+            if ($path -eq '/__ping') {
+                $resp = $ctx.Response
+                $resp.ContentType = 'text/plain; charset=utf-8'
+                $resp.Headers.Add('Cache-Control', 'no-store')
+                $body = [Text.Encoding]::UTF8.GetBytes('ok')
+                $resp.OutputStream.Write($body, 0, $body.Length)
+                $resp.OutputStream.Close()
+                continue
+            }
+
             if ($path -eq '/' -or $path -eq '') {
                 $file = $page.FullName
             } else {
