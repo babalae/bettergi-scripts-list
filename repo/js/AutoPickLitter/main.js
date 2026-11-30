@@ -21,7 +21,8 @@ let recordsTime = {
     "turntableTime": false,     // 转盘任务冷却状态
     "todayLuckTime": false,     // 每日运势领取冷却状态
     "sweetStatueTime": false,   // 糖雕奖励领取冷却状态
-    "iceCreamTime": false       // 甜筒奖励领取冷却状态
+    "iceCreamTime": false,       // 甜筒奖励领取冷却状态
+    "snacksTime": false         // 茶点盒子领取冷却状态
 };
 
 /* ==================== 纳塔六枚龙蛋采集点位坐标 ==================== */
@@ -235,6 +236,7 @@ async function readAndInitRecord() {
         lastTodayLuckTime: new Date("1970-01-01 20:00:00"),     // 上次运势领取时间
         lastSweetStatueTime: new Date("1970-01-01 20:00:00"),   // 上次糖雕领取时间
         lastIceCreamTime: new Date("1970-01-01 20:00:00"),      // 上次甜筒领取时间
+        lastSnacksTime: new Date("1970-01-01 20:00:00"),        // 上次茶点领取时间
         lastDragonEggsNum: "【山之血：0，飞澜鲨鲨：0，圣龙君临：0，太阳的轰鸣：0，献给小酒杯：0，菲耶蒂娜：0】",
         records: new Array(51).fill(""), // 历史事件记录缓存数组
     };
@@ -268,6 +270,7 @@ async function readAndInitRecord() {
         parseTime(line, "上次领菜时间:", "lastTodayLuckTime");
         parseTime(line, "上次领糖时间:", "lastSweetStatueTime");
         parseTime(line, "上次甜筒时间:", "lastIceCreamTime");
+        parseTime(line, "上次茶点时间:", "lastSnacksTime");
 
         // 解析存档内龙蛋背包数量信息
         if (line.startsWith("背包龙蛋数目:")) {
@@ -287,6 +290,8 @@ async function readAndInitRecord() {
             record.records[recordIndex++] = line;
         } else if (line.startsWith("转盘的运势: ") && recordIndex < record.records.length)  {
             record.records[recordIndex++] = line;
+        } else if (line.startsWith("获得的茶点: ") && recordIndex < record.records.length){
+            record.records[recordIndex++] = line;
         }
     }
 
@@ -303,6 +308,7 @@ async function readAndInitRecord() {
     checkRefreshTime('todayLuck', 'lastTodayLuckTime', '收获');
     checkRefreshTime('sweetStatue', 'lastSweetStatueTime', '糖雕');
     checkRefreshTime('iceCream', 'lastIceCreamTime', '甜筒');
+    checkRefreshTime('snacks', 'lastSnacksTime', '茶点');
 }
 
 /* ==================== 通用文本时间解析函数 ==================== */
@@ -423,6 +429,7 @@ async function writeRecord() {
         `上次领菜时间: ${formatDateTime(record.lastTodayLuckTime)}`,
         `上次领糖时间: ${formatDateTime(record.lastSweetStatueTime)}`,
         `上次甜筒时间: ${formatDateTime(record.lastIceCreamTime)}`,
+        `上次茶点时间: ${formatDateTime(record.lastSnacksTime)}`,
         `背包龙蛋数目: ${record.lastDragonEggsNum}`,
         ...record.records.filter(Boolean) // 过滤空记录，仅保存有效历史数据
     ];
@@ -919,7 +926,8 @@ function toJsArray(csList) {
         toJsArray(settings.turntable),
         toJsArray(settings.todayLuck),
         toJsArray(settings.sweetStatue),
-        toJsArray(settings.iceCream)
+        toJsArray(settings.iceCream),
+        toJsArray(settings.snacks)
     ];
     // 全部数组长度都是0
     if (!checkList.some(arr => arr.length > 0)) {
@@ -1031,7 +1039,7 @@ function toJsArray(csList) {
                 await genshin.returnMainUi();
             };
         } else {
-            log.error(`识别图像时发生异常: ${error.message}`);
+            log.error(`识别图像时发生异常`);
         };
         record.lastSticksTime = new Date();
         await writeRecord();
@@ -1118,13 +1126,14 @@ function toJsArray(csList) {
                         // 识别御神签
                         let yuShenQian = await findImgIcon("assets/RecognitionObject/YuShenQianHalf.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                         if (yuShenQian.success) {
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(yuShenQian.coordinates[0], yuShenQian.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
+                            await sleep(700);
+                            keyDown("VK_MENU");
+                            await sleep(700);
+                            moveMouseTo(yuShenQian.coordinates[0], yuShenQian.coordinates[1]);
+                            leftButtonClick();
+                            await sleep(800);
+                            keyUp("VK_MENU");
+                            await sleep(1000);
                             break;
                         };
                         if ( scroll != 0) {
@@ -1229,7 +1238,7 @@ function toJsArray(csList) {
                 await writeRecord();//修改记录文件
             };
         } else {
-            log.error(`识别图像时发生异常: ${error.message}`);
+            log.error(`识别图像时发生异常`);
         };
         record.lastLotsTime = new Date();
         await writeRecord();
@@ -1288,7 +1297,7 @@ function toJsArray(csList) {
                     await sleep(1500);
                 };
             } else {
-                log.error(`识别图像时发生异常: ${error.message}`);
+                log.error(`识别图像时发生异常`);
             };
         };
         record.lastConchsTime = new Date();
@@ -1334,7 +1343,7 @@ function toJsArray(csList) {
                 await sleep(1000);
                 leftButtonClick();
                 await sleep(1500);
-                // 打开背包找签
+                // 打开背包找福利餐
                 log.info("打开背包");
                 await keyPress("B");
                 await checkExpire();
@@ -1344,6 +1353,7 @@ function toJsArray(csList) {
                 for(let scroll = 0; scroll <= 10; scroll++){
                     let welffareMeal = await findImgIcon("assets/RecognitionObject/WelffareMealHalf.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true, 0.7);
                     if (welffareMeal.success) {
+                        await sleep(700);
                         keyDown("VK_MENU");
                         await sleep(700);
                         moveMouseTo(welffareMeal.coordinates[0], welffareMeal.coordinates[1]);
@@ -1413,7 +1423,7 @@ function toJsArray(csList) {
             };
 
         } else {
-            log.error(`识别图像时发生异常: ${error.message}`);
+            log.error(`识别图像时发生异常`);
         };
         await genshin.returnMainUi();
         await fakeLog("枫丹梅洛彼得堡福利餐", false, false, 0)
@@ -1426,12 +1436,23 @@ function toJsArray(csList) {
         let nowDragonEggsNum = record.lastDragonEggsNum;
         log.info(`上次的龙蛋信息:${nowDragonEggsNum}`);
         let nowDragonEggs = [];
-        if (settings.dragonEggsNum == "0-0-0-0-0-0") {
-            nowDragonEggsNum = await checkDragonEggs();
+        const reg = /^\d+-\d+-\d+-\d+-\d+-\d+$/;
+        if (reg.test(settings.dragonEggsNum)) {
+            const temp = settings.dragonEggsNum.split('-').map(Number);
+            // 长度6、全是数字，并且 不是全0，才使用配置
+            if (temp.length === 6 && temp.every(val => !isNaN(val)) && settings.dragonEggsNum !== '0-0-0-0-0-0') {
+                nowDragonEggs = temp;
+            } else {
+                // 要么数值异常，要么就是 0-0-0-0-0-0，都走识别
+                const nowDragonEggsNum = await checkDragonEggs();
+                nowDragonEggs = nowDragonEggsNum.match(/\d+/g).map(Number);
+            };
+        } else {
+            // 格式不匹配，走识别
+            const nowDragonEggsNum = await checkDragonEggs();
             nowDragonEggs = nowDragonEggsNum.match(/\d+/g).map(Number);
-        } else{
-            nowDragonEggs = settings.dragonEggsNum.split('-').map(Number);
         };
+
         await genshin.returnMainUi();
         await pathingScript.runFile("assets/runJson/纳塔悠悠集市路线.json");
         await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
@@ -1553,7 +1574,7 @@ function toJsArray(csList) {
                 log.info("你今天已经领取过了");
             };
         } else {
-            log.error(`识别图像时发生异常: ${error.message}`);
+            log.error(`识别图像时发生异常`);
         };
         record.lastEggsTime = new Date();;
         await writeRecord();
@@ -1567,7 +1588,7 @@ function toJsArray(csList) {
         await genshin.returnMainUi();
         await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇好运转盘路线.json");
         await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        // await sleep(1500);
+        await sleep(1500);
         let text = "";
         let judgeTendency = true;
         let num = 0;
@@ -1688,10 +1709,10 @@ function toJsArray(csList) {
                             break;
                     };
                 } else {
-                    log.error(`识别图像时发生异常: ${error.message}`);
+                    log.error(`识别图像时发生异常`);
                 };
             } else {
-                log.error(`识别图像时发生异常: ${error.message}`);
+                log.error(`识别图像时发生异常`);
             };
         } while (!judgeTendency);
         log.info(`转了${num}次`);   
@@ -1748,7 +1769,7 @@ function toJsArray(csList) {
                     await sleep(1500);
                 };
             } else {
-                log.error(`识别图像时发生异常: ${error.message}`);
+                log.error(`识别图像时发生异常`);
             };
         record.lastTodayLuckTime = new Date();
         await writeRecord();
@@ -1779,6 +1800,11 @@ function toJsArray(csList) {
                 await sleep(2000);
                 leftButtonClick();
                 await clickLongTalk();
+                // 向后走两步，避免误触调查点
+                keyDown("S");
+                await sleep(1000);
+                keyUp("S");
+                await sleep(800);
                 // 打开背包找糖
                 await keyPress("B");
                 await checkExpire();
@@ -1786,8 +1812,9 @@ function toJsArray(csList) {
                 await click(864,52);
                 await sleep(800);
                 for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                     if (sugar.success) {
+                        await sleep(700);
                         keyDown("VK_MENU");
                         await sleep(700);
                         moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
@@ -1845,6 +1872,11 @@ function toJsArray(csList) {
                 keyUp("VK_MENU");
                 leftButtonClick();
                 await clickLongTalk();
+                // 向后走两步，避免误触调查点
+                keyDown("S");
+                await sleep(1000);
+                keyUp("S");
+                await sleep(800);
                 // 打开背包找糖
                 await keyPress("B");
                 await checkExpire();
@@ -1852,8 +1884,9 @@ function toJsArray(csList) {
                 await click(864,52);
                 await sleep(800);
                 for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                     if (sugar.success) {
+                        await sleep(700);
                         keyDown("VK_MENU");
                         await sleep(700);
                         moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
@@ -1913,9 +1946,9 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await clickLongTalk();
                 // 向后走两步，避免误触调查点
-                keyDown("s");
+                keyDown("S");
                 await sleep(1000);
-                keyUp("s");
+                keyUp("S");
                 await sleep(800);
                 // 打开背包找糖
                 await keyPress("B");
@@ -1924,8 +1957,9 @@ function toJsArray(csList) {
                 await click(864,52);
                 await sleep(800);
                 for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                     if (sugar.success) {
+                        await sleep(700);
                         keyDown("VK_MENU");
                         await sleep(700);
                         moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
@@ -2001,15 +2035,16 @@ function toJsArray(csList) {
                 await sleep(2000);
                 leftButtonClick();
                 await clickLongTalk();
-                // 打开背包找糖
+                // 打开背包找冰淇淋
                 await keyPress("B");
                 await checkExpire();
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
                 for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                     if (sugar.success) {
+                        await sleep(700);
                         keyDown("VK_MENU");
                         await sleep(700);
                         moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
@@ -2068,19 +2103,14 @@ function toJsArray(csList) {
                 keyUp("VK_MENU");
                 await sleep(1000);
                 await clickLongTalk();
-                // 向后走两步，避免误触调查点
-                keyDown("s");
-                await sleep(1000);
-                keyUp("s");
-                await sleep(800);
-                // 打开背包找糖
+                // 打开背包找冰淇淋
                 await keyPress("B");
                 await checkExpire();
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
                 for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                     if (sugar.success) {
                         keyDown("VK_MENU");
                         await sleep(700);
@@ -2133,6 +2163,159 @@ function toJsArray(csList) {
         await fakeLog("至冬至冬堡冰淇淋", false, false, 0)
     };
 
+    // 至东大枢纽茶点
+    if (recordsTime.snacksTime) {
+        await fakeLog("至东大枢纽茶点", false, true, 0);
+        await genshin.returnMainUi();
+
+        // 先传送至东堡，避免当前在聚所内部问题
+        await genshin.tp(6752.0293, 9484.0586);
+        await sleep(200);   
+        // 传送到聚所
+        await genshin.moveMapTo(4369.2500, 9626.0000, null);
+        await sleep(500);
+        await genshin.clickMapPoint(4369.2500, 9626.0000);
+        await sleep(1000);
+        setGameMetrics(1920, 1080, 1);
+        click(1300, 735);
+        await sleep(1000);
+        click(1690, 1010);
+
+        await sleep(7000);
+
+        // 直接copy鱼佬的
+        // 判定隊伍角色是否有雙风（風系 ≥ 2 时双风共鸣，移速更快、直走时间更短）
+        // 风系名单在 attribute.txt，一行一个「名字，元素，武器」
+        let walkMs = 2150;
+        try {
+            const windNames = new Set();
+            const attrText = await file.readText("records/attribute.txt");
+            for (const rawLine of attrText.split("\n")) {
+                const line = rawLine.replace(/^\uFEFF/, "").trim();
+                if (!line || line.startsWith("#")) continue;
+                const parts = line.split(/[，,]/).map(s => s.trim());
+                const name = parts[0];
+                const element = parts[1];
+                if (!name) continue;
+                if (element === "风" || element === "風") windNames.add(name);
+            };
+
+            const teamAvatars = Array.from(getAvatars()) || [];
+            const windCount = teamAvatars.filter((n) => windNames.has(n)).length;
+            if (windCount >= 2) {
+                walkMs = 1930;
+                log.info(`队伍风系角色 ${windCount} 个，双风共鸣：直走 ${walkMs}ms`);
+            } else {
+                log.info(`队伍风系角色 ${windCount} 个，无双风：直走 ${walkMs}ms`);
+            };
+        } catch (e) {
+            log.warn(`读取队伍风系数失败，按无加成处理: ${e}`);
+        };
+
+        // 后退
+        middleButtonClick()
+        await sleep(500);
+        keyDown("S");
+        await sleep(900);
+        keyUp("S");
+        await sleep(500);
+        middleButtonClick()
+        await sleep(500);
+
+        // 左轉
+        keyDown("A");
+        await sleep(170);
+        keyUp("A");
+        await sleep(500);
+        middleButtonClick()
+        await sleep(500);
+
+
+        // 直走
+        keyDown("W");
+        await sleep(walkMs);
+        keyUp("W");
+        await sleep(500);
+
+        // 左轉
+        keyDown("A");
+        await sleep(170);
+        keyUp("A");
+        await sleep(500);
+        middleButtonClick()
+        await sleep(500);
+
+        // 直走
+        keyDown("W");
+        await sleep(1300);
+        keyUp("W");
+
+        // 領皇家餐盒
+        await sleep(2000);
+        let ocrResults = await performOcr("今日", dialogZone.x, dialogZone.y, false);
+        if (ocrResults.success) {
+            await sleep(700);
+            keyDown("F");
+            await sleep(700);
+            keyUp("F");
+        } else {
+            log.error(`识别图像时发生异常`);
+        };
+
+        // 打开背包
+		await keyPress("B");
+		await checkExpire();
+		await sleep(1500);
+		await click(1250, 50);
+		await sleep(800);
+        for(let scroll = 0; scroll <= 10; scroll++){
+            let snacks = await findImgIcon("assets/RecognitionObject/TodaySnacks.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+            if (snacks.success) {
+                keyDown("VK_MENU");
+                await sleep(700);
+                moveMouseTo(snacks.coordinates[0], snacks.coordinates[1]);
+                leftButtonClick();
+                await sleep(800);
+                keyUp("VK_MENU");
+                await sleep(1000);
+                break;
+            }
+            // 滑动背包
+            await sleep(1000);
+            await scrollPage(680, 10, 5);
+            await sleep(1000);
+            if ( scroll != 0) {
+                // 判断是否到底
+                let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
+                if (sliderBottom.success) {
+                    log.info("已到达最后一页！");
+                    break;
+                };
+            };
+        };
+        // 这里是点击使用
+        await sleep(1000);
+        await click(1670,1025);
+        await sleep(700);
+        // 识别获得的皇家食物名称
+        let ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
+        if (ocrText.text == "") {
+            await sleep(700);
+            ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
+        };
+        log.info(`获得:${ocrText.text}`);
+        for (let i = record.records.length - 1; i > 0; i--) {
+            record.records[i] = record.records[i - 1];
+        }
+        record.records[0] = `获得的茶点: ${ocrText.text}`;
+        if (settings.notify) {
+            notification.Send(`获得的茶点: ${ocrText.text}`);
+        };
+        record.lastSnacksTime = new Date();
+        await writeRecord();// 修改记录文件
+        await genshin.returnMainUi();
+        await fakeLog("至东大枢纽茶点", false, false, 0);
+    };
 
 
     for (let i = record.records.length - 1; i > 0; i--) {
