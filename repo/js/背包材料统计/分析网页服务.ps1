@@ -1,4 +1,4 @@
-﻿param([switch]$NoOpen)
+﻿param([switch]$NoOpen, [int]$IdleMinutes = 480)
 
 # 在脚本所在目录启动一个只监听本机的静态服务，网页通过 http 打开后即可直接读取 latest_record.txt
 $ErrorActionPreference = 'Stop'
@@ -36,7 +36,7 @@ if (-not $started) {
 
 Write-Host "分析网页服务已启动：$url"
 Write-Host '网页会直接读取 latest_record.txt，扫描后刷新页面即可看到最新数据。'
-Write-Host '关闭本窗口即停止服务。'
+Write-Host "本窗口可最小化或忽略，$IdleMinutes 分钟没人访问会自动退出。"
 
 $mime = @{
     '.html' = 'text/html; charset=utf-8'
@@ -51,9 +51,22 @@ $mime = @{
 }
 
 try {
+    $deadline = (Get-Date).AddMinutes($IdleMinutes)
     while ($listener.IsListening) {
+        $task = $listener.GetContextAsync()
+
+        if ($IdleMinutes -gt 0) {
+            $waitMs = [int](($deadline - (Get-Date)).TotalMilliseconds)
+            if ($waitMs -lt 500) { $waitMs = 500 }
+            # 长时间没人访问，自动退出，避免后台一直挂着
+            if (-not $task.Wait($waitMs)) { break }
+            $deadline = (Get-Date).AddMinutes($IdleMinutes)
+        } else {
+            $task.Wait()
+        }
+
         try {
-            $ctx = $listener.GetContext()
+            $ctx = $task.Result
             $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
             if ($path -eq '/' -or $path -eq '') {
                 $file = $page.FullName
