@@ -68,7 +68,7 @@ const projectionBudget = (() => {
   const byId = Object.fromEntries(cards.map(c => [c.id, c]));
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   // The user accepts the two-glyph 运筹 anchor; other cards keep exact titles/aliases.
   const cardTitleAliases = { "救免宣告":"赦免宣告", "飞叶斜":"飞叶迴斜" };
@@ -815,8 +815,8 @@ function actionRefused(s, m, action) {
     actionRerollGoal,rerollCounter,enemyCount,gamblerRemaining,skillElement,dendroReaction,sproutAvailable,activeKeqingInfusion,damageAgainst };
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="raiden";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -1393,7 +1393,7 @@ const projectionBudget = (() => {
   // These are typography, not card/skill identity. Never alter Hanzi or digits.
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   // User-confirmed native OCR spelling. Match the whole card title only;
   // do not replace Hanzi globally or accept arbitrary shortened names.
@@ -2554,8 +2554,8 @@ function actionRefused(s, m, action) {
   };
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="iansan";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -4337,6 +4337,7 @@ case "moonbloom": {
     ["tower","自体自身之塔",{},"choice-option",0],
     ["tonatiuh","天蛇船",{},"choice-option",0],
     ["chasm","层岩巨渊",{},"choice-option",0],
+    ["pillars","千柱之殿",{},"choice-option",0],
     ["reforge","重铸圣剑",{any:4},"heal",0]
   ].map(([id,name,cost,type,copies])=>({id,name,cost,type,copies}));
   // Names/costs are independently transcribed card rules, not game-state facts.
@@ -4355,7 +4356,7 @@ case "moonbloom": {
   };
   const byId = Object.fromEntries(cards.map(c=>[c.id,c]));
   const initialNames = new Set(cards.filter(c=>c.copies>0).map(c=>c.name));
-  root.TCGMoonCatalog={roster,cards,techniques,shareCode:"JUBC+WwQJGGQBn0YB6HQipcdG7GR27khIeLSHkMjDoKwOOskJHJSR0UlD+IgXvQRDyAA"};
+  root.TCGMoonCatalog={roster,cards,techniques,shareCode:"JECS+WwQJWFABn0YB6HQipcdG7GR27khIeLSHkMjDoKwOOskJHJSR0UlD+IgXvQRDyAA"};
   if(typeof module!=="undefined"&&module.exports)module.exports=root.TCGMoonCatalog;
 })(globalThis);
 
@@ -4388,7 +4389,7 @@ const projectionBudget = (() => {
   const countdownFamily=["countdown3","countdown2","countdown1","show"];
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   // Native choice frame 2026-10-15 17:28:31 confirms 暝视龙; both OCR paths read 视龙.
   const cardTitleAliases = {"幻戏倒计时3":"幻戏倒计时：3","幻戏倒计时2":"幻戏倒计时：2","幻戏倒计时1":"幻戏倒计时：1","逛言之核":"诳言之核","锋龙":"嵴锋龙","异色猎刀":"异色猎刀鳐","视龙":"暝视龙"};
@@ -4697,6 +4698,12 @@ function actionRefused(s, m, action) {
     return fee(c.cost,n,h.attachments?.empowered===true);
   }
   const cardInputCost = (s,a,m) => cardCost(s,a,m);
+  function availableSupportSlots(s,m) {
+    const {count=0,maxCount=4}=s.supportCounts||{};
+    // Only ambiguous slots can be resolved by the remembered supports.
+    const occupied=Math.min(maxCount,Math.max(count,m.supports.length));
+    return (m.bloomResolved?4:3)-occupied;
+  }
   function cardContextError(s,a,m) {
     const c=byId[a.id],h=s.hand[a.index];
     if(!c || h?.id!==a.id || !handCardKnown(h))return "卡牌身份未核实";
@@ -4712,7 +4719,7 @@ function actionRefused(s, m, action) {
     if(a.id==="calx" && (s.characters[s.active].energy>=team[s.active].maxEnergy ||
       !s.characters.some((c,i)=>i!==s.active && alive(c) && c.energy>0)))return "白垩充能条件不满足";
     if((c.type==="support" || c.type==="adventure"&&!m.adventureMap) &&
-      m.supports.length>=(m.bloomResolved?4:3))return "支援空位未证明，不盲目进入替换页";
+      availableSupportSlots(s,m)<=0)return "支援区没有可用空位";
     return null;
   }
   function cardInputError(s,a,m) {
@@ -5246,6 +5253,11 @@ function actionRefused(s, m, action) {
     }
     const triggers=a.type==="card"?cardTriggers(s.hand[a.index],m):null;
     commit(mem,a,s,next);
+    if(next.supportCounts){
+      const added=mem.supports.length-m.supports.length;
+      next.supportCounts.count=Math.max(0,next.supportCounts.count+added);
+      next.supportCounts.maxCount=Math.min(4,Math.max(0,(next.supportCounts.maxCount??4)+added));
+    }
     // Carry only deterministic changes of already observed cards. Random draws,
     // choices, reduction targets and returned colours stop the prefix below.
     next.hand=next.hand.map(h=>{
@@ -5277,7 +5289,7 @@ function actionRefused(s, m, action) {
     drawPaymentMatches,
     refusalCost:(s,m,a)=>a.type==="card"?cardCost(s,a,m):a.type==="skill"?skillCost(a.who,a.skill,m,s):null,
     removedOne,boardKey,actionKey,fact,payment,
-    cardCost,cardInputCost,cardContextError,cardInputError,cardLegal,skillCost,skillLegal,legalState,freshMemory,nextRound,
+    cardCost,cardInputCost,cardContextError,cardInputError,cardLegal,availableSupportSlots,skillCost,skillLegal,legalState,freshMemory,nextRound,
     seeds,nonInitial,currentCost,attachedCost,attachedCostAtLeast,cardFactsKnown,cardProbeKey,hasReduction,realAction,characterTarget,cardTriggers,attachmentKinds,knownAttachmentKinds,reaction,damageEstimate,openingSetting,openingContext,
     openingPlan,rerollPlan,rerollCounter,OpeningFlow,freshActionBoard,replacement,survivorIntent,intent,noteBoard,
     rejectAction,deferUncertain,handPlan,handVariantProof,verify,verifyResynchronized,commit,removalEffect,emptyHandEffect,
@@ -5287,8 +5299,8 @@ function actionRefused(s, m, action) {
       "heal-dice":["请选择一个角色","对所选角色生效"],heal:["请选择一个角色","对所选角色生效"]}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="moonbloom";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -5459,7 +5471,7 @@ globalThis.TCG.deckLabel="赚骰爆发";
   }
   function itemScore(s,m,a,left,paid,refund) {
     if(m.supports.includes(a.id))return 0;
-    const empty=(m.bloomResolved?4:3)-m.supports.length;
+    const empty=T.availableSupportSlots(s,m);
     // Leave a support slot for the guide's bloom engine, not a low-payoff item.
     if(empty===1&&s.hand.some(h=>h.id==="overgrow")&&!m.supports.includes("overgrow"))return 0;
     const conversion=refund>paid?40+(refund-paid)*3:0;
@@ -5516,8 +5528,8 @@ globalThis.TCG.deckLabel="赚骰爆发";
         score=o.id==="overgrow"?50:heal?55:10;reason=o.id==="overgrow"?"维持水草反应与后续核来源":"两张后续牌可触发增血时保活";
       }else if(T.byId[o.id]?.type==="choice-option"){
         const wounded=view.characters.filter(T.alive).some(c=>c.hp<=4),room=view.hand.length<=7;
-        score={tonatiuh:45,chenyu:wounded&&room?50:30,tower:view.characters.filter(T.alive).every(c=>c.hp>4)?20:-20,chasm:5}[o.id];
-        reason={tonatiuh:"改善实际骰色并逐步过牌",chenyu:"预留两张茶露空间，后续冒险与结末治疗",tower:"承受入场穿透换长期返骰",chasm:"随机事件扩大未适配范围，优先确定资源"}[o.id];
+        score={tonatiuh:45,chenyu:wounded&&room?50:30,tower:view.characters.filter(T.alive).every(c=>c.hp>4)?20:-20,chasm:5,pillars:0}[o.id];
+        reason={tonatiuh:"改善实际骰色并逐步过牌",chenyu:"预留两张茶露空间，后续冒险与结末治疗",tower:"承受入场穿透换长期返骰",chasm:"随机事件扩大未适配范围，优先确定资源",pillars:"优先选择可直接支持草水接力的地点"}[o.id];
       }else if(T.techniques[o.id]){
         // This forecast ranks a choice only. It is never installed as hand evidence.
         // When kernels need sleepy, evaluate equipment AFTER that discount is consumed.
@@ -5814,7 +5826,7 @@ globalThis.TCG.deckLabel="赚骰爆发";
         if(certain<2&&certain+missing.length>=2)
           missing.sort((a,b)=>T.size(T.byId[b.id].cost)-T.size(T.byId[a.id].cost))
             .some(h=>add(h,"attachment-cost",owner));
-      }else if(owner.id==="seedbox"&&(m.bloomResolved?4:3)-m.supports.length>=2){
+      }else if(owner.id==="seedbox"&&T.availableSupportSlots(s,m)>=2){
         remaining.some(h=>T.byId[h.id]?.type==="support"&&T.attachedCost(h)===null&&add(h,"attachment-cost",owner));
       }else if(owner.id==="lens"){
         remaining.some(h=>["weapon","artifact"].includes(T.byId[h.id]?.type)&&m.played.includes(T.byId[h.id].name)&&add(h,"payment",owner));
@@ -6124,7 +6136,7 @@ case "mozailu": {
   const cardTitleAliases={运筹惟:"运筹帷幄"},characterAliases={};
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   function identify(text) {
   const title = norm(text);
@@ -6687,8 +6699,8 @@ function actionRefused(s, m, action) {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(a.id,a.target,m,s):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="mozailu";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -7223,7 +7235,7 @@ globalThis.TCGAilinCatalog = {
   const cardTitleAliases={运筹:"运筹帷幄",运筹惟:"运筹帷幄",卵师傅:"卯师傅",雾松秋分:"雾凇秋分"},characterAliases={};
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   function identify(text) {
   const title = norm(text);
@@ -7761,8 +7773,8 @@ function actionRefused(s, m, action) {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(a.id,a.target,m):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="ailin";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -8122,7 +8134,7 @@ globalThis.TCGConsecratedCatalog = {
   const countdownFamily = ["countdown3","countdown2","countdown1","show"];
   const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
   function identify(text) {
   const title = norm(text);
@@ -9046,8 +9058,8 @@ const projectionBudget = (() => {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(s,a,m):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.1";
-globalThis.TCG.sharedVersion="2.1.1";
+globalThis.TCG.version="2.1.4";
+globalThis.TCG.sharedVersion="2.1.4";
 globalThis.TCG.deckId="consecrated";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -12611,26 +12623,21 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
       this.trace("reroll-plan", plan);
       if (this.phase().phase !== "roll") throw new Error("重投确认前已离开投骰页");
       await this.clickButton("确定");
-      let stable = 0,
-        lastKey = "",
-        last = null;
+      let lastKey = "", last = null;
       for (let attempt = 0; attempt < 30; attempt++) {
         last = this.phase();
-        const accepted =
-          !!last.result ||
-          (last.phase === "board" && ["user", "enemy"].includes(last.turn)) ||
-          (mayPick && last.phase === "pick");
         const key = JSON.stringify([last.phase, last.turn, last.result]);
-        stable = accepted ? (key === lastKey ? stable + 1 : 1) : 0;
         if (key !== lastKey)
           this.trace("roll-wait", { attempt, phase: last.phase, turn: last.turn });
         lastKey = key;
-        if (stable >= 2) break;
         if (last.phase === "opening" || (last.phase === "pick" && !mayPick))
           throw new Error("重投确认后出现意外页面：" + last.phase);
-        if (attempt < 29) await sleep(500);
+        // The action banner proves the reroll has ended. The main loop reads
+        // the board again before sending any further input.
+        if (last.result || ["transition", "board", "pick"].includes(last.phase)) break;
+        if (attempt === 29) throw new Error("重投后未观察到下一阶段；最后页面 " + last.phase);
+        await sleep(500);
       }
-      if (stable < 2) throw new Error("重投确认未生效；最后页面 " + last.phase);
       TCG.nextRound(memory);
       const nextCount = this.handCache === null ? null : Math.min(10, this.handCache.length + 2);
       this.invalidateHand("new-round-draw-order-unknown");
@@ -16055,7 +16062,33 @@ case "moonbloom": {
       this.trace("card-probe-completed",{reads,fanRetained:!!this.preparedHandInput});
       return after;
     }
-    boardExtrasIn(){return {choiceReceipt:this.choiceReceipt};}
+    supportSlotsIn(f, readCounters=true){
+      const slots=[];
+      for(let index=0;index<4;index++){
+        const col=index%2,row=Math.floor(index/2),y=600+198*row,
+          // The hand's tall right-edge crop includes artwork/glints on these
+          // small cards. Read the support's short left border first, outside
+          // the artwork; keep the existing right rim as a second structure.
+          left=this.matches(f,"ailin/support-rim",this.roi("board",[248+164*col,585+190*row,30,165]),.90,false),
+          rims=left.length?left:this.matches(f,"hand_rim",this.roi("board",[305+170*col,585+198*row,100,175]),.85,false),
+          // The badge is fixed to the slot, not to a successfully matched rim
+          // or a remembered owner. The old no-rim crop cut its right half and
+          // could turn an occupied cooking slot into a confirmed departure.
+          counter=readCounters||!rims.length?number(this.numericAt(f,this.roi("board",[350+170*col,y-25,80,90]),3)):null,
+          conflict=rims.length>1&&Math.max(...rims.map(r=>r.x))-Math.min(...rims.map(r=>r.x))>12;
+        slots.push({index,present:conflict?null:rims.length>0||counter!==null,counter});
+      }
+      return {source:"native-support-rims",known:slots.every(s=>s.present!==null),
+        count:slots.filter(s=>s.present===true).length,slots};
+    }
+    boardExtrasIn(f,phase){
+      const extras={choiceReceipt:this.choiceReceipt};
+      if(phase.turn==="user"){
+        const {count,slots}=this.supportSlotsIn(f,false);
+        extras.supportCounts={count,maxCount:slots.filter(slot=>slot.present!==false).length};
+      }
+      return extras;
+    }
     skillFeeIn(f,a){
       const roi=a.skill==="Q"?[1780,1010,36,35]:a.skill==="E"?[1698,1010,36,35]:null;
       return roi?number(this.numericAt(f,this.roi("bottom", roi),4)):null;
@@ -16206,7 +16239,7 @@ case "moonbloom": {
           options.every((o,i)=>i===0||o.point[0]-options[i-1].point[0]>200),
         kind=ids.length===2&&ids.every(id=>["sanctify","disperse"].includes(id))?"sand":
         ids.length===2&&ids.every(id=>["overgrow","amrita"].includes(id))?"bloom":
-        ids.length===4&&ids.every(id=>T.byId[id]?.type==="choice-option")?"adventure":
+        [4,5].includes(ids.length)&&ids.every(id=>T.byId[id]?.type==="choice-option")?"adventure":
         ids.length===3&&ids.every(id=>T.byId[id]?.type==="technique")||
           meditation&&ids.some(Boolean)&&options.every(o=>o.id||o.inspected)?"meditation":"unknown";
       const inspectable=meditation&&options.some(o=>!o.id&&!o.inspected);
@@ -16218,6 +16251,12 @@ case "moonbloom": {
             if(session.kind==="bloom")memory.bloomResolved=true;
             if(session.kind==="sand")memory.branch=T.fact(session.id,"native-choice-exit");
             if(session.kind==="adventure"){
+              const pending=this.confirmationSession,plan=pending?.plan;
+              // New adventure locations can add cards; the other hand cards keep their order.
+              if(plan?.action.id==="adventure"&&session.origin===pending.key){
+                plan.retainedHand=plan.before.hand.filter((_,i)=>i!==plan.action.index);
+                plan.retainedHandOrder=true;
+              }
               if(memory.adventureMap)memory.supports=memory.supports.filter(id=>id!==memory.adventureMap);
               memory.adventureMap=session.id;memory.supports.push(session.id);
             }
@@ -16284,14 +16323,20 @@ case "moonbloom": {
     adoptObservedState(state,reason){super.adoptObservedState(state,reason);this.expectedDice=null;this.gamblerBudget=null;}
     async confirm(a,before,m=T.freshMemory()){
       const after=await super.confirm(combatConfirmation(a,before),before,m),
-        lumenDraw=m.supports.includes("lumen")&&!m.lumenUsed&&m.lumenCards===2,
-        replaced=["sand","upgrade","meditation","razor"].includes(a.id)&&after.hand?.length>=before.hand.length,
+        lumenDraw=m.supports.includes("lumen")&&!m.lumenUsed&&m.lumenCards===2;
+      if(!after.confirmed||after.handRead!=="full"||lumenDraw)return after;
+      if(a.id==="adventure"&&after.handContinuation?.retainedHandOrder){
+        // Adventure replaces itself with the weapon-pair draw. Pillars also gives a collectible on entry.
+        const finalCount=Math.min(10,before.hand.length+(after.choiceReceipt.id==="pillars"?1:0));
+        if(after.hand.length>=finalCount&&(T.bag(after.hand)[a.id]||0)<T.bag(before.hand)[a.id])
+          return {...after,handRefreshRequired:false,handContinuation:null};
+      }
+      const replaced=["sand","upgrade","meditation","razor"].includes(a.id)&&after.hand.length>=before.hand.length,
         enemyOnly=a.id==="sand"&&after.choiceReceipt?.kind==="sand"&&after.choiceReceipt.id==="disperse";
       // These effects replace the source with a completed one-card result (or
       // leave only its removal). Unlike draw-two/kernel effects, an equal native
       // count is already the finished hand, not grounds to scan it once more.
-      if(after.confirmed&&after.handRead==="full"&&!lumenDraw&&(replaced||enemyOnly))
-        return {...after,handRefreshRequired:false};
+      if(replaced||enemyOnly)return {...after,handRefreshRequired:false};
       return after;
     }
     async forcedActionProof(a,before){return super.forcedActionProof(combatConfirmation(a,before),before);}
@@ -18067,7 +18112,7 @@ case "ailin": {
         owner.key===TCG.actionKey(a)+"/"+r.beforeKey?1:0;
     }
     prepareBoardObservation(){this.moveTo(...this.point("board",1555,545));}
-    supportSlotsIn(f){
+    supportSlotsIn(f, readCounters=true){
       const slots=[];
       for(let index=0;index<4;index++){
         const col=index%2,row=Math.floor(index/2),y=600+198*row,
@@ -18079,7 +18124,7 @@ case "ailin": {
           // The badge is fixed to the slot, not to a successfully matched rim
           // or a remembered owner. The old no-rim crop cut its right half and
           // could turn an occupied cooking slot into a confirmed departure.
-          counter=number(this.numericAt(f,this.roi("board",[350+170*col,y-25,80,90]),3)),
+          counter=readCounters||!rims.length?number(this.numericAt(f,this.roi("board",[350+170*col,y-25,80,90]),3)):null,
           conflict=rims.length>1&&Math.max(...rims.map(r=>r.x))-Math.min(...rims.map(r=>r.x))>12;
         slots.push({index,present:conflict?null:rims.length>0||counter!==null,counter});
       }
@@ -19391,7 +19436,7 @@ case "consecrated": {
       this.trace("card-probe-completed",{reads,fanRetained:!!this.preparedHandInput});
       return after;
     }
-    supportSlotsIn(f){
+    supportSlotsIn(f, readCounters=true){
       const slots=[];
       for(let index=0;index<4;index++){
         const col=index%2,row=Math.floor(index/2),y=600+198*row,
@@ -19403,7 +19448,7 @@ case "consecrated": {
           // The badge is fixed to the slot, not to a successfully matched rim
           // or a remembered owner. The old no-rim crop cut its right half and
           // could turn an occupied cooking slot into a confirmed departure.
-          counter=number(this.numericAt(f,this.roi("board",[350+170*col,y-25,80,90]),3)),
+          counter=readCounters||!rims.length?number(this.numericAt(f,this.roi("board",[350+170*col,y-25,80,90]),3)):null,
           conflict=rims.length>1&&Math.max(...rims.map(r=>r.x))-Math.min(...rims.map(r=>r.x))>12;
         slots.push({index,present:conflict?null:rims.length>0||counter!==null,counter});
       }
