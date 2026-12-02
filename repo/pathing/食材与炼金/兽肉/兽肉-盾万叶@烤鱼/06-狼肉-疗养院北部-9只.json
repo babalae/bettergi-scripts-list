@@ -9,7 +9,7 @@
     "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1795573742306,
+    "last_modified_time": 1796204525532,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "06-狼肉-疗养院北部-9只",
@@ -46,10 +46,10 @@
       "y": 3938.6094
     },
     {
-      "action": "fight",
+      "action": "stop_flying",
       "action_params": "",
       "id": 4,
-      "move_mode": "walk",
+      "move_mode": "fly",
       "type": "path",
       "x": -581.3516,
       "y": 3938.6094
@@ -65,7 +65,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "wait(5)",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
       "id": 6,
       "move_mode": "dash",
       "type": "path",
@@ -74,18 +74,18 @@
     },
     {
       "action": "combat_script",
-      "action_params": "枫原万叶  wait(4),e(hold),wait(0.2),attack",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
       "id": 7,
-      "move_mode": "walk",
+      "move_mode": "dash",
       "type": "path",
       "x": -574.7812,
       "y": 3882.4268
     },
     {
-      "action": "fight",
-      "action_params": "",
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
       "id": 8,
-      "move_mode": "fly",
+      "move_mode": "dash",
       "type": "path",
       "x": -574.7812,
       "y": 3882.4268
@@ -96,8 +96,8 @@
       "id": 9,
       "move_mode": "walk",
       "type": "path",
-      "x": -578.337,
-      "y": 3885.2306
+      "x": -579.4607,
+      "y": 3885.0312
     },
     {
       "action": "",
@@ -105,8 +105,8 @@
       "id": 10,
       "move_mode": "walk",
       "type": "path",
-      "x": -572.9183,
-      "y": 3885.8327
+      "x": -569.5788,
+      "y": 3886.0626
     },
     {
       "action": "",
@@ -114,8 +114,8 @@
       "id": 11,
       "move_mode": "walk",
       "type": "path",
-      "x": -578.0789,
-      "y": 3884.1985
+      "x": -579.7184,
+      "y": 3883.5702
     },
     {
       "action": "",
@@ -123,8 +123,8 @@
       "id": 12,
       "move_mode": "walk",
       "type": "path",
-      "x": -572.7463,
-      "y": 3884.5426
+      "x": -569.4069,
+      "y": 3884.6016
     },
     {
       "action": "",
@@ -132,8 +132,8 @@
       "id": 13,
       "move_mode": "walk",
       "type": "path",
-      "x": -577.9929,
-      "y": 3883.1664
+      "x": -580.4917,
+      "y": 3882.453
     },
     {
       "action": "",
@@ -141,8 +141,8 @@
       "id": 14,
       "move_mode": "walk",
       "type": "path",
-      "x": -572.1442,
-      "y": 3883.4244
+      "x": -569.2349,
+      "y": 3882.8827
     },
     {
       "action": "",
@@ -150,8 +150,8 @@
       "id": 15,
       "move_mode": "walk",
       "type": "path",
-      "x": -577.8209,
-      "y": 3881.9622
+      "x": -580.0621,
+      "y": 3881.7656
     },
     {
       "action": "",
@@ -159,8 +159,8 @@
       "id": 16,
       "move_mode": "walk",
       "type": "path",
-      "x": -571.6281,
-      "y": 3882.1342
+      "x": -569.2361,
+      "y": 3881.3361
     },
     {
       "action": "",
@@ -168,22 +168,40 @@
       "id": 17,
       "move_mode": "walk",
       "type": "path",
-      "x": -577.9069,
-      "y": 3880.8441
+      "x": -580.0608,
+      "y": 3880.3912
     },
     {
       "action": "",
       "action_params": "",
       "id": 18,
-      "move_mode": "dash",
+      "move_mode": "walk",
       "type": "path",
+      "x": -569.0626,
+      "y": 3880.1329
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 19,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -579.889,
+      "y": 3878.8429
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 20,
+      "move_mode": "dash",
+      "type": "teleport",
       "x": -589.207,
       "y": 3922.9063
     },
     {
       "action": "",
       "action_params": "",
-      "id": 19,
+      "id": 21,
       "move_mode": "dash",
       "type": "path",
       "x": -621.2461,
@@ -192,7 +210,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 20,
+      "id": 22,
       "move_mode": "dash",
       "type": "path",
       "x": -566.3496,
@@ -201,35 +219,35 @@
     {
       "action": "combat_script",
       "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
-      "id": 21,
-      "move_mode": "dash",
-      "type": "path",
-      "x": -554.3203,
-      "y": 4053.7383
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(5)",
-      "id": 22,
-      "move_mode": "dash",
-      "type": "path",
-      "x": -554.3203,
-      "y": 4053.7383
-    },
-    {
-      "action": "combat_script",
-      "action_params": "枫原万叶  wait(4),e(hold),wait(0.2),attack",
       "id": 23,
-      "move_mode": "walk",
+      "move_mode": "dash",
       "type": "path",
       "x": -554.3203,
       "y": 4053.7383
     },
     {
-      "action": "fight",
-      "action_params": "",
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
       "id": 24,
-      "move_mode": "walk",
+      "move_mode": "dash",
+      "type": "path",
+      "x": -554.3203,
+      "y": 4053.7383
+    },
+    {
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
+      "id": 25,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -554.3203,
+      "y": 4053.7383
+    },
+    {
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
+      "id": 26,
+      "move_mode": "dash",
       "type": "path",
       "x": -554.3203,
       "y": 4053.7383
@@ -237,7 +255,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 25,
+      "id": 27,
       "move_mode": "walk",
       "type": "path",
       "x": -548.4375,
@@ -246,7 +264,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 26,
+      "id": 28,
       "move_mode": "walk",
       "type": "path",
       "x": -550.4141,
@@ -255,7 +273,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 27,
+      "id": 29,
       "move_mode": "walk",
       "type": "path",
       "x": -550.0703,
@@ -264,7 +282,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 28,
+      "id": 30,
       "move_mode": "walk",
       "type": "path",
       "x": -551.7891,
@@ -273,7 +291,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 29,
+      "id": 31,
       "move_mode": "walk",
       "type": "path",
       "x": -551.7031,
@@ -282,7 +300,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 30,
+      "id": 32,
       "move_mode": "walk",
       "type": "path",
       "x": -553.6797,
@@ -291,7 +309,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 31,
+      "id": 33,
       "move_mode": "walk",
       "type": "path",
       "x": -553.8516,
@@ -300,7 +318,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 32,
+      "id": 34,
       "move_mode": "walk",
       "type": "path",
       "x": -555.8281,
@@ -309,7 +327,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 33,
+      "id": 35,
       "move_mode": "walk",
       "type": "path",
       "x": -556.0859,
@@ -318,7 +336,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 34,
+      "id": 36,
       "move_mode": "walk",
       "type": "path",
       "x": -557.7187,
@@ -327,7 +345,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 35,
+      "id": 37,
       "move_mode": "walk",
       "type": "path",
       "x": -558.0625,
@@ -336,7 +354,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 36,
+      "id": 38,
       "move_mode": "walk",
       "type": "path",
       "x": -559.7812,
@@ -345,7 +363,34 @@
     {
       "action": "",
       "action_params": "",
-      "id": 37,
+      "id": 39,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -560.2115,
+      "y": 4060.3448
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 40,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -562.0159,
+      "y": 4047.9661
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 41,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -563.133,
+      "y": 4056.1337
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 42,
       "move_mode": "walk",
       "type": "path",
       "x": -566.1543,
