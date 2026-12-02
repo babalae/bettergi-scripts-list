@@ -754,138 +754,6 @@ async function findImgIcon(imagePath, xRange, yRange, judge, threshold = 0.8, ti
     return { success: false };
 }
 
-/* ==================== 检测并统计背包内龙蛋数量 ==================== */
-/**
- * 自动打开背包，识别全部6种纳塔龙蛋库存
- * 【全覆盖所有真实背包场景】
- * 1. 背包无任何龙蛋 → 自动翻页检索，超时正常退出
- * 2. 仅存在 1~5 个零散龙蛋 → 自动选取其中最底部一枚作为判定基准
- * 3. 6个龙蛋全部存在、上下错位分布 → 选取最底部一枚为全局基准
- * 4. 图标露出但下方数字被背包底部遮挡 → 强制小幅上滑，数字完整露出后再识别
- * 
- * 【核心算法】
- * 遍历当前页所有龙蛋图标
- * 自动筛选出【画面最靠下、Y坐标最大】的龙蛋作为唯一判定基准
- * 基准龙蛋距离底部不足 = 数字被遮挡 → 滑动调整
- * 基准龙蛋距离充足 = 界面安全 → 批量识别所有龙蛋数字
- * @returns {string} 龙蛋库存汇总字符串
- */
-async function checkDragonEggs() {
-    // 返回游戏主界面，打开背包
-    await genshin.returnMainUi();
-    await pathingScript.runFile("assets/runJson/调为白天.json");
-    await genshin.returnMainUi();
-    await keyPress("B");
-    await checkExpire();
-    await sleep(1500);
-
-    // 切换至背包材料分类页
-    await click(1250, 50);
-    await sleep(50);
-
-    // 初始化6种龙蛋库存数组
-    let DragonEggs = [0, 0, 0, 0, 0, 0];
-    // 1920*1080 分辨率屏幕底部Y坐标
-    const SCREEN_BOTTOM_Y = 1080;
-    // 安全距离阈值：低于此距离代表【数字被底部遮挡】，必须滑动
-    const SAFE_DISTANCE_THRESHOLD = 220;
-    // 数字遮挡时的小幅上滑距离
-    const SMALL_SCROLL_DISTANCE = 180;
-    // 当前页无龙蛋时的大范围翻页距离
-    const BIG_SCROLL_DISTANCE = 700;
-    // 最大循环检索次数，防止死循环卡死
-    const MAX_LOOP_TIMES = 18;
-
-    for (let loopCount = 0; loopCount < MAX_LOOP_TIMES; loopCount++) {
-        // 存储本轮识别到的所有龙蛋图标信息
-        let foundEggList = [];
-
-        // ==============================================
-        // 第一步：遍历全部6个龙蛋，仅识别图标，不读取数字
-        // ==============================================
-        for (let index = 0; index < 6; index++) {
-            const egg = await findImgIcon(
-                `assets/RecognitionObject/DragonEgg${index}.png`,
-                { min: 99, max: 1295 },
-                { min: 104, max: 967 },
-                true,
-                0.93
-            );
-            if (egg.success) {
-                foundEggList.push({
-                    index: index,
-                    y: egg.coordinates[1],
-                    pos: egg.coordinates
-                });
-            }
-        }
-
-        // ==============================================
-        // 场景1：当前页面未检测到任何龙蛋图标
-        // ==============================================
-        if (foundEggList.length === 0) {
-            log.info("当前页面无龙蛋，执行大范围翻页检索");
-            await sleep(800);
-            await scrollPage(BIG_SCROLL_DISTANCE, 10, 5);
-            await sleep(800);
-            continue;
-        }
-
-        // ==============================================
-        // 自动筛选：在当前所有识别到的龙蛋中
-        // 取出【Y最大、画面最靠下、离底部最近】的那一枚作为全局判定基准
-        // 自适应：1个、2个、3个、任意数量龙蛋全部通用
-        // ==============================================
-        const bottomMostEgg = foundEggList.sort((a, b) => b.y - a.y)[0];
-        const distanceToBottom = SCREEN_BOTTOM_Y - bottomMostEgg.y;
-        log.info(`已检测到${foundEggList.length}个龙蛋 | 基准龙蛋Y坐标：${bottomMostEgg.y} | 距屏幕底部：${distanceToBottom}px`);
-
-        // ==============================================
-        // 核心判定分支
-        // ==============================================
-        if (distanceToBottom > SAFE_DISTANCE_THRESHOLD) {
-            // 分支A：间距充足，图标+数字完整无遮挡 → 批量识别所有龙蛋数量
-            log.info("✅ 界面安全，数字无遮挡，开始识别全部龙蛋库存");
-            for (const item of foundEggList) {
-                const eggNum = await numberTemplateMatch(
-                    'assets/backpackNumber',
-                    { min: item.pos[0] - 46, max: item.pos[0] + 34 },
-                    { min: item.pos[1] + 56, max: item.pos[1] + 83 },
-                    0.8,
-                    0.65
-                );
-                DragonEggs[item.index] = Number(eggNum);
-                log.info(`龙蛋[${item.index}] 库存数量：${eggNum}`);
-            }
-            // 本轮全部识别完毕，结束检测流程
-            break;
-        } else {
-            // 分支B：间距不足，**图标可见、下方数字被底部遮挡**
-            // 不执行数字识别，直接小幅上滑，露出完整数字区域后重试
-            log.info("⚠️ 基准龙蛋贴近底部，数字区域被遮挡，小幅上滑调整界面");
-            await sleep(800);
-            await scrollPage(SMALL_SCROLL_DISTANCE, 10, 5);
-            await sleep(800);
-            continue;
-        }
-    }
-
-    // ==================== 结果汇总、日志推送、存档持久化 ====================
-    const resultMsg = `背包龙蛋数目: 【山之血：${DragonEggs[0]}，飞澜鲨鲨：${DragonEggs[1]}，圣龙君临：${DragonEggs[2]}，太阳的轰鸣：${DragonEggs[3]}，献给小酒杯：${DragonEggs[4]}，菲耶蒂娜：${DragonEggs[5]}】`;
-    log.info(`识别出来的${resultMsg}`);
-
-    // 配置开启则发送桌面通知
-    if (settings.notify?.length) {
-        notification.Send(`识别出来的${resultMsg}`);
-    }
-
-    // 更新本地存档并写入文件
-    record.lastDragonEggsNum = resultMsg.split(": ")[1];
-    await writeRecord();
-
-    return record.lastDragonEggsNum;
-}
-
 /* ==================== 通用长对话点击函数 ==================== */
 async function clickLongTalk() {
     // 识别是不是主界面
@@ -905,6 +773,1365 @@ function toJsArray(csList) {
     if (csList == null) return [];
     return Array.from(csList);
 }
+
+/* ========================================================================================================= */
+/* ============================================ 背包图标翻页查找功能区 ===================================== */
+/* ========================================================================================================= */
+/* 用法：6调用入口只有一个：findItemByImage(imageSource, options)
+ *       1) 传入图标图片（路径字符串 或 file.ReadImageMatSync 得到的 Mat）
+ *       2) 函数在背包列表区域内逐页滚轮翻页，每页做一次模板匹配
+ *       3) 返回全部命中框的坐标与页码，不做点击，交给调用方决定怎么用
+ * 注意：
+ *       同分辨率、同 UI 缩放下截取的图，可以直接按原尺寸 1:1 匹配，不必强求 60×60；
+ *       但裁剪范围要避开会变化的元素：数量数字、进度条、悬停高亮、品质光效、星级闪光，
+ *       这些混进模板会导致同一物品在不同状态下分数忽高忽低。
+ *       分辨率 / UI 缩放要与截图时一致，否则尺寸对不上。
+ */
+
+/* ==================== 像素读取器（兼容不同宿主 Mat 取值方式） ==================== */
+/**
+ * pixelReaderReport 最近一次 buildPixelReader 的尝试结果，读不到像素时打印出来定位
+ */
+let _pixelReaderReport = "未尝试";
+
+/**
+ * getVec3bType 拿到宿主里的 Vec3b 类型
+ * Mat.At / Mat.Get 在 .NET 侧是泛型方法，必须显式传类型参数才能调用；
+ * 直接 At(y,x) / Get(y,x) 会因为没有类型参数而抛异常，这是读不到像素的头号原因。
+ * @returns {*} Vec3b 类型；宿主没暴露时返回 null
+ */
+function getVec3bType() {
+    let ns = null;
+    try {
+        if (typeof OpenCvSharp !== "undefined" && OpenCvSharp) {
+            ns = OpenCvSharp;
+        }
+    } catch (e) {
+        ns = null;
+    }
+    if (!ns) {
+        return null;
+    }
+    try {
+        if (ns.OpenCvSharp && ns.OpenCvSharp.Vec3b) {
+            return ns.OpenCvSharp.Vec3b;
+        }
+    } catch (e) { }
+    try {
+        if (ns.Vec3b) {
+            return ns.Vec3b;
+        }
+    } catch (e) { }
+    return null;
+}
+
+/**
+ * parseBmpHeader 解析 24 位 BMP 头
+ * @param {Uint8Array|Array} bytes BMP 字节流
+ * @returns {Object|null} {dataOffset, width, height, topDown, stride}
+ */
+function parseBmpHeader(bytes) {
+    if (!bytes || bytes.length === undefined || bytes.length < 54) {
+        return null;
+    }
+    if (bytes[0] !== 0x42 || bytes[1] !== 0x4D) {
+        return null;
+    }
+    const rd32 = function (off) {
+        return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
+    };
+    const rd16 = function (off) {
+        return bytes[off] | (bytes[off + 1] << 8);
+    };
+    const dataOffset = rd32(10);
+    const dibSize = rd32(14);
+    const width = rd32(18) | 0;
+    const rawHeight = rd32(22) | 0;
+    const height = Math.abs(rawHeight);
+    const bpp = rd16(28);
+    if (dibSize < 40 || width <= 0 || height <= 0 || bpp !== 24) {
+        return null;
+    }
+    const stride = ((width * 3 + 3) >> 2) << 2;
+    return { dataOffset: dataOffset, width: width, height: height, topDown: rawHeight < 0, stride: stride };
+}
+
+/**
+ * matToBmpBytes 把 Mat 编码成 BMP 字节流
+ * 依次尝试 ToBytes 的几种调用形态（不同版本 BGI 的签名不一样）
+ * @param {Mat} mat 图像对象
+ * @returns {Uint8Array|null}
+ */
+function matToBmpBytes(mat) {
+    if (!mat || typeof mat.ToBytes !== "function") {
+        return null;
+    }
+    const forms = [
+        function () { return mat.ToBytes(".bmp", []); },
+        function () { return mat.ToBytes(".bmp", new Int32Array(0)); },
+        function () { return mat.ToBytes(".bmp", [0]); },
+        function () { return mat.ToBytes(".bmp"); }
+    ];
+    for (let i = 0; i < forms.length; i++) {
+        try {
+            const out = forms[i]();
+            if (out && out.length !== undefined && out.length >= 54) {
+                return (typeof out.subarray === "function") ? out : Uint8Array.from(out);
+            }
+        } catch (e) { }
+    }
+    return null;
+}
+
+/**
+ * BMP 帧缓存：一帧只解码一次，之后按坐标取值
+ * 加了个 800ms 的过期判定 —— BGI 有可能复用同一个 Mat 对象装下一帧，
+ * 只按对象身份判断会吃到旧帧，导致「指纹没变化」误判成到底。
+ */
+const _bmpFrameCache = { mat: null, w: 0, h: 0, bgr: null, at: 0 };
+
+/**
+ * bmpPixelReader 兜底读取器：把整帧转 BMP 再按字节取像素
+ * @param {Mat} m 当前帧 Mat
+ * @param {number} y 行
+ * @param {number} x 列
+ * @returns {number[]|null} [B,G,R]
+ */
+function bmpPixelReader(m, y, x) {
+    const expired = (Date.now() - _bmpFrameCache.at) > 800;
+    if (_bmpFrameCache.mat !== m || !_bmpFrameCache.bgr || expired) {
+        const bytes = matToBmpBytes(m);
+        if (!bytes) {
+            return null;
+        }
+        const hd = parseBmpHeader(bytes);
+        if (!hd) {
+            return null;
+        }
+        const need = hd.dataOffset + hd.stride * hd.height;
+        if (bytes.length < need) {
+            return null;
+        }
+        const bgr = new Uint8Array(hd.width * hd.height * 3);
+        for (let ry = 0; ry < hd.height; ry++) {
+            const dstRow = hd.topDown ? ry : (hd.height - 1 - ry);
+            const src = hd.dataOffset + ry * hd.stride;
+            const dst = dstRow * hd.width * 3;
+            bgr.set(bytes.subarray(src, src + hd.width * 3), dst);
+        }
+        _bmpFrameCache.mat = m;
+        _bmpFrameCache.w = hd.width;
+        _bmpFrameCache.h = hd.height;
+        _bmpFrameCache.bgr = bgr;
+        _bmpFrameCache.at = Date.now();
+    }
+    const w = _bmpFrameCache.w;
+    if (y < 0 || y >= _bmpFrameCache.h || x < 0 || x >= w) {
+        return null;
+    }
+    const o = (y * w + x) * 3;
+    return [_bmpFrameCache.bgr[o], _bmpFrameCache.bgr[o + 1], _bmpFrameCache.bgr[o + 2]];
+}
+
+/**
+ * buildPixelReader 构建一个可用的「单像素读取器」
+ * 依次尝试：
+ *   1) Mat.Get(Vec3b, y, x)  —— BGI 里真正能用的一种，必须带类型参数
+ *   2) Mat.At(y, x) / Mat.Get(y, x) / Mat.at(y, x) —— 老版本或其他宿主
+ *   3) 整帧转 BMP 后按字节取色 —— 上面全挂时的兜底
+ * 每种方式都用四角探针确认能读到 3 通道，全部失败才返回 null
+ * @param {Mat} mat 任意一张有效的 Mat（建议直接传截图区域的 srcMat）
+ * @returns {Function|null} 形如 (mat, y, x) => [B, G, R] 的读取器；全部失败返回 null
+ */
+function buildPixelReader(mat) {
+    // 候选取值方式：Vec3b 类型参数的那一种排第一（BGI 里唯一稳定可用的）
+    const readers = [];
+    const vec3b = getVec3bType();
+    if (vec3b) {
+        readers.push({ name: "Mat.Get(Vec3b,y,x)", fn: (m, y, x) => m.Get(vec3b, y, x) });
+    }
+    readers.push({ name: "Mat.At(y,x)", fn: (m, y, x) => m.At(y, x) });
+    readers.push({ name: "Mat.Get(y,x)", fn: (m, y, x) => m.Get(y, x) });
+    readers.push({ name: "Mat.at(y,x)", fn: (m, y, x) => m.at(y, x) });
+    const rows = mat && (typeof mat.rows === "number" ? mat.rows : mat.Rows) || 0;
+    const cols = mat && (typeof mat.cols === "number" ? mat.cols : mat.Cols) || 0;
+    if (!rows || !cols) {
+        _pixelReaderReport = "探针图像为空（rows/cols 读不到）";
+        return null;
+    }
+    // 四角探针：四个角都能读到 3 通道才认为该方式可用
+    const probes = [[0, 0], [rows - 1, 0], [0, cols - 1], [rows - 1, cols - 1]];
+    const report = [];
+    for (const reader of readers) {
+        let okCount = 0;
+        for (const [py, px] of probes) {
+            try {
+                const v = reader.fn(mat, py, px);
+                if (normalizePixel(v)) {
+                    okCount++;
+                }
+            } catch (e) {
+                // 该取值方式不支持，直接换下一种
+            }
+        }
+        report.push(`${reader.name}=${okCount === probes.length ? "ok" : okCount + "/4"}`);
+        if (okCount === probes.length) {
+            _pixelReaderReport = report.join(" ");
+            return reader.fn;
+        }
+    }
+    // 兜底：整帧转 BMP 再按字节取色
+    let bmpOk = 0;
+    for (const [py, px] of probes) {
+        try {
+            const v = bmpPixelReader(mat, py, px);
+            if (normalizePixel(v)) {
+                bmpOk++;
+            }
+        } catch (e) { }
+    }
+    report.push(`BMP.ToBytes=${bmpOk === probes.length ? "ok" : bmpOk + "/4"}`);
+    _pixelReaderReport = report.join(" ");
+    if (bmpOk === probes.length) {
+        return bmpPixelReader;
+    }
+    return null;
+}
+
+/**
+ * normalizePixel 把宿主返回的像素值统一成 [B, G, R] 数组
+ * @param {*} v 宿主像素对象（可能是数字、Vec3b、数组）
+ * @returns {number[]|null} [B, G, R]，识别失败返回 null
+ */
+function normalizePixel(v) {
+    if (v === null || v === undefined) {
+        return null;
+    }
+    // 灰度图直接返回单通道数字，补成三通道
+    if (typeof v === "number") {
+        return [v, v, v];
+    }
+    // 常见形态 1：Vec3b 的 Item0 / Item1 / Item2
+    try {
+        const a = [v.Item0, v.Item1, v.Item2];
+        if (typeof a[0] === "number" && typeof a[1] === "number" && typeof a[2] === "number") {
+            return a;
+        }
+    } catch (e) { }
+    // 常见形态 2：可下标访问的数组
+    try {
+        const b = [v[0], v[1], v[2]];
+        if (typeof b[0] === "number" && typeof b[1] === "number" && typeof b[2] === "number") {
+            return b;
+        }
+    } catch (e) { }
+    // 常见形态 3：get_Item 访问器
+    try {
+        if (typeof v.get_Item === "function") {
+            const c = [v.get_Item(0), v.get_Item(1), v.get_Item(2)];
+            if (typeof c[0] === "number" && typeof c[1] === "number" && typeof c[2] === "number") {
+                return c;
+            }
+        }
+    } catch (e) { }
+    return null;
+}
+
+/* ==================== 屏幕签名（判断一次翻页到底动没动） ==================== */
+/**
+ * buildScreenSignature 在指定区域内均匀采样若干点，拼成一个可比对的指纹
+ * 用途：翻页前后各取一次，指纹相同即说明「没滚动」或「已到底」，避免死循环
+ * @param {Function} pixelOf buildPixelReader 返回的读取器
+ * @param {Mat} mat 当前帧的 srcMat
+ * @param {Object} xRange {min, max} 横向采样范围
+ * @param {Object} yRange {min, max} 纵向采样范围
+ * @returns {number[][]} 采样点值数组，供 compareSignatures 使用；读取器不可用时返回空数组
+ */
+function buildScreenSignature(pixelOf, mat, xRange, yRange) {
+    if (!pixelOf || !mat) {
+        return [];
+    }
+    const sampleX = 12;
+    const sampleY = 8;
+    const out = [];
+    for (let iy = 0; iy < sampleY; iy++) {
+        const y = Math.round(yRange.min + (yRange.max - yRange.min) * (iy + 0.5) / sampleY);
+        for (let ix = 0; ix < sampleX; ix++) {
+            const x = Math.round(xRange.min + (xRange.max - xRange.min) * (ix + 0.5) / sampleX);
+            let p = null;
+            try {
+                p = normalizePixel(pixelOf(mat, y, x));
+            } catch (e) {
+                p = null;
+            }
+            out.push(p || [-1, -1, -1]);
+        }
+    }
+    return out;
+}
+
+/**
+ * compareSignatures 计算两个指纹的差异比例
+ * @param {number[][]} a 前一帧指纹
+ * @param {number[][]} b 后一帧指纹
+ * @returns {number} 差异比例 0~1；任一侧为空时返回 1（按「已变化」处理，即允许继续翻页）
+ */
+function compareSignatures(a, b) {
+    if (!a || !b || !a.length || !b.length || a.length !== b.length) {
+        return 1;
+    }
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+        const p = a[i];
+        const q = b[i];
+        if (!p || !q) {
+            diff++;
+            continue;
+        }
+        // 任一通道差超过 6 即认为该采样点变化（容忍压缩噪声）
+        if (Math.abs(p[0] - q[0]) > 6 || Math.abs(p[1] - q[1]) > 6 || Math.abs(p[2] - q[2]) > 6) {
+            diff++;
+        }
+    }
+    return diff / a.length;
+}
+
+/* ==================== 背包翻页（滚轮优先，拖拽兜底） ==================== */
+/**
+ * scrollBackpackPage 让背包物品列表滚动一段距离
+ * 首选滚轮（verticalScroll），宿主不支持时退回「按住左键拖拽」的兜底方案
+ * 速度控制：每滚 1 个刻度就 sleep 一下，让游戏把这些刻度逐个吃掉。
+ * 一次性把 39 个刻度怼进去，游戏只会把它们攒成一记大滚动，画面糊成一片、中间行全被跳过。
+ * @param {number} ticks 滚轮刻度数，默认 26（约 3 行，比可视 4 行少 1 行，保证有重叠不漏行）
+ * @param {number} settleMs 滚动后等待界面稳定的时间(ms)，默认 800
+ * @param {boolean} useWheel 是否优先使用滚轮，默认 true
+ * @param {Object} hoverPoint 鼠标悬停坐标，必须落在物品列表内，默认 {x:700, y:500}
+ * @param {number} direction 滚动方向：-1=往前翻（看后面的物品，默认），1=回顶
+ * @param {number} tickIntervalMs 每个刻度之间的间隔(ms)，默认 15；越小越快，越小越容易漏行
+ * @param {number} wheelSignForward 往前翻时滚轮的符号，默认 -1（verticalScroll 的「向下」＝列表内容上移、露出后面的行）；
+ *                                  若实机方向反了，传 1 即可，不用改函数体
+ * @returns {Promise<boolean>} true=已执行滚动动作，false=两种方式都不可用
+ */
+async function scrollBackpackPage(ticks = 26, settleMs = 800, useWheel = true, hoverPoint = { x: 700, y: 500 }, direction = -1, tickIntervalMs = 15, wheelSignForward = -1) {
+    const tickCount = Math.max(1, Math.round(ticks));
+    const isForward = direction < 0;   // 往前翻＝看后面的物品
+    // 方向约定（与参考项目 pager.js 的 SCROLL_DOWN = -1 一致）：
+    //   往前翻 = 滚轮「向下」＝列表内容上移，露出下面没看过的行
+    //   回顶   = 滚轮「向上」＝列表内容下移，回到第一行
+    const forwardSign = (wheelSignForward === 0) ? -1 : wheelSignForward;
+    const wheelSign = isForward ? forwardSign : -forwardSign;
+    // 先把鼠标移到列表上，保证滚轮落在物品区而不是别处
+    moveMouseTo(hoverPoint.x, hoverPoint.y);
+    await sleep(40);
+    if (useWheel && typeof verticalScroll === "function") {
+        // 一个刻度一停，让游戏逐个吃掉，避免攒成一记大滚动把中间行跳过
+        for (let i = 0; i < tickCount; i++) {
+            verticalScroll(wheelSign);
+            if (tickIntervalMs > 0) {
+                await sleep(tickIntervalMs);
+            }
+        }
+        await sleep(settleMs);
+        return true;
+    }
+    // 兜底：按住左键拖拽，同样分小步慢慢拖，避免一甩而过
+    // 往前翻＝往上拖（内容上移），回顶＝往下拖
+    try {
+        const stepY = (isForward ? -1 : 1) * 10;
+        const steps = tickCount * 2;
+        leftButtonDown();
+        for (let i = 0; i < steps; i++) {
+            moveMouseBy(0, stepY);
+            await sleep(tickIntervalMs > 0 ? tickIntervalMs : 10);
+        }
+        leftButtonUp();
+        await sleep(settleMs);
+        return true;
+    } catch (e) {
+        log.error(`背包翻页失败：滚轮不可用且拖拽异常 -> ${e}`);
+        return false;
+    }
+}
+
+/* ==================== 等列表停下来再识别 ==================== */
+/**
+ * waitListStable 连续截图比对指纹，直到画面不再变化为止，再交给模板匹配
+ * 滑块有惯性、滚轮有缓动，滚动刚结束那一瞬间截到的图是糊的，直接匹配必然 0 命中。
+ * @param {Function} pixelOf 像素读取器（可为 null，为 null 时退化为固定等待）
+ * @param {Object} xRange 采样横向范围
+ * @param {Object} yRange 采样纵向范围
+ * @param {number} [maxTries] 最多比对次数，默认 8
+ * @param {number} [intervalMs] 每次比对间隔，默认 150
+ * @returns {Promise<boolean>} true=画面已静止
+ */
+async function waitListStable(pixelOf, xRange, yRange, maxTries = 8, intervalMs = 150) {
+    if (!pixelOf) {
+        await sleep(intervalMs * 2);
+        return true;
+    }
+    let prevSignature = null;
+    for (let i = 0; i < maxTries; i++) {
+        let signature = null;
+        let region = null;
+        try {
+            region = captureGameRegion();
+            const mat = region.srcMat || region.SrcMat || null;
+            signature = buildScreenSignature(pixelOf, mat, xRange, yRange);
+        } catch (e) {
+            signature = null;
+        } finally {
+            if (region && typeof region.dispose === "function") {
+                region.dispose();
+            }
+        }
+        if (prevSignature && signature && signature.length) {
+            if (compareSignatures(prevSignature, signature) < 0.02) {
+                return true;
+            }
+        }
+        prevSignature = signature;
+        await sleep(intervalMs);
+    }
+    log.warn(`【背包图标查找】等待画面静止超时（${maxTries} 次），继续尝试匹配`);
+    return false;
+}
+
+/* ==================== 单页模板匹配 ==================== */
+/**
+ * matchTemplateOnScreen 在当前画面里找出与模板相似的全部位置
+ * @param {RecognitionObject} ro 已构建好的模板匹配对象
+ * @returns {Array} 命中框数组，每项 {x, y, w, h}；失败返回空数组
+ */
+function matchTemplateOnScreen(ro) {
+    let region = null;
+    try {
+        region = captureGameRegion();
+        const res = region.findMulti(ro);
+        const list = [];
+        if (res && res.count > 0) {
+            for (let i = 0; i < res.count; i++) {
+                const box = res[i];
+                list.push({
+                    x: box.x,
+                    y: box.y,
+                    w: box.width,
+                    h: box.height
+                });
+            }
+        }
+        return list;
+    } catch (e) {
+        log.error(`模板匹配异常：${e}`);
+        return [];
+    } finally {
+        // 截图区域必须释放，否则长时间翻页会占用大量内存
+        if (region && typeof region.dispose === "function") {
+            region.dispose();
+        }
+    }
+}
+
+/**
+ * dedupeBoxes 去掉重叠的重复命中框
+ * findMulti 在多阈值匹配时可能对同一位置返回多个框，这里按中心距离合并
+ * @param {Array} boxes 命中框数组
+ * @param {number} gap 允许的最小中心间距(px)，小于该值视为同一个
+ * @returns {Array} 去重后的命中框
+ */
+function dedupeBoxes(boxes, gap = 20) {
+    const out = [];
+    for (const box of boxes) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        let duplicated = false;
+        for (const keep of out) {
+            const dx = Math.abs(cx - (keep.x + keep.w / 2));
+            const dy = Math.abs(cy - (keep.y + keep.h / 2));
+            if (dx < gap && dy < gap) {
+                duplicated = true;
+                break;
+            }
+        }
+        if (!duplicated) {
+            out.push(box);
+        }
+    }
+    return out;
+}
+
+/* ==================== 模板尺寸自适应 ==================== */
+/**
+ * readMatSize 读取 Mat 的宽高，兼容大小写两种属性名
+ * @param {Mat} mat 图像对象
+ * @returns {{w:number, h:number}} 宽高，读不到时为 0
+ */
+function readMatSize(mat) {
+    let rows = 0;
+    let cols = 0;
+    try {
+        rows = (typeof mat.rows === "number") ? mat.rows : mat.Rows;
+    } catch (e) { }
+    try {
+        cols = (typeof mat.cols === "number") ? mat.cols : mat.Cols;
+    } catch (e) { }
+    return { w: cols || 0, h: rows || 0 };
+}
+
+/**
+ * detectGameSize 获取当前游戏画面分辨率
+ * 优先用宿主 genshin 尺寸，读不到就截一张图从 Mat 尺寸反推
+ * @returns {{w:number, h:number}|null} 分辨率，取不到返回 null
+ */
+function detectGameSize() {
+    try {
+        if (typeof genshin !== "undefined" && genshin &&
+            typeof genshin.Width === "number" && typeof genshin.Height === "number") {
+            if (genshin.Width > 0 && genshin.Height > 0) {
+                return { w: genshin.Width, h: genshin.Height, src: "genshin" };
+            }
+        }
+    } catch (e) { }
+    let region = null;
+    try {
+        region = captureGameRegion();
+        const mat = region.srcMat || region.SrcMat || null;
+        const sz = readMatSize(mat);
+        if (sz.w > 0 && sz.h > 0) {
+            return { w: sz.w, h: sz.h, src: "capture" };
+        }
+    } catch (e) { } finally {
+        if (region && typeof region.dispose === "function") {
+            region.dispose();
+        }
+    }
+    return null;
+}
+
+/**
+ * resizeMat 把模板缩放到指定尺寸
+ * 依次尝试 OpenCvSharp.Mat.Resize(Size,…) / Resize(w,h) / resize(Size2f) 三种调用形态
+ * 缩放一律用 INTER_AREA(3)，面积平均不会产生锯齿，比最近邻的匹配分高得多
+ * @param {Mat} mat 原模板
+ * @param {number} width 目标宽
+ * @param {number} height 目标高
+ * @returns {Mat|null} 缩放后的 Mat；宿主不支持时返回 null
+ */
+function resizeMat(mat, width, height) {
+    if (!mat || !(width > 0) || !(height > 0)) {
+        return null;
+    }
+    // 形态 1：new OpenCvSharp.Size(w,h) + Resize(size, fx, fy, interpolation)
+    try {
+        if (typeof OpenCvSharp !== "undefined" && OpenCvSharp && OpenCvSharp.Size) {
+            const size = new OpenCvSharp.Size(width, height);
+            const out = mat.Resize(size, 0, 0, 3);
+            if (out) {
+                return out;
+            }
+        }
+    } catch (e) { }
+    // 形态 2：Resize 直接吃宽高两个数字
+    try {
+        const out = mat.Resize(width, height);
+        if (out) {
+            return out;
+        }
+    } catch (e) { }
+    // 形态 3：小写 resize + Size2f
+    try {
+        if (typeof OpenCvSharp !== "undefined" && OpenCvSharp && OpenCvSharp.Size2f) {
+            const out = mat.resize(new OpenCvSharp.Size2f(width, height));
+            if (out) {
+                return out;
+            }
+        }
+    } catch (e) { }
+    return null;
+}
+
+/**
+ * normalizeTemplate 决定模板是否需要缩放
+ * 默认不缩放：同分辨率同 UI 下截取的图，任意尺寸都是屏幕的像素级重现，1:1 匹配最准。
+ * 只有明确要缩放（autoResize=true 或 templateSize>0）时才动手：
+ * 基准是「1080P 下格子图标 60×60」（原脚本 config.js 的 CELLS.tplSize=60），
+ * 其他分辨率按画面高度等比换算，避免 UI 缩放导致尺寸对不上。
+ * @param {Mat} templateMat 原始模板
+ * @param {Object} options 主函数传入的选项
+ * @returns {{mat:Mat, w:number, h:number, resized:boolean, note:string}}
+ */
+function normalizeTemplate(templateMat, options) {
+    const src = readMatSize(templateMat);
+    const gameSize = detectGameSize();
+    const cellBase = (typeof options.cellIconBase === "number" && options.cellIconBase > 0) ? options.cellIconBase : 60;
+    const baseHeight = (typeof options.baseHeight === "number" && options.baseHeight > 0) ? options.baseHeight : 1080;
+    const wantResize = (options.autoResize === true) ||
+        (typeof options.templateSize === "number" && options.templateSize > 0);
+    // 未要求缩放：直接按原图尺寸匹配（同分辨率截图的标准用法）
+    if (!wantResize) {
+        return {
+            mat: templateMat, w: src.w, h: src.h, resized: false,
+            note: `按原图尺寸 1:1 匹配：${src.w}×${src.h}`
+        };
+    }
+    // 基础尺寸：优先用手动指定值，否则按「1080P 下 60px」随画面高度等比换算
+    let targetSize = 0;
+    if (typeof options.templateSize === "number" && options.templateSize > 0) {
+        targetSize = Math.round(options.templateSize);
+    } else if (gameSize && gameSize.h > 0) {
+        targetSize = Math.round(cellBase * (gameSize.h / baseHeight));
+    } else {
+        targetSize = cellBase;
+    }
+    if (src.w === targetSize && src.h === targetSize) {
+        return {
+            mat: templateMat, w: src.w, h: src.h, resized: false,
+            note: `尺寸已匹配：${src.w}×${src.h}，无需缩放`
+        };
+    }
+    const resized = resizeMat(templateMat, targetSize, targetSize);
+    if (!resized) {
+        return {
+            mat: templateMat, w: src.w, h: src.h, resized: false,
+            note: `宿主不支持缩放，沿用原尺寸 ${src.w}×${src.h}（期望 ${targetSize}×${targetSize}）`
+        };
+    }
+    return {
+        mat: resized, w: targetSize, h: targetSize, resized: true,
+        note: `已从 ${src.w}×${src.h} 缩放到 ${targetSize}×${targetSize}` +
+            (gameSize ? `（画面 ${gameSize.w}×${gameSize.h}）` : "")
+    };
+}
+
+/* ==================== 主函数：按图片翻页查找物品 ==================== */
+/**
+ * findItemByImage 背包翻页查找与传入图片一致的物品位置
+ * 流程：载入模板 → 构建匹配对象 → 逐页「匹配 + 取指纹」→ 滚轮翻页 → 指纹不变即判定到底
+ * @param {string|Mat} imageSource 图标图片：文件路径字符串，或已读入的 Mat
+ * @param {Object} [options] 可选项
+ * @param {Object} [options.xRange] 横向搜索范围，默认 {min:100, max:1280}（物品列表区域）
+ * @param {Object} [options.yRange] 纵向搜索范围，默认 {min:90, max:960}
+ * @param {number} [options.threshold] 模板匹配阈值，默认 0.85；同 UI 截图可提到 0.92，wiki 图标建议 0.75
+ * @param {number} [options.maxPages] 最多翻几页，默认 60（防死循环）
+ * @param {boolean} [options.stopAtFirst] 匹配到就立即停止翻页，默认 true（只关心「有没有、在哪」）；
+ *                                        设为 false 才会扫完全部页、返回所有位置
+ * @param {number} [options.scrollTicks] 每次翻页的滚轮刻度，默认 26（约 3 行，留 1 行重叠）
+ * @param {number} [options.settleMs] 翻页后等待时间(ms)，默认 400
+ * @param {boolean} [options.useWheel] 是否优先滚轮，默认 true
+ * @param {number} [options.nmsGap] 命中框去重间距(px)，默认 20
+ * @param {boolean} [options.autoResize] 是否把模板等比缩放到屏幕图标尺寸，默认 false。
+ *                                       同分辨率同 UI 下截取的图（哪怕尺寸不是 60×60）请保持 false，
+ *                                       走 1:1 原尺寸匹配最准；只有拿 wiki / 其他来源的大图时才设为 true
+ * @param {number} [options.templateSize] 强制把模板缩放到指定尺寸(px)，0=不缩放，默认 0
+ * @param {number} [options.cellIconBase] 1080P 下格子图标基准尺寸，默认 60（原脚本 CELLS.tplSize）
+ * @param {number} [options.baseHeight] 基准画面高度，默认 1080；其他分辨率按 h/1080 等比换算
+ * @param {boolean} [options.debug] 是否输出每页日志，默认 false
+ * @returns {Promise<Object>} 结果对象
+ *   { ok, found, count, first, positions, pages, endReason, elapsedMs,
+ *     x, y, w, h, cx, cy }   // 命中目标的屏幕绝对坐标；未命中时 x/y/cx/cy 为 -1
+ *   positions 每项：{ page, x, y, w, h }，坐标为屏幕绝对坐标（左上角）
+ *   first 为第一个命中：{ page, x, y, w, h }
+ *
+ * @example
+ * // 最简调用：命中即停，直接拿位置
+ * const res = await findItemByImage("assets/背包/漫行者的晶髓.png");
+ * if (res.found) {
+ *     log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+ *     await click(res.cx, res.cy);
+ * }
+ *
+ * @example
+ * // 带参数调用：自定义阈值、开调试日志
+ * const res2 = await findItemByImage("assets/背包/摩拉.png", {
+ *     threshold: 0.92,
+ *     debug: true
+ * });
+ *
+ * @example
+ * // 需要扫描全部页、拿所有位置时，显式关掉提前停止
+ * const res3 = await findItemByImage("assets/背包/摩拉.png", { stopAtFirst: false });
+ */
+async function findItemByImage(imageSource, options = {}) {
+    const {
+        xRange = { min: 100, max: 1280 },
+        yRange = { min: 90, max: 960 },
+        threshold = 0.85,
+        maxPages = 60,
+        stopAtFirst = true,
+        scrollTicks = 26,
+        settleMs = 800,
+        tickIntervalMs = 15,
+        wheelSignForward = -1,
+        stableMaxTries = 8,
+        stableIntervalMs = 150,
+        useWheel = true,
+        hoverPoint = { x: 700, y: 500 },
+        nmsGap = 20,
+        autoResize = false,
+        templateSize = 0,
+        cellIconBase = 60,
+        baseHeight = 1080,
+        debug = false
+    } = options;
+
+    const startTime = Date.now();
+    const positions = [];
+    const fail = function (reason) {
+        log.error(`【背包图标查找】${reason}`);
+        return {
+            ok: false, found: false, count: 0, first: null,
+            positions: [], pages: 0, endReason: reason,
+            elapsedMs: Date.now() - startTime
+        };
+    };
+
+    // ==================== 1. 载入模板图片 ====================
+    let templateMat = null;
+    try {
+        if (typeof imageSource === "string") {
+            templateMat = file.ReadImageMatSync(imageSource);
+        } else {
+            templateMat = imageSource;
+        }
+    } catch (e) {
+        return fail(`模板图片读取异常：${e}`);
+    }
+    if (!templateMat) {
+        return fail("模板图片读取失败，请检查路径是否正确");
+    }
+    // ==================== 2. 模板尺寸自适应（关键步骤） ====================
+    // 模板匹配是 1:1 像素比对，模板多大就在屏幕里找多大的区域；
+    // 所以不管用户传多少像素的图，都先缩放到「屏幕上图标的实际尺寸」再匹配。
+    const tplInfo = normalizeTemplate(templateMat, {
+        autoResize: autoResize,
+        templateSize: templateSize,
+        cellIconBase: cellIconBase,
+        baseHeight: baseHeight
+    });
+    if (!tplInfo.w || !tplInfo.h) {
+        return fail("模板图片为空或尺寸不可读");
+    }
+    log.info(`【背包图标查找】模板 ${tplInfo.note}，阈值 ${threshold}`);
+
+    // ==================== 3. 构建模板匹配对象（搜索区域＝物品列表范围） ====================
+    let ro = null;
+    try {
+        ro = RecognitionObject.TemplateMatch(
+            tplInfo.mat,
+            xRange.min, yRange.min,
+            xRange.max - xRange.min, yRange.max - yRange.min
+        );
+    } catch (e) {
+        return fail(`模板匹配对象构建失败：${e}`);
+    }
+    ro.Threshold = threshold;
+    ro.InitTemplate();
+
+    // ==================== 4. 探针建像素读取器（拿不到就退化为「只要不超页数」） ====================
+    let pixelOf = null;
+    {
+        let probeRegion = null;
+        try {
+            probeRegion = captureGameRegion();
+            const probeMat = probeRegion.srcMat || probeRegion.SrcMat || null;
+            pixelOf = buildPixelReader(probeMat);
+        } catch (e) {
+            pixelOf = null;
+        } finally {
+            if (probeRegion && typeof probeRegion.dispose === "function") {
+                probeRegion.dispose();
+            }
+        }
+    }
+    if (!pixelOf) {
+        log.warn(`【背包图标查找】像素读取器不可用，只能靠页数上限结束：${_pixelReaderReport}`);
+    }
+
+    // ==================== 5. 逐页匹配 + 翻页 ====================
+    let page = 0;
+    let prevSignature = null;
+    let endReason = `达到页数上限 ${maxPages}`;
+    while (page < maxPages) {
+        // 5.0 先等列表停稳：滑块惯性/滚轮缓动期间截到的图是糊的，直接匹配必然漏
+        if (page > 0) {
+            await waitListStable(pixelOf, xRange, yRange, stableMaxTries, stableIntervalMs);
+        }
+        // 5.1 当前页匹配
+        const boxes = dedupeBoxes(matchTemplateOnScreen(ro), nmsGap);
+        // 5.2 命中即停：命中后不再取指纹、不再翻页，直接把位置交回去
+        if (boxes.length > 0) {
+            for (let i = 0; i < boxes.length; i++) {
+                positions.push({ page: page, x: boxes[i].x, y: boxes[i].y, w: boxes[i].w, h: boxes[i].h });
+            }
+            if (debug) {
+                log.info(`【背包图标查找】第 ${page} 页命中 ${boxes.length} 处`);
+            }
+            if (stopAtFirst) {
+                endReason = "已匹配到目标，停止翻页";
+                log.info(`【背包图标查找】第 ${page} 页命中，左上角 (${boxes[0].x},${boxes[0].y})，` +
+                    `尺寸 ${boxes[0].w}×${boxes[0].h}，停止翻页`);
+                break;
+            }
+        }
+        // 5.3 取本页指纹，和上一页比对：一致说明根本没滚动（到底或滚轮失灵）
+        let currentSignature = null;
+        {
+            let sigRegion = null;
+            try {
+                sigRegion = captureGameRegion();
+                const sigMat = sigRegion.srcMat || sigRegion.SrcMat || null;
+                currentSignature = buildScreenSignature(pixelOf, sigMat, xRange, yRange);
+            } catch (e) {
+                currentSignature = null;
+            } finally {
+                if (sigRegion && typeof sigRegion.dispose === "function") {
+                    sigRegion.dispose();
+                }
+            }
+        }
+        if (prevSignature && currentSignature && currentSignature.length) {
+            const diffRatio = compareSignatures(prevSignature, currentSignature);
+            if (diffRatio < 0.02) {
+                endReason = "画面未发生位移，判定已到底（或滚轮未生效）";
+                if (debug) {
+                    log.info(`【背包图标查找】第 ${page} 页与上一页几乎一致（差异 ${(diffRatio * 100).toFixed(1)}%），结束`);
+                }
+                break;
+            }
+        }
+        prevSignature = currentSignature;
+        // 5.4 翻下一页
+        const scrolled = await scrollBackpackPage(scrollTicks, settleMs, useWheel, hoverPoint, -1, tickIntervalMs, wheelSignForward);
+        if (!scrolled) {
+            endReason = "翻页动作执行失败";
+            break;
+        }
+        page++;
+        // 支持脚本被中断
+        if (typeof dispatcher !== "undefined" && dispatcher && typeof dispatcher.getLinkedCancellationToken === "function") {
+            const token = dispatcher.getLinkedCancellationToken();
+            if (token && token.IsCancellationRequested) {
+                endReason = "脚本被取消";
+                break;
+            }
+        }
+    }
+
+    // ==================== 6. 汇总结果（位置直接放顶层，方便调用方一句取用） ====================
+    const elapsedMs = Date.now() - startTime;
+    const first = positions.length ? positions[0] : null;
+    const result = {
+        ok: true,
+        found: positions.length > 0,
+        count: positions.length,
+        first: first,
+        positions: positions,
+        // 命中目标的屏幕绝对坐标：左上角 (x,y)、中心点 (cx,cy)、宽高 (w,h)
+        x: first ? first.x : -1,
+        y: first ? first.y : -1,
+        w: first ? first.w : 0,
+        h: first ? first.h : 0,
+        cx: first ? Math.round(first.x + first.w / 2) : -1,
+        cy: first ? Math.round(first.y + first.h / 2) : -1,
+        pages: page + 1,
+        endReason: endReason,
+        elapsedMs: elapsedMs
+    };
+    if (result.found) {
+        log.info(`【背包图标查找】命中，左上 (${result.x},${result.y}) 中心 (${result.cx},${result.cy})，` +
+            `第 ${result.first.page} 页，共查 ${result.pages} 页，用时 ${(elapsedMs / 1000).toFixed(2)}s（${endReason}）`);
+    } else {
+        log.info(`【背包图标查找】未找到，共查 ${result.pages} 页，用时 ${(elapsedMs / 1000).toFixed(2)}s（${endReason}）`);
+    }
+    return result;
+}
+
+/* ========================================================================================================= */
+/* ========================================== 背包多图标翻页查找功能区 ===================================== */
+/* ========================================================================================================= */
+/* 依赖：本文件里已有的 numberTemplateMatch / buildPixelReader / buildScreenSignature /
+ *       compareSignatures / dedupeBoxes / scrollBackpackPage / waitListStable 等通用函数，
+ *       以及 findItemByImage 同批代码（两个文件必须粘进同一个 JS）。
+ * 交付内容：
+ *   1) findItemsByImages     一次翻页同时匹配多张图标，并在命中位置直接读下方数字
+ *   2) checkDragonEggs       龙蛋识别适配版（结构、返回值与原函数完全一致，可直接替换）
+ * 注：背包打开时列表本来就在顶部，不需要回顶逻辑，因此不提供回顶函数。
+ */
+
+/* ==================== 多图标整屏匹配 ==================== */
+/**
+ * matchManyOnScreen 在一帧截图内一次性跑完所有模板的匹配
+ * 相比每个模板各截一次图，省掉 N-1 次截图开销
+ * @param {Array} entries 模板条目数组，每项 {index, ro}
+ * @returns {Map} key=index，value=该模板命中的框数组（已去重、已限量）
+ */
+function matchManyOnScreen(entries) {
+    const resultMap = new Map();
+    let region = null;
+    try {
+        region = captureGameRegion();
+        for (const entry of entries) {
+            const list = [];
+            try {
+                const res = region.findMulti(entry.ro);
+                if (res && res.count > 0) {
+                    for (let i = 0; i < res.count; i++) {
+                        const box = res[i];
+                        list.push({ x: box.x, y: box.y, w: box.width, h: box.height });
+                    }
+                }
+            } catch (e) {
+                // 单个模板失败不影响其它模板
+                log.warn(`【多图标翻页】模板 ${entry.index} 匹配异常：${e}`);
+            }
+            resultMap.set(entry.index, list);
+        }
+    } catch (e) {
+        log.error(`【多图标翻页】截屏失败：${e}`);
+    } finally {
+        if (region && typeof region.dispose === "function") {
+            region.dispose();
+        }
+    }
+    return resultMap;
+}
+
+/**
+ * readCountBelow 读取某个图标中心「正下方」的数字
+ * 数字区按中心坐标做相对偏移，保证图标在不同行时都能对准自己那格的数量
+ * @param {number} centerX 图标中心 X
+ * @param {number} centerY 图标中心 Y
+ * @param {Object} cfg 配置 {numberPngFilePath, digitBox, digitMaxThreshold, digitMinThreshold}
+ * @returns {Promise<number>} 识别出的整数，识别失败返回 -1
+ */
+async function readCountBelow(centerX, centerY, cfg) {
+    const box = cfg.digitBox;
+    const value = await numberTemplateMatch(
+        cfg.numberPngFilePath,
+        { min: Math.round(centerX + box.dxMin), max: Math.round(centerX + box.dxMax) },
+        { min: Math.round(centerY + box.dyMin), max: Math.round(centerY + box.dyMax) },
+        cfg.digitMaxThreshold,
+        cfg.digitMinThreshold
+    );
+    return value;
+}
+
+/* ==================== 主函数：一次翻页查找多张图标并读数量 ==================== */
+/**
+ * findItemsByImages 背包翻页，一次把多张图标全部找出来，并在命中位置读完下方数量
+ * 流程：载入全部模板 → 逐页「一帧匹配全部模板」→ 命中即读数字 → 翻页 → 到底/全部读完/超页数
+ * 关键设计：
+ *   - 某个图标一旦读到有效数量就不再重复匹配它，避免同一物品被多页重复计数
+ *   - 若本页有格子读不出数字（多半是贴近屏幕底部被裁掉），本轮改用「小幅滚动」而不是整页翻，
+ *     让它上移到安全位置后再读，避免整页翻过直接丢掉这一格
+ * @param {Array<string|Mat>} imageSources 图标图片列表（路径字符串或 Mat）
+ * @param {Object} [options] 可选项
+ * @param {Object} [options.xRange] 匹配横向范围，默认 {min:99, max:1295}
+ * @param {Object} [options.yRange] 匹配纵向范围，默认 {min:104, max:967}
+ * @param {number} [options.threshold] 图标匹配阈值，默认 0.90；同 UI 截图可到 0.93
+ * @param {number} [options.maxPages] 最多识别多少屏，默认 30
+ * @param {number} [options.scrollTicks] 整页滚动刻度，默认 39（约 4 行）
+ * @param {number} [options.nudgeTicks] 有数字读不出时的小幅滚动刻度，默认 18（约 2 行）
+ * @param {number} [options.settleMs] 滚动后等待时间(ms)，默认 500
+ * @param {boolean} [options.useWheel] 是否优先滚轮，默认 true
+ * @param {number} [options.nmsGap] 命中框去重间距(px)，默认 20
+ * @param {boolean} [options.readCount] 是否在命中位置读数量，默认 true
+ * @param {string} [options.numberPngFilePath] 数字模板目录，默认 "assets/backpackNumber"
+ * @param {Object} [options.digitBox] 数字区相对图标中心的偏移，默认 {dxMin:-46,dxMax:34,dyMin:56,dyMax:83}
+ * @param {number} [options.digitMaxThreshold] 数字匹配起始阈值，默认 0.8
+ * @param {number} [options.digitMinThreshold] 数字匹配最低阈值，默认 0.65
+ * @param {number} [options.screenBottomY] 画面底部 Y，默认 1080
+ * @param {boolean} [options.debug] 是否输出每页明细，默认 false
+ * @returns {Promise<Object>} { ok, found, hits, pages, endReason, elapsedMs }
+ *   hits 每项：{ index, page, cx, cy, w, h, count, countOk }
+ *
+ * @example
+ * const res = await findItemsByImages(
+ *     ["assets/RecognitionObject/DragonEgg0.png", "assets/RecognitionObject/DragonEgg1.png"],
+ *     { threshold: 0.93, readCount: true }
+ * );
+ * res.hits.forEach(h => log.info(`第${h.index}张 第${h.page}页 数量=${h.count}`));
+ */
+async function findItemsByImages(imageSources, options = {}) {
+    const {
+        xRange = { min: 99, max: 1295 },
+        yRange = { min: 104, max: 967 },
+        threshold = 0.90,
+        maxPages = 30,
+        scrollTicks = 26,
+        nudgeTicks = 14,
+        settleMs = 800,
+        tickIntervalMs = 15,
+        wheelSignForward = -1,
+        stableMaxTries = 8,
+        stableIntervalMs = 150,
+        useWheel = true,
+        nmsGap = 20,
+        readCount = true,
+        numberPngFilePath = "assets/backpackNumber",
+        digitBox = { dxMin: -46, dxMax: 34, dyMin: 56, dyMax: 83 },
+        digitMaxThreshold = 0.8,
+        digitMinThreshold = 0.65,
+        screenBottomY = 1080,
+        debug = false
+    } = options;
+
+    const startTime = Date.now();
+    const hits = [];
+    const settled = new Map();   // index -> 已读到有效数量的命中项
+    const fail = function (reason) {
+        log.error(`【多图标翻页】${reason}`);
+        return {
+            ok: false, found: false, hits: [], pages: 0,
+            endReason: reason, elapsedMs: Date.now() - startTime
+        };
+    };
+
+    if (!Array.isArray(imageSources) || imageSources.length === 0) {
+        return fail("图标列表为空");
+    }
+
+    // ==================== 1. 载入全部模板，逐个建匹配对象 ====================
+    const entries = [];
+    for (let i = 0; i < imageSources.length; i++) {
+        let mat = null;
+        try {
+            mat = (typeof imageSources[i] === "string")
+                ? file.ReadImageMatSync(imageSources[i])
+                : imageSources[i];
+        } catch (e) {
+            mat = null;
+        }
+        const sz = readMatSize(mat);
+        if (!mat || !sz.w || !sz.h) {
+            log.error(`【多图标翻页】第 ${i} 个模板载入失败：${imageSources[i]}`);
+            continue;
+        }
+        let ro = null;
+        try {
+            ro = RecognitionObject.TemplateMatch(
+                mat,
+                xRange.min, yRange.min,
+                xRange.max - xRange.min, yRange.max - yRange.min
+            );
+        } catch (e) {
+            log.error(`【多图标翻页】第 ${i} 个模板构建失败：${e}`);
+            continue;
+        }
+        ro.Threshold = threshold;
+        ro.InitTemplate();
+        entries.push({ index: i, ro: ro, w: sz.w, h: sz.h });
+    }
+    if (entries.length === 0) {
+        return fail("没有任何可用模板");
+    }
+    log.info(`【多图标翻页】已载入 ${entries.length} 个模板，阈值 ${threshold}，是否读数量：${readCount}`);
+
+    // 静止检测用的像素读取器：翻页后靠它判断列表是否已经停下
+    let stablePixelOf = null;
+    {
+        let probeRegion = null;
+        try {
+            probeRegion = captureGameRegion();
+            const probeMat = probeRegion.srcMat || probeRegion.SrcMat || null;
+            stablePixelOf = buildPixelReader(probeMat);
+        } catch (e) {
+            stablePixelOf = null;
+        } finally {
+            if (probeRegion && typeof probeRegion.dispose === "function") {
+                probeRegion.dispose();
+            }
+        }
+    }
+    if (!stablePixelOf) {
+        log.warn(`【多图标翻页】像素读取器不可用，翻页后只能靠固定等待判断静止：${typeof _pixelReaderReport !== "undefined" ? _pixelReaderReport : "未尝试"}`);
+    }
+
+    // ==================== 2. 逐页匹配 + 读数字 + 翻页 ====================
+    let page = 0;
+    let prevSignature = null;
+    let endReason = `达到页数上限 ${maxPages}`;
+    while (page < maxPages) {
+        const pageStartTime = Date.now();
+        // 2.1 是否全部搞定
+        if (readCount && settled.size >= entries.length) {
+            endReason = "全部目标已读到数量";
+            break;
+        }
+        if (!readCount && settled.size >= entries.length) {
+            endReason = "全部目标已找到位置";
+            break;
+        }
+        if (debug) {
+            log.info(`【多图标翻页】========== 进入第 ${page} 页（已读 ${settled.size}/${entries.length}）==========`);
+        }
+        // 2.2 先等列表停稳：滚动惯性期间截图是糊的，匹配必然漏
+        if (page > 0) {
+            if (typeof waitListStable === "function") {
+                const stableStart = Date.now();
+                const stable = await waitListStable(stablePixelOf, xRange, yRange, stableMaxTries, stableIntervalMs);
+                if (debug) {
+                    log.info(`【多图标翻页】  [静止检测] ${stable ? "已静止" : "超时未静止"}，耗时 ${Date.now() - stableStart}ms`);
+                }
+            } else {
+                await sleep(settleMs);
+            }
+        }
+        // 2.3 一帧内匹配全部模板
+        const matchStart = Date.now();
+        const boxesByIndex = matchManyOnScreen(entries);
+        if (debug) {
+            const summary = entries.map(e => `${e.index}:${(boxesByIndex.get(e.index) || []).length}`).join(" ");
+            log.info(`【多图标翻页】  [整屏匹配] 耗时 ${Date.now() - matchStart}ms，各类命中数 ${summary}`);
+        }
+        // 2.4 逐个处理命中，命中即读数字
+        let needNudge = false;
+        for (const entry of entries) {
+            if (settled.has(entry.index)) {
+                continue;   // 该图标已拿到结果，不再重复匹配，避免重复计数
+            }
+            const boxes = dedupeBoxes(boxesByIndex.get(entry.index) || [], nmsGap);
+            if (boxes.length === 0) {
+                continue;
+            }
+            // 同类图标在背包里通常只有一格，取分数最高/第一个即可
+            const box = boxes[0];
+            const cx = Math.round(box.x + box.w / 2);
+            const cy = Math.round(box.y + box.h / 2);
+            const hit = {
+                index: entry.index, page: page,
+                cx: cx, cy: cy, w: box.w, h: box.h,
+                count: null, countOk: false
+            };
+            if (readCount) {
+                const value = await readCountBelow(cx, cy, {
+                    numberPngFilePath: numberPngFilePath,
+                    digitBox: digitBox,
+                    digitMaxThreshold: digitMaxThreshold,
+                    digitMinThreshold: digitMinThreshold
+                });
+                if (value >= 0) {
+                    hit.count = value;
+                    hit.countOk = true;
+                    settled.set(entry.index, hit);
+                } else {
+                    // 数字读不出：判断是不是贴着屏幕底边被裁掉了
+                    const digitBottom = cy + digitBox.dyMax;
+                    if (digitBottom > screenBottomY - 12) {
+                        needNudge = true;
+                    }
+                    log.warn(`【多图标翻页】第 ${entry.index} 张图标在第 ${page} 页数字读不出（y=${cy}，数字区底部 ${digitBottom}）`);
+                }
+            } else {
+                settled.set(entry.index, hit);
+            }
+            hits.push(hit);
+            if (debug) {
+                const digitLeft = Math.round(cx + digitBox.dxMin);
+                const digitTop = Math.round(cy + digitBox.dyMin);
+                log.info(`【多图标翻页】  [命中] 图标${entry.index} 框(${box.x},${box.y},${box.w}×${box.h}) ` +
+                    `中心(${cx},${cy}) 数字区(${digitLeft},${digitTop}) ` +
+                    (hit.countOk ? `数量=${hit.count}` : "数量=未读到"));
+            }
+        }
+        // 2.5 全部目标都已拿到结果 → 立即停止，不再取指纹、不再翻页
+        if (settled.size >= entries.length) {
+            endReason = readCount ? "全部目标已读到数量，停止翻页" : "全部目标已找到位置，停止翻页";
+            log.info(`【多图标翻页】第 ${page} 页已读齐 ${settled.size}/${entries.length}，停止翻页`);
+            break;
+        }
+        // 2.6 画面指纹：没变化说明到底了
+        let currentSignature = null;
+        {
+            let region = null;
+            try {
+                region = captureGameRegion();
+                const mat = region.srcMat || region.SrcMat || null;
+                const pixelOf = buildPixelReader(mat);
+                currentSignature = buildScreenSignature(pixelOf, mat, xRange, yRange);
+            } catch (e) {
+                currentSignature = null;
+            } finally {
+                if (region && typeof region.dispose === "function") {
+                    region.dispose();
+                }
+            }
+        }
+        if (prevSignature && currentSignature && currentSignature.length) {
+            const diffRatio = compareSignatures(prevSignature, currentSignature);
+            if (debug) {
+                log.info(`【多图标翻页】  [位移] 与本页起始帧差异 ${(diffRatio * 100).toFixed(1)}%（<2% 视为到底）`);
+            }
+            if (diffRatio < 0.02) {
+                endReason = "画面未发生位移，判定已到底";
+                break;
+            }
+        }
+        prevSignature = currentSignature;
+
+        // 2.7 翻页：有数字被遮挡就小幅滚，否则整页滚
+        const useTicks = needNudge ? nudgeTicks : scrollTicks;
+        if (needNudge) {
+            log.info(`【多图标翻页】本页有数字贴底被遮，改用 ${nudgeTicks} 刻度小幅滚动，让图标上移后再读`);
+        }
+        if (debug) {
+            log.info(`【多图标翻页】  [翻页] 刻度 ${useTicks}，方向 ${needNudge ? "小幅" : "整页"}，页耗时 ${Date.now() - pageStartTime}ms`);
+        }
+        const scrolled = await scrollBackpackPage(useTicks, settleMs, useWheel, { x: 700, y: 500 }, -1, tickIntervalMs, wheelSignForward);
+        if (!scrolled) {
+            endReason = "翻页动作执行失败";
+            break;
+        }
+        page++;
+        // 支持脚本被中断
+        if (typeof dispatcher !== "undefined" && dispatcher && typeof dispatcher.getLinkedCancellationToken === "function") {
+            const token = dispatcher.getLinkedCancellationToken();
+            if (token && token.IsCancellationRequested) {
+                endReason = "脚本被取消";
+                break;
+            }
+        }
+    }
+
+    // ==================== 3. 汇总 ====================
+    const elapsedMs = Date.now() - startTime;
+    const result = {
+        ok: true,
+        found: hits.length > 0,
+        hits: hits,
+        pages: page + 1,
+        endReason: endReason,
+        elapsedMs: elapsedMs
+    };
+    log.info(`【多图标翻页】命中 ${hits.length} 处，读到数量 ${settled.size}/${entries.length}，` +
+        `共查 ${result.pages} 页，用时 ${(elapsedMs / 1000).toFixed(2)}s（${endReason}）`);
+    return result;
+}
+
+/* ========================================================================================================= */
+/* ======================================= 龙蛋识别适配版 =================================================== */
+/* ========================================================================================================= */
+/**
+ * checkDragonEggs 自动打开背包，翻页识别 6 种纳塔龙蛋库存（适配版）
+ *
+ * 与原版的区别：
+ *   - 原版：每页对 6 张图标各调一次 findImgIcon，靠 18 次循环 + 700px 大翻页硬凑；
+ *   - 新版：一次翻页同时匹配 6 张图标，命中位置就地读下方数字，
+ *           数字被屏幕底边裁掉时改用小幅滚动让图标上移再读，
+ *           全部读到即提前收工，不再空转到循环上限。
+ *
+ * 返回值与原版完全一致：`【山之血：0，飞澜鲨鲨：0，…】` 的括号串，
+ * 主流程里的 `ocrRes.match(/\d+/g).map(Number)` 不用改。
+ *
+ * @param {Object} [options] 可选覆盖项（一般不用传，需要排查时再传）
+ * @param {Array<string>} [options.eggImages] 6 张龙蛋图标路径，顺序即下方返回值里的顺序
+ * @param {string} [options.digitPath] 数字模板目录，默认 "assets/backpackNumber"
+ * @param {number} [options.threshold] 图标匹配阈值，默认 0.93
+ * @param {number} [options.maxPages] 最多翻几页，默认 20
+ * @param {number} [options.wheelSignForward] 往前翻的滚轮符号，默认 -1；实机方向反了就传 1
+ * @param {boolean} [options.debug] 是否输出逐页明细日志，默认 false
+ *       打开后会打印：进入第几页、静止检测耗时、整屏匹配耗时与各类命中数、
+ *       每个命中的框/中心/数字区坐标与读到的数量、位移差异百分比、翻页刻度与页耗时
+ * @returns {Promise<string>} 龙蛋库存汇总字符串
+ */
+async function checkDragonEggs(options = {}) {
+    const {
+        eggImages = [
+            "assets/RecognitionObject/DragonEgg0.png",
+            "assets/RecognitionObject/DragonEgg1.png",
+            "assets/RecognitionObject/DragonEgg2.png",
+            "assets/RecognitionObject/DragonEgg3.png",
+            "assets/RecognitionObject/DragonEgg4.png",
+            "assets/RecognitionObject/DragonEgg5.png"
+        ],
+        digitPath = "assets/backpackNumber",
+        threshold = 0.95,
+        maxPages = 20,
+        wheelSignForward = -1,
+        debug = false
+    } = options;
+
+    // ==================== 1. 打开背包并切到材料页（与原版一致） ====================
+    const openStart = Date.now();
+    await genshin.returnMainUi();
+    await pathingScript.runFile("assets/runJson/调为白天.json");
+    await genshin.returnMainUi();
+    await keyPress("B");
+    await checkExpire();
+    await sleep(1500);
+    await click(1250, 50);
+    await sleep(300);   // 等页签切换动画结束，背包列表此时处于顶部
+    if (debug) {
+        log.info(`【龙蛋识别】[开背包] 打开背包并切材料页完成，耗时 ${Date.now() - openStart}ms`);
+    }
+
+    // ==================== 2. 一次翻页找齐 6 种龙蛋并读数量 ====================
+    if (debug) {
+        log.info(`【龙蛋识别】[参数] 阈值 ${threshold}，最多 ${maxPages} 页，轮符号 ${wheelSignForward}，` +
+            `数字目录 ${digitPath}，共 ${eggImages.length} 张模板`);
+    }
+    const scan = await findItemsByImages(eggImages, {
+        xRange: { min: 99, max: 1295 },
+        yRange: { min: 104, max: 967 },
+        threshold: threshold,
+        maxPages: maxPages,
+        scrollTicks: 26,
+        nudgeTicks: 14,
+        settleMs: 800,
+        tickIntervalMs: 15,
+        wheelSignForward: wheelSignForward,
+        readCount: true,
+        numberPngFilePath: digitPath,
+        // 原版实测的偏移：图标中心下方 56~83px、横向 -46~+34px
+        digitBox: { dxMin: -46, dxMax: 34, dyMin: 56, dyMax: 83 },
+        digitMaxThreshold: 0.8,
+        digitMinThreshold: 0.65,
+        debug: debug
+    });
+
+    // ==================== 3. 汇总成 6 个下标 ====================
+    const DragonEggs = [0, 0, 0, 0, 0, 0];
+    const assigned = new Set();
+    for (const hit of scan.hits) {
+        if (!hit.countOk || hit.index < 0 || hit.index >= 6) {
+            continue;
+        }
+        // 同种龙蛋只认第一次读到有效数量的结果，避免跨页重复覆盖
+        if (assigned.has(hit.index)) {
+            continue;
+        }
+        DragonEggs[hit.index] = hit.count;
+        assigned.add(hit.index);
+    }
+    // 未读到有效数量的下标（可能真的为 0，也可能识别失败）
+    const missing = [];
+    for (let i = 0; i < 6; i++) {
+        if (!assigned.has(i)) {
+            missing.push(i);
+        }
+    }
+    for (const hit of scan.hits) {
+        log.info(`龙蛋[${hit.index}] 第 ${hit.page} 页 (${hit.cx},${hit.cy}) 数量：${hit.countOk ? hit.count : "未读到"}`);
+    }
+    if (missing.length > 0) {
+        log.info(`龙蛋[${missing.join("、")}] 数量为 0 或未读到（共查 ${scan.pages} 页，${scan.endReason}）`);
+    }
+    if (debug) {
+        log.info(`【龙蛋识别】[汇总] 读到 ${assigned.size}/6，缺失下标 [${missing.join("、")}]，` +
+            `扫描结束原因：${scan.endReason}，扫描耗时 ${(scan.elapsedMs / 1000).toFixed(2)}s`);
+        log.info(`【龙蛋识别】[结果] ${DragonEggs.join(" / ")}（顺序：山之血/飞澜鲨鲨/圣龙君临/太阳的轰鸣/献给小酒杯/菲耶蒂娜）`);
+    }
+
+    // ==================== 4. 结果汇总、日志推送、存档持久化（与原版一致） ====================
+    const resultMsg = `背包龙蛋数目: 【山之血：${DragonEggs[0]}，飞澜鲨鲨：${DragonEggs[1]}，圣龙君临：${DragonEggs[2]}，太阳的轰鸣：${DragonEggs[3]}，献给小酒杯：${DragonEggs[4]}，菲耶蒂娜：${DragonEggs[5]}】`;
+    log.info(`识别出来的${resultMsg}`);
+    if (settings.notify?.length) {
+        notification.Send(`识别出来的${resultMsg}`);
+    }
+    record.lastDragonEggsNum = resultMsg.split(": ")[1];
+    await writeRecord();
+    return record.lastDragonEggsNum;
+}
+
 
 
 
@@ -1122,31 +2349,11 @@ function toJsArray(csList) {
                     await sleep(1000);
                     await click(1150,50);
                     await sleep(700);
-                    for(let scroll = 0; scroll <= 22; scroll++){
-                        // 识别御神签
-                        let yuShenQian = await findImgIcon("assets/RecognitionObject/YuShenQianHalf.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                        if (yuShenQian.success) {
-                            await sleep(700);
-                            keyDown("VK_MENU");
-                            await sleep(700);
-                            moveMouseTo(yuShenQian.coordinates[0], yuShenQian.coordinates[1]);
-                            leftButtonClick();
-                            await sleep(800);
-                            keyUp("VK_MENU");
-                            await sleep(1000);
-                            break;
-                        };
-                        if ( scroll != 0) {
-                            // 判断是否到底
-                            let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                            if (sliderBottom.success) {
-                                log.info("已到达最后一页！");
-                                break;
-                            };
-                        };
-                        // 滑动背包
-                        await scrollPage(680, 10, 5);
-                        await sleep(100);
+                    // 识别御神签
+                    let res = await findItemByImage("assets/RecognitionObject/YuShenQianHalf.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
                     };
                     await sleep(2000);
                     await click(1670,1025);
@@ -1164,7 +2371,9 @@ function toJsArray(csList) {
                     if (bigBad.success) {
                         log.info("抽签的结果:大凶");
                         results = "大凶";
+                        await genshin.returnMainUi();
                         await pathingScript.runFile("assets/runJson/挂签路线.json");
+                        await sleep(700);
                         let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
                         keyDown("VK_MENU");
                         await sleep(700);
@@ -1185,8 +2394,9 @@ function toJsArray(csList) {
                         log.info("事事顺利");
                     } else if (bad.success) {
                         log.info("抽签的结果:凶");
-                        results = "凶";  
+                        await genshin.returnMainUi();
                         await pathingScript.runFile("assets/runJson/挂签路线.json");
+                        await sleep(700);
                         let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
                         keyDown("VK_MENU");
                         await sleep(700);
@@ -1350,32 +2560,10 @@ function toJsArray(csList) {
                 await sleep(1500);
                 await click(1250,50); 
                 await sleep(700);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let welffareMeal = await findImgIcon("assets/RecognitionObject/WelffareMealHalf.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true, 0.7);
-                    if (welffareMeal.success) {
-                        await sleep(700);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(welffareMeal.coordinates[0], welffareMeal.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                    // 滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/WelffareMealHalf.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
@@ -1443,16 +2631,37 @@ function toJsArray(csList) {
             if (temp.length === 6 && temp.every(val => !isNaN(val)) && settings.dragonEggsNum !== '0-0-0-0-0-0') {
                 nowDragonEggs = temp;
             } else {
-                // 要么数值异常，要么就是 0-0-0-0-0-0，都走识别
-                const nowDragonEggsNum = await checkDragonEggs();
-                nowDragonEggs = nowDragonEggsNum.match(/\d+/g).map(Number);
+                // 配置异常，尝试解析上次记录；解析成功且不全0就用，否则走识别
+                let parseNums = null;
+                if (typeof nowDragonEggsNum === 'string') {
+                    const matchNums = nowDragonEggsNum.match(/\d+/g)?.map(Number);
+                    if (matchNums && matchNums.length === 6) {
+                        parseNums = matchNums;
+                    };
+                };
+                if (parseNums && !parseNums.every(v => v === 0)) {
+                    nowDragonEggs = parseNums;
+                } else {
+                    const ocrRes = await checkDragonEggs();
+                    nowDragonEggs = ocrRes.match(/\d+/g).map(Number);
+                };
             };
         } else {
-            // 格式不匹配，走识别
-            const nowDragonEggsNum = await checkDragonEggs();
-            nowDragonEggs = nowDragonEggsNum.match(/\d+/g).map(Number);
+            // 配置格式不匹配，尝试解析上次记录；解析成功且不全0就用，否则走识别
+            let parseNums = null;
+            if (typeof nowDragonEggsNum === 'string') {
+                const matchNums = nowDragonEggsNum.match(/\d+/g)?.map(Number);
+                if (matchNums && matchNums.length === 6) {
+                    parseNums = matchNums;
+                };
+            };
+            if (parseNums && !parseNums.every(v => v === 0)) {
+                nowDragonEggs = parseNums;
+            } else {
+                const ocrRes = await checkDragonEggs();
+                nowDragonEggs = ocrRes.match(/\d+/g).map(Number);
+            };
         };
-
         await genshin.returnMainUi();
         await pathingScript.runFile("assets/runJson/纳塔悠悠集市路线.json");
         await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
@@ -1496,7 +2705,7 @@ function toJsArray(csList) {
                             figure = 5;
                             break;
                         default:
-                            log.warn("嘘，快踢作者屁股，修bug！！！");
+                            log.warn("未选择默认获取闪闪礼蛋·山之血");
                             break;
                     };
                     nowDragonEggs[figure]++;
@@ -1811,31 +3020,10 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                    if (sugar.success) {
-                        await sleep(700);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                    // 滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
@@ -1883,31 +3071,10 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                    if (sugar.success) {
-                        await sleep(700);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                    // 滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
@@ -1956,31 +3123,10 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                    if (sugar.success) {
-                        await sleep(700);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                    // 滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
@@ -2016,6 +3162,7 @@ function toJsArray(csList) {
         await fakeLog("至冬至冬堡冰淇淋", false, true, 0)
         await pathingScript.runFile("assets/runJson/至冬至冬堡冰淇淋路线.json");
         await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+        log.info("停顿3秒...");
         await sleep(3000);
         if (settings.partyName1 == "") {
             let ocrResults = await performOcr("齐良", dialogZone.x, dialogZone.y, false);
@@ -2041,31 +3188,10 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                    if (sugar.success) {
-                        await sleep(700);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                     滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
@@ -2109,36 +3235,16 @@ function toJsArray(csList) {
                 await sleep(1000);
                 await click(864,52);
                 await sleep(800);
-                for(let scroll = 0; scroll <= 10; scroll++){
-                    let sugar = await findImgIcon("assets/RecognitionObject/Sugar.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                    if (sugar.success) {
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(sugar.coordinates[0], sugar.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        break;
-                    }
-                    // 滑动背包
-                    await sleep(1000);
-                    await scrollPage(680, 10, 5);
-                    await sleep(1000);
-                    if ( scroll != 0) {
-                        // 判断是否到底
-                        let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                        if (sliderBottom.success) {
-                            log.info("已到达最后一页！");
-                            break;
-                        };
-                    };
+                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                if (res.found) {
+                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                    await click(res.cx, res.cy);
                 };
                 // 这里是点击使用
                 await sleep(1000);
                 await click(1670,1025);
                 await sleep(700);
-                let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho1}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
                 keyDown("VK_MENU");
                 await sleep(700);
                 moveMouseTo(who1.coordinates[0], who1.coordinates[1]);
@@ -2170,7 +3276,7 @@ function toJsArray(csList) {
 
         // 先传送至东堡，避免当前在聚所内部问题
         await genshin.tp(6752.0293, 9484.0586);
-        await sleep(200);   
+        await genshin.returnMainUi();
         // 传送到聚所
         await genshin.moveMapTo(4369.2500, 9626.0000, null);
         await sleep(500);
@@ -2180,8 +3286,8 @@ function toJsArray(csList) {
         click(1300, 735);
         await sleep(1000);
         click(1690, 1010);
-
         await sleep(7000);
+        
 
         // 直接copy鱼佬的
         // 判定隊伍角色是否有雙风（風系 ≥ 2 时双风共鸣，移速更快、直走时间更短）
@@ -2212,6 +3318,7 @@ function toJsArray(csList) {
             log.warn(`读取队伍风系数失败，按无加成处理: ${e}`);
         };
 
+        await genshin.returnMainUi();
         // 后退
         middleButtonClick()
         await sleep(500);
@@ -2254,10 +3361,13 @@ function toJsArray(csList) {
         await sleep(2000);
         let ocrResults = await performOcr("今日", dialogZone.x, dialogZone.y, false);
         if (ocrResults.success) {
-            await sleep(700);
-            keyDown("F");
-            await sleep(700);
-            keyUp("F");
+                keyDown("VK_MENU");
+                await sleep(700);
+                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                leftButtonClick();
+                await sleep(800);
+                keyUp("VK_MENU");
+                await sleep(1000);
         } else {
             log.error(`识别图像时发生异常`);
         };
@@ -2268,30 +3378,10 @@ function toJsArray(csList) {
 		await sleep(1500);
 		await click(1250, 50);
 		await sleep(800);
-        for(let scroll = 0; scroll <= 10; scroll++){
-            let snacks = await findImgIcon("assets/RecognitionObject/TodaySnacks.png", { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-            if (snacks.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(snacks.coordinates[0], snacks.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                break;
-            }
-            // 滑动背包
-            await sleep(1000);
-            await scrollPage(680, 10, 5);
-            await sleep(1000);
-            if ( scroll != 0) {
-                // 判断是否到底
-                let sliderBottom = await findImgIcon("assets/RecognitionObject/SliderBottom.png", { min: 1284, max: 1293 }, { min: 916, max: 942 }, false);
-                if (sliderBottom.success) {
-                    log.info("已到达最后一页！");
-                    break;
-                };
-            };
+        let res = await findItemByImage("assets/RecognitionObject/TodaySnacks.png");
+        if (res.found) {
+            log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+            await click(res.cx, res.cy);
         };
         // 这里是点击使用
         await sleep(1000);
@@ -2303,20 +3393,20 @@ function toJsArray(csList) {
             await sleep(700);
             ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
         };
-        log.info(`获得:${ocrText.text}`);
+        let text = ocrText.text.replace(/\r\n|\n|\r/g, "");
+        log.info(`获得:${text}`);
         for (let i = record.records.length - 1; i > 0; i--) {
             record.records[i] = record.records[i - 1];
         }
-        record.records[0] = `获得的茶点: ${ocrText.text}`;
+        record.records[0] = `获得的茶点: ${text}`;
         if (settings.notify) {
-            notification.Send(`获得的茶点: ${ocrText.text}`);
+            notification.Send(`获得的茶点: ${text}`);
         };
         record.lastSnacksTime = new Date();
         await writeRecord();// 修改记录文件
         await genshin.returnMainUi();
         await fakeLog("至东大枢纽茶点", false, false, 0);
     };
-
 
     for (let i = record.records.length - 1; i > 0; i--) {
         record.records[i] = record.records[i - 1];
