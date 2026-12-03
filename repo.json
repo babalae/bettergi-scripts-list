@@ -1,10 +1,10 @@
 {
-  "time": "20261202154435",
+  "time": "20261203202450",
   "url": "https://github.com/babalae/bettergi-scripts-list/archive/refs/heads/main.zip",
   "file": "repo.json",
   "build": {
     "version": 1,
-    "sourceCommit": "816b29c6a14b0df414b3d4913312444a669b40b8"
+    "sourceCommit": "ca975fca0c6782d7a74c540ec2de8d15fd8d3725"
   },
   "indexes": [
     {
@@ -112781,7 +112781,7 @@
         {
           "name": "AutoWoodcutting-Pathing",
           "type": "directory",
-          "version": "3.1.1",
+          "version": "3.2",
           "author": "Tim",
           "authors": [
             {
@@ -112795,12 +112795,12 @@
           ],
           "description": "自动伐木-地图追踪版~|~基于地图追踪的自动伐木，已支持7.0版本及之前的全部木材\n默认砍伐全部支持木材至2000上限\n自定义设置:\n-可更改砍伐木材种类和数量\n-可以单独设置每个木材数量\n-可设置队伍中是否包含一斗，按保底20%，计算砍伐数量时会除以1.2",
           "tags": [
-            "bgi≥0.63.1",
+            "bgi≥0.67",
             "伐木",
             "地图追踪",
             "王树瑞佑"
           ],
-          "lastUpdated": "2026-09-11 18:29:52"
+          "lastUpdated": "2026-12-02 19:42:04"
         },
         {
           "name": "AutoYuanQin",
@@ -113564,22 +113564,6 @@
           "lastUpdated": "2025-07-04 23:14:44"
         },
         {
-          "name": "RaidenColleiKeqingPlayer",
-          "type": "directory",
-          "version": "1.4.2",
-          "author": "巨鲸也是咸鱼",
-          "authors": [
-            {
-              "name": "巨鲸也是咸鱼"
-            }
-          ],
-          "description": "[我不是牌神]雷神柯莱刻晴~|~支持1920×1080、2560×1440和2560×1600游戏画面。雷电将军、柯莱、刻晴的七圣召唤PVE全自动牌手，支持新手版与完全版。雷神爆发补能，柯莱挂草激化，刻晴以雷楔返场、附魔普攻和爆发穿透衔接输出。自动换牌、选人、重投，按手牌与骰子安排补能、调和、切人、技能和结束回合；搭配雷草祝佑、天赋、流放者头冠、赌徒的耳环及减伤、治疗、普攻减费料理，阵亡后由存活角色接力。完全版分享码：AhAA8i8PASDA81gPBjCw9JcPCUBw9ZkPCVCR9qMPJWDA+OUPDpFQC+YQDrFgDPEQD+AA。",
-          "tags": [
-            "bgi≥0.66.0"
-          ],
-          "lastUpdated": "2026-10-19 16:59:45"
-        },
-        {
           "name": "RoleExperienceCalculation",
           "type": "directory",
           "version": "1.1",
@@ -113956,6 +113940,22 @@
             "七圣召唤"
           ],
           "lastUpdated": "2026-10-25 21:35:36"
+        },
+        {
+          "name": "七圣召唤全自动打牌（实时计算临场变招）",
+          "type": "directory",
+          "version": "2.1.4",
+          "author": "巨鲸也是咸鱼",
+          "authors": [
+            {
+              "name": "巨鲸也是咸鱼"
+            }
+          ],
+          "description": "七圣召唤全自动打牌（实时计算临场变招）~|~[我不是牌神]六套七圣召唤PVE牌组，在设置中按特色选择牌手，自动完成换牌、选人、重投、出牌、调和、技能与回合推进。支持1920×1080、2560×1440、2560×1600，需要较高画质与至少0.8渲染精度。",
+          "tags": [
+            "bgi≥0.66.0"
+          ],
+          "lastUpdated": "2026-12-03 18:06:00"
         },
         {
           "name": "七圣召唤角色邀约全自动",
