@@ -243,10 +243,15 @@ function ocrText(x, y, w, h) {
  * @param {{name: string, template: string}} fate
  */
 async function exchangeFate(fate) {
-    const ball = findTemplate(fate.template);
+    // 调用前已经确认它待兑换，这里找不到多半是界面还没刷新好：等一下再找，
+    // 还找不到就报错走重试，不能当成兑换完了（否则会写入本月完成记录）
+    let ball = null;
+    for (let i = 0; i < 3 && !ball; i++) {
+        if (i > 0) await sleep(1000);
+        ball = findTemplate(fate.template);
+    }
     if (!ball) {
-        log.info(`没找到${fate.name}，可能本月已经兑换完`);
-        return;
+        throw new Error(`重新识别时没找到${fate.name}`);
     }
     click(ball.x, ball.y);
     await sleep(1000);
