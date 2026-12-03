@@ -1,18 +1,12 @@
 (async function () {
     setGameMetrics(1920, 1080, 1);
 
-    const gadgetName = settings.gadgetName || "化种匣";
-    const gadgetAssets = {
-        "化种匣": "assets/RecognitionObject/化种匣.png",
-        "叁零式·便携营养袋": "assets/RecognitionObject/叁零式·便携营养袋.png",
-        "王树瑞佑": "assets/RecognitionObject/王树瑞佑.png"
-    };
-    const gadgetAssetPath = gadgetAssets[gadgetName];
-    if (!gadgetAssetPath) {
-        throw new Error(`不支持的小道具配置：${gadgetName}`);
+    const gadgetName = settings.gadgetName;
+    if (!gadgetName) {
+        throw new Error("请在「JS脚本自定义配置」中选择需要装备的小道具");
     }
     const gadgetRo = RecognitionObject.TemplateMatch(
-        file.ReadImageMatSync(gadgetAssetPath),
+        file.ReadImageMatSync(`assets/RecognitionObject/${gadgetName}.png`),
         106,
         110,
         1171,
