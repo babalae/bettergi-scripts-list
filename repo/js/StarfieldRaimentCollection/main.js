@@ -336,12 +336,14 @@ import { create_weekly_progress, read_count_setting } from "./weekly.js";
                     } else if (!remaining_runs()) {
                         break;
                     }
+                    stage_started = !enter_flag;
                     break;
                 case "奇域界面":
                     if (enter_flag) {
                         click(1233, 935);
                         await sleep(500);
                         click(1590, 934);
+                        stage_started = true;
                         await sleep(5000);
                         enter_flag = false;
                         break;
@@ -351,6 +353,7 @@ import { create_weekly_progress, read_count_setting } from "./weekly.js";
                         click(1233, 935);
                         await sleep(500);
                         click(1590, 934);
+                        stage_started = true;
                         await sleep(5000);
                         break;
                     }
