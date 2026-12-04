@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1795262666990,
+    "last_modified_time": 1796380701937,
     "map_match_method": "SIFT",
     "map_name": "Teyvat",
     "name": "A05-魔晶块-至冬-霜精村左下-1处",
@@ -22,6 +22,7 @@
       "action": "",
       "action_params": "",
       "id": 1,
+      "locked": false,
       "move_mode": "walk",
       "type": "teleport",
       "x": 6113.7725,
@@ -31,6 +32,7 @@
       "action": "",
       "action_params": "",
       "id": 2,
+      "locked": false,
       "move_mode": "dash",
       "type": "path",
       "x": 6127.626,
@@ -40,6 +42,7 @@
       "action": "",
       "action_params": "",
       "id": 3,
+      "locked": false,
       "move_mode": "dash",
       "type": "path",
       "x": 6161.2646,
@@ -49,6 +52,7 @@
       "action": "",
       "action_params": "",
       "id": 4,
+      "locked": false,
       "move_mode": "dash",
       "type": "path",
       "x": 6175.2744,
@@ -58,6 +62,17 @@
       "action": "fight",
       "action_params": "",
       "id": 5,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 6227.9092,
+      "y": 8872.5322
+    },
+    {
+      "action": "fight",
+      "action_params": "",
+      "id": 6,
+      "locked": false,
       "move_mode": "dash",
       "type": "path",
       "x": 6227.9092,
@@ -66,29 +81,31 @@
     {
       "action": "",
       "action_params": "",
-      "id": 6,
+      "id": 7,
+      "locked": false,
       "move_mode": "jump",
       "type": "path",
       "x": 6241.1602,
       "y": 8876.2256
     },
     {
-      "action": "mining",
-      "action_params": "",
-      "id": 7,
-      "move_mode": "dash",
+      "action": "linnea_mining",
+      "action_params": "2",
+      "id": 8,
+      "locked": false,
+      "move_mode": "walk",
       "type": "path",
-      "x": 6271.7422,
-      "y": 8907.4688
+      "x": 6256.1035,
+      "y": 8892.2949
     },
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 8,
+      "id": 9,
       "move_mode": "walk",
       "type": "path",
-      "x": 6271.7422,
-      "y": 8907.4688
+      "x": 6256.1035,
+      "y": 8892.2949
     }
   ]
 }

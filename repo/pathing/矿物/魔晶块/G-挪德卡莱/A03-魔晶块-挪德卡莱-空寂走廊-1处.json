@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1790017574752,
+    "last_modified_time": 1796008954365,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "A03-魔晶块-挪德卡莱-空寂走廊-1处",
@@ -78,13 +78,22 @@
       "id": 7,
       "move_mode": "run",
       "type": "path",
+      "x": 9141.2393,
+      "y": 2762.126
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 8,
+      "move_mode": "run",
+      "type": "path",
       "x": 9133.1445,
       "y": 2741.3916
     },
     {
       "action": "mining",
       "action_params": "",
-      "id": 8,
+      "id": 9,
       "move_mode": "dash",
       "type": "path",
       "x": 9105.7354,
@@ -93,7 +102,7 @@
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 9,
+      "id": 10,
       "move_mode": "walk",
       "type": "path",
       "x": 9105.7354,
