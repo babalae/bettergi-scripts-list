@@ -1,10 +1,10 @@
 {
-  "time": "20261203202450",
+  "time": "20261205025202",
   "url": "https://github.com/babalae/bettergi-scripts-list/archive/refs/heads/main.zip",
   "file": "repo.json",
   "build": {
     "version": 1,
-    "sourceCommit": "ca975fca0c6782d7a74c540ec2de8d15fd8d3725"
+    "sourceCommit": "879ab7c27e8c3723542c58723c4dcbc78c5afacb"
   },
   "indexes": [
     {
@@ -112035,7 +112035,7 @@
         {
           "name": "ArtifactScore",
           "type": "directory",
-          "version": "1.8.2",
+          "version": "1.8.3",
           "author": "躁动的氨气",
           "authors": [
             {
@@ -112045,9 +112045,9 @@
           ],
           "description": "圣遗物实时评分~|~在角色圣遗物界面通过浮窗实时显示圣遗物的评分",
           "tags": [
-            "bgi≥0.65.0"
+            "bgi≥0.67.0"
           ],
-          "lastUpdated": "2026-11-06 12:15:09"
+          "lastUpdated": "2026-12-05 02:20:19"
         },
         {
           "name": "ArtifactsAssistant",
@@ -112652,7 +112652,7 @@
         {
           "name": "AutoPickLitter",
           "type": "directory",
-          "version": "2.2.1",
+          "version": "2.2.3",
           "author": "古又",
           "authors": [
             {
@@ -112666,7 +112666,7 @@
             "收集",
             "成就"
           ],
-          "lastUpdated": "2026-12-01 05:07:17"
+          "lastUpdated": "2026-12-05 00:54:08"
         },
         {
           "name": "AutoPlan",
@@ -112898,6 +112898,29 @@
             "bgi≥0.62.1"
           ],
           "lastUpdated": "2026-11-21 12:06:45"
+        },
+        {
+          "name": "BackpackScanner",
+          "type": "directory",
+          "version": "1.2.0",
+          "author": "烏兎",
+          "authors": [
+            {
+              "name": "烏兎",
+              "link": "https://github.com/AYAPNZ"
+            },
+            {
+              "name": "大梦谁先觉",
+              "link": "https://github.com/wakingfrombigdream"
+            }
+          ],
+          "description": "BackpackScanner~|~扫描原神背包各页签物品与数量并生成报告，支持 16:9 分辨率（1080p/2K/4K）、关注材料通知以及外部脚本定向查询。",
+          "tags": [
+            "bgi≥0.67",
+            "背包",
+            "统计"
+          ],
+          "lastUpdated": "2026-12-05 00:55:33"
         },
         {
           "name": "CD-Aware-AutoGather",
@@ -113312,7 +113335,7 @@
         {
           "name": "MiliastraExperiencePlayback",
           "type": "directory",
-          "version": "0.1.31",
+          "version": "1.0.0",
           "author": "breadgrocery",
           "authors": [
             {
@@ -113326,10 +113349,10 @@
           ],
           "description": "千星奇域·经验刷取(回放通关版)~|~千星奇域·经验刷取(回放通关版)",
           "tags": [
-            "bgi≥0.61.0",
+            "bgi≥0.67.0",
             "千星奇域"
           ],
-          "lastUpdated": "2026-10-28 14:22:41"
+          "lastUpdated": "2026-12-04 07:19:47"
         },
         {
           "name": "MinFriendshipJoinParty",
@@ -114264,7 +114287,7 @@
         {
           "name": "每月自动兑换抽卡资源",
           "type": "directory",
-          "version": "1.2",
+          "version": "1.3",
           "author": "柒叶子",
           "authors": [
             {
@@ -114278,7 +114301,7 @@
           ],
           "description": "每月自动兑换抽卡资源~|~每个月自动兑换蓝球和粉球，兑换资源不够会提醒(需要打开 js 通知)，本月兑换过会自动跳过，想要重置 CD可以把monthly.txt中的时间删掉",
           "tags": [],
-          "lastUpdated": "2026-04-04 14:46:43"
+          "lastUpdated": "2026-12-03 21:29:11"
         },
         {
           "name": "消耗复活料理",
@@ -114349,29 +114372,6 @@
             "bgi≥0.55.0"
           ],
           "lastUpdated": "2026-01-28 15:34:38"
-        },
-        {
-          "name": "背包扫描",
-          "type": "directory",
-          "version": "1.1.0",
-          "author": "烏兎",
-          "authors": [
-            {
-              "name": "烏兎",
-              "link": "https://github.com/AYAPNZ"
-            },
-            {
-              "name": "大梦谁先觉",
-              "link": "https://github.com/wakingfrombigdream"
-            }
-          ],
-          "description": "背包扫描~|~扫描背包各页签，统计每种物品的数量并生成报告，支持关注材料通知。",
-          "tags": [
-            "bgi≥0.55",
-            "背包",
-            "统计"
-          ],
-          "lastUpdated": "2026-11-16 10:11:34"
         },
         {
           "name": "背包材料统计",
