@@ -1,9 +1,9 @@
 {
   "manifest_version": 1,
   "name": "千星奇域-绮衣珍赏（全自动）",
-  "version": "1.8",
+  "version": "1.9",
   "bgi_version": "0.55.0",
-  "description": "自动完成千星《绮衣珍赏》并领取奖励，支持自定义额外刷取",
+  "description": "自动完成千星《绮衣珍赏》并领取奖励，支持自定义额外刷取或按周补足通关次数",
   "tags": [
     "千星奇域",
     "绮衣珍赏"
@@ -15,6 +15,9 @@
     }
   ],
   "allow_js_notification": true,
+  "saved_files": [
+    "local/weekly-progress.json"
+  ],
   "settings_ui": "settings.json",
   "main": "main.js"
 }

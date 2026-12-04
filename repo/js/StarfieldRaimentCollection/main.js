@@ -1,3 +1,5 @@
+import { create_weekly_progress, read_count_setting } from "./weekly.js";
+
 (async function () {
     const guidList = (settings.g_uid).split(",");
     let switchCount = 0;
@@ -294,9 +296,14 @@
             extra_count = Number(settings.extra_count);
         }
 
+        const weekly_target = read_count_setting(settings.weekly_count, "每周最低通关次数");
+        const weekly_progress = weekly_target > 0 ? create_weekly_progress(weekly_target) : null;
+        const remaining_runs = () => weekly_progress ? weekly_progress.remaining() : extra_count;
+        const progress_label = weekly_progress ? "本周补足" : "额外刷取";
+
         // 进入奇域并检查完成状态
         let state_result = await check_state();
-        if (state_result === "true" && settings.extra_count === "0") {
+        if (state_result === "true" && remaining_runs() <= 0) {
             log.info("已完成...");
             await check_world(true);
             return null;
@@ -306,6 +313,7 @@
         }
 
         let enter_flag = false;
+        let stage_started = false;
 
         while (true) {
 
@@ -322,10 +330,10 @@
                         enter_flag = await enter_stage();
                     } else if (state_result === "error") {
                         return null;
-                    } else if (extra_count) {
-                        log.info(`额外刷取剩余 ${extra_count} 次...`)
+                    } else if (remaining_runs()) {
+                        log.info(`${progress_label}剩余 ${remaining_runs()} 次...`)
                         enter_flag = await enter_stage();
-                    } else if (!extra_count) {
+                    } else if (!remaining_runs()) {
                         break;
                     }
                     break;
@@ -338,8 +346,8 @@
                         enter_flag = false;
                         break;
                     }
-                    if (extra_count) {
-                        log.info(`额外刷取剩余 ${extra_count} 次...`)
+                    if (remaining_runs()) {
+                        log.info(`${progress_label}剩余 ${remaining_runs()} 次...`)
                         click(1233, 935);
                         await sleep(500);
                         click(1590, 934);
@@ -392,6 +400,7 @@
                     }
                     break;
                 case "奇域：游玩界面":
+                    stage_started = true;
                     log.info("开始等待...")
                     let archiveList = JSON.parse(file.readTextSync("assets/archive.json"));
                     if (settings.self_set) {
@@ -458,8 +467,17 @@
                     // }
                     break;
                 case "结算界面":
+                    if (weekly_progress && stage_started) {
+                        if (weekly_progress.record_completion() === weekly_target && settings.notification_2) {
+                            notification.send(`本周最低通关次数已达成：${weekly_target}/${weekly_target}`);
+                        }
+                        stage_started = false;
+                    }
                     if (state_result === "true") {
                         extra_count--;
+                        if (!weekly_progress && extra_count === 0 && settings.notification_2) {
+                            notification.send(`额外刷取完成，共 ${settings.extra_count} 次`);
+                        }
                     }
                     await sleep(5000);
                     click(1378, 1018);  // 返回大厅
@@ -474,7 +492,7 @@
                     break;
             }
 
-            if (state_result === "true" && extra_count <= 0) {
+            if (state_result === "true" && remaining_runs() <= 0) {
                 break;
             }
 

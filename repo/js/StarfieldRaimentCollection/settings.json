@@ -12,6 +12,12 @@
     "default": "0"
   },
   {
+    "name": "weekly_count",
+    "type": "input-text",
+    "label": "每周最低通关次数（0关闭，启用后替代额外通关次数）",
+    "default": "0"
+  },
+  {
     "name": "self_set",
     "type": "checkbox",
     "label": "自定义奇域-使用2分钟等待模板（自行在下方输入guid）\n注：确保奇域为进入等待2分钟后通过左上角退出可以胜利结算（支持进入前需要配队的奇域）",
@@ -32,7 +38,7 @@
   {
     "name": "notification_2",
     "type": "checkbox",
-    "label": "启用 剩余额外刷取次数 通知",
+    "label": "启用 刷取目标达成 通知",
     "default": true
   }
 ]
