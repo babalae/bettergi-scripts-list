@@ -3306,7 +3306,7 @@ async function checkDragonEggs(options = {}) {
             let walkMs = 2150;
             try {
                 const windNames = new Set();
-                const attrText = await file.readText("records/attribute.txt");
+                const attrText = await file.readText("assets/textFolder/attribute.txt");
                 for (const rawLine of attrText.split("\n")) {
                     const line = rawLine.replace(/^\uFEFF/, "").trim();
                     if (!line || line.startsWith("#")) continue;
