@@ -2327,6 +2327,7 @@ async function checkDragonEggs(options = {}) {
                         let res = await findItemByImage("assets/RecognitionObject/YuShenQianHalf.png");
                         if (res.found) {
                             log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                            await sleep(700);
                             await click(res.cx, res.cy);
                         };
                         await sleep(2000);
@@ -2552,6 +2553,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/WelffareMealHalf.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3032,6 +3034,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3083,6 +3086,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3135,6 +3139,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3206,6 +3211,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3253,6 +3259,7 @@ async function checkDragonEggs(options = {}) {
                     let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
                     if (res.found) {
                         log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await sleep(700);
                         await click(res.cx, res.cy);
                     };
                     // 这里是点击使用
@@ -3393,6 +3400,7 @@ async function checkDragonEggs(options = {}) {
             let res = await findItemByImage("assets/RecognitionObject/TodaySnacks.png");
             if (res.found) {
                 log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                await sleep(700);
                 await click(res.cx, res.cy);
             };
             // 这里是点击使用
