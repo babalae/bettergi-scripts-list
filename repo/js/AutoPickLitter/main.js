@@ -2280,6 +2280,9 @@ async function checkDragonEggs(options = {}) {
                     await sleep(4000);
                     leftButtonClick();
                     await sleep(3500);
+                } else {
+                    log.error(`OCR 未识别到求签对话，中止本次任务`);
+                    throw new Error("OCR_FAILED: 未识别到求签对话");
                 };
                 let ocrResults2 = await performOcr("玄冬林", dialogZone.x, dialogZone.y, false);
                 keyDown("VK_MENU");
@@ -2428,7 +2431,11 @@ async function checkDragonEggs(options = {}) {
     } catch (e) {
         log.error(`【稻妻鸣神大社抽签】任务执行异常：`, e);
         notification.error(`【稻妻鸣神大社抽签】任务执行异常`);
-        try { await genshin.returnMainUi(); } catch {};
+        await dispatcher.AddTrigger(new RealtimeTimer("AutoSkip")); // 加载自动跳过触发器
+        try { 
+            await genshin.returnMainUi(); 
+            await dispatcher.clearAllTriggers(); // 清空残留实时任务触发器
+        } catch {};
     };
 
     try {
@@ -3289,6 +3296,8 @@ async function checkDragonEggs(options = {}) {
             await genshin.returnMainUi();
             // 先传送至东堡，避免当前在聚所内部问题
             await genshin.tp(6752.0293, 9484.0586);
+            await sleep(1000);
+
             // 传送到聚所
             await genshin.moveMapTo(4369.2500, 9626.0000, null);
             await sleep(500);
@@ -3372,7 +3381,8 @@ async function checkDragonEggs(options = {}) {
                     keyUp("VK_MENU");
                     await sleep(1000);
             } else {
-                log.error(`识别图像时发生异常`);
+                log.error(`【至东大枢纽茶点】OCR 未识别到交互物，中止本次任务`);
+                throw new Error("OCR_FAILED: 未识别到交互物");
             };
             // 打开背包
             await keyPress("B");
