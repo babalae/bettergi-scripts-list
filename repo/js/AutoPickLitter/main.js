@@ -443,43 +443,6 @@ async function writeRecord() {
     }
 }
 
-/* ==================== 页面滑动（鼠标拖拽模拟） ==================== */
-/**
- * 页面滑动函数（模拟鼠标拖拽滑动）
- * 功能：按住鼠标左键垂直向上滑动页面，用于游戏内列表、背包、界面滚动
- * @param {number} totalDistance  总滑动距离（像素）
- * @param {number} stepDistance   单步滑动距离，默认10像素
- * @param {number} delayMs        每步滑动间隔延迟，默认5毫秒
- */
-async function scrollPage(totalDistance, stepDistance = 10, delayMs = 5) {
-    // 移动鼠标到滑动起始坐标(999, 750)
-    moveMouseTo(999, 750);
-    await sleep(50);
-    // 按下鼠标左键，准备拖拽
-    leftButtonDown();
-
-    // 计算需要滑动的总步数
-    const steps = Math.ceil(totalDistance / stepDistance);
-    // 分步循环滑动
-    for (let j = 0; j < steps; j++) {
-        // 计算当前剩余需要滑动的距离
-        const remainingDistance = totalDistance - j * stepDistance;
-        // 确定本次滑动距离，防止滑过头
-        const moveDistance = remainingDistance < stepDistance ? remainingDistance : stepDistance;
-        // 向上滑动指定距离
-        moveMouseBy(0, -moveDistance);
-        // 每步滑动后延迟，保证流畅性
-        await sleep(delayMs);
-    }
-
-    // 滑动完成等待界面稳定
-    await sleep(700);
-    // 释放鼠标左键
-    leftButtonUp();
-    // 操作结束后短暂延迟
-    await sleep(100);
-}
-
 /* ==================== 数字识别（模板匹配） ==================== */
 /**
  * 在指定区域内，用 0-9 的 PNG 模板做「多阈值 + 非极大抑制」数字识别，
@@ -2141,7 +2104,6 @@ async function checkDragonEggs(options = {}) {
 (async function() {
     // 脚本启动日志伪装
     await fakeLog("AutoPickLitter脚本", true, true, 0);
-
     /* ================= 配置开关全关闭检测 ================== */
     const checkList = [
         toJsArray(settings.water),
@@ -2164,309 +2126,386 @@ async function checkDragonEggs(options = {}) {
         await fakeLog("AutoPickLitter脚本", true, false, 2333);
         return 0;
     };
-
     /* ================= 游戏环境初始化设置 ================== */
     await setGameMetrics(1920,1080,1); // 锁定游戏分辨率1920*1080，DPI缩放1.0
     await dispatcher.AddTrigger(new RealtimeTimer("AutoSkip")); // 加载自动跳过触发器
     await dispatcher.clearAllTriggers(); // 清空残留实时任务触发器
-
     /* ================= 存档加载与数据初始化 ================== */
     await readAndInitRecord();
-
     // 更新本次脚本运行日期（适配原神4点刷新时区）
     record.lastRunDate = new Date(Date.now() - 4 * 60 * 60 * 1000);
     
     // 初始化完成后保存当前数据
     await writeRecord();
-
     /* ================ 后续子任务执行入口预留区 ================ */
-    // 蒙德清泉镇圣水
-    if (recordsTime.waterTime) {
-        await fakeLog("蒙德清泉镇圣水", false, true, 0);
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/调为白天.json");
-        await pathingScript.runFile("assets/runJson/蒙德清泉镇路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        // await sleep(700);
-        // 识别对话位置
-        let ocrResults = await performOcr("神奇的", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-            // 按下F键
-            keyDown("F");
-            await sleep(700);
-            keyUp("F");
-            await sleep(700);
-            leftButtonClick();
-            leftButtonClick();
-            await sleep(1400);
-            keyDown("F");
-            await sleep(700);
-            keyUp("F");
-            await sleep(700);
-            leftButtonClick();
-            leftButtonClick();
-            let ocrOver = await performOcr("已",{ min: 1482, max: 1630 }, { min: 912, max: 957 }, false);
-            await sleep(700);
-            if (ocrOver.success) {
-                log.info("已售罄！！！");
-            } else {
-                const mora = await numberTemplateMatch('assets/moraNumber', { min: 1600, max: 1780 }, { min: 30, max: 60 });
-                if (BigInt(mora) >= 300) {
-                    await sleep(800);
-                    await click(1636,1019);
-                    await sleep(1000);
-                    await click(1168,785);
-                    await sleep(1000);
+    try {
+        // 蒙德清泉镇圣水
+        if (recordsTime.waterTime) {
+            await fakeLog("蒙德清泉镇圣水", false, true, 0);
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/调为白天.json");
+            await pathingScript.runFile("assets/runJson/蒙德清泉镇路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            // await sleep(700);
+            // 识别对话位置
+            let ocrResults = await performOcr("神奇的", dialogZone.x, dialogZone.y, false);
+            if (ocrResults.success) {
+                // 按下F键
+                keyDown("F");
+                await sleep(700);
+                keyUp("F");
+                await sleep(700);
+                leftButtonClick();
+                leftButtonClick();
+                await sleep(1400);
+                keyDown("F");
+                await sleep(700);
+                keyUp("F");
+                await sleep(700);
+                leftButtonClick();
+                leftButtonClick();
+                let ocrOver = await performOcr("已",{ min: 1482, max: 1630 }, { min: 912, max: 957 }, false);
+                await sleep(700);
+                if (ocrOver.success) {
+                    log.info("已售罄！！！");
                 } else {
-                    log.info("不是哥们，你怎么比我还穷！！！");
+                    const mora = await numberTemplateMatch('assets/moraNumber', { min: 1600, max: 1780 }, { min: 30, max: 60 });
+                    if (BigInt(mora) >= 300) {
+                        await sleep(800);
+                        await click(1636,1019);
+                        await sleep(1000);
+                        await click(1168,785);
+                        await sleep(1000);
+                    } else {
+                        log.info("不是哥们，你怎么比我还穷！！！");
+                    };
                 };
             };
+            record.lastWaterTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("蒙德清泉镇圣水", false, false, 0);
         };
-        record.lastWaterTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("蒙德清泉镇圣水", false, false, 0);
+    } catch (e) {
+        log.error(`【蒙德清泉镇圣水】任务执行异常：`, e);
+        notification.error(`【蒙德清泉镇圣水】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
     };
 
-    // 璃月璃沙娇上香
-    if (recordsTime.sticksTime) {
-        await fakeLog("璃月璃沙娇上香", false, true, 0);
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/璃月璃沙娇路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        // 识别区域
-        let ocrResults = await performOcr("王平安", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-            keyDown("VK_MENU");
-            await sleep(700);
-            moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-            leftButtonClick();
-            await sleep(800);
-            keyUp("VK_MENU");
-            await sleep(1000);
-            await genshin.chooseTalkOption("能给我几支香吗");
-            await sleep(700);
-            leftButtonClick();
-            await sleep(700);
-            leftButtonClick();
-            await sleep(2000);
-            let ocrResults1 = await performOcr("敬香", dialogZone.x, dialogZone.y, false);
-            if(ocrResults1.success){
+    try {
+        // 璃月璃沙娇上香
+        if (recordsTime.sticksTime) {
+            await fakeLog("璃月璃沙娇上香", false, true, 0);
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/璃月璃沙娇路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            // 识别区域
+            let ocrResults = await performOcr("王平安", dialogZone.x, dialogZone.y, false);
+            if (ocrResults.success) {
                 keyDown("VK_MENU");
                 await sleep(700);
-                moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
+                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
                 leftButtonClick();
                 await sleep(800);
                 keyUp("VK_MENU");
                 await sleep(1000);
-                await click(1168,785);
+                await genshin.chooseTalkOption("能给我几支香吗");
                 await sleep(700);
-            } else {
-                log.error("未识别到对话，可能角色移速太快加上有开盾打断识别了");
-                await genshin.returnMainUi();
-            };
-        } else {
-            log.error(`识别图像时发生异常`);
-        };
-        record.lastSticksTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("璃月璃沙娇上香", false, false, 0);
-    };
-
-    // 稻妻鸣神大社抽签
-    if (recordsTime.lotsTime) {
-        await fakeLog("稻妻鸣神大社抽签", false, true, 0)
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/稻妻鸣神大社路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        // await sleep(1000);
-        // 识别对话位置，并点击
-        let ocrResults = await performOcr("御神签箱", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-            keyDown("VK_MENU");
-            await sleep(700);
-            moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-            leftButtonClick();
-            await sleep(800);
-            keyUp("VK_MENU");
-            await sleep(1000);
-            await sleep(700);
-            leftButtonClick();
-            await sleep(2000);
-            let ocrResults1 = await performOcr("求签吧", dialogZone.x, dialogZone.y, false);
-            if (ocrResults1.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
                 leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
+                await sleep(700);
                 leftButtonClick();
                 await sleep(2000);
-                leftButtonClick();
-                await sleep(4000);
-                leftButtonClick();
-                await sleep(3500);
-            };
-            let ocrResults2 = await performOcr("玄冬林", dialogZone.x, dialogZone.y, false);
-            keyDown("VK_MENU");
-            await sleep(700);
-            moveMouseTo(ocrResults2.coordinates[0], ocrResults2.coordinates[1]);
-            leftButtonClick();
-            await sleep(800);
-            keyUp("VK_MENU");
-            await sleep(1000);
-            let results = "";
-            if (ocrResults2.success) {
-                await sleep(1000);
-                leftButtonClick();
-                await sleep(700);
-                let ocrResults3 = await performOcr("我要", dialogZone.x, dialogZone.y, false);
-                if (ocrResults3.success) {
+                let ocrResults1 = await performOcr("敬香", dialogZone.x, dialogZone.y, false);
+                if(ocrResults1.success){
                     keyDown("VK_MENU");
                     await sleep(700);
-                    moveMouseTo(ocrResults3.coordinates[0], ocrResults3.coordinates[1]);
+                    moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
                     leftButtonClick();
                     await sleep(800);
                     keyUp("VK_MENU");
                     await sleep(1000);
+                    await click(1168,785);
                     await sleep(700);
-                    leftButtonClick();
-                    await sleep(1500);
-                    // 交互道具，直接选择位置点击
-                    await click(111,184);
-                    await sleep(1000);
-                    await click(1250,817);
-                    await sleep(1000);
-                    await click(1603,1013);
-                    await sleep(1500);
-                    await genshin.returnMainUi();
-                    // 打开背包找签
-                    await keyPress("B");
-                    await checkExpire();
-                    await sleep(1000);
-                    await click(1150,50);
-                    await sleep(700);
-                    // 识别御神签
-                    let res = await findItemByImage("assets/RecognitionObject/YuShenQianHalf.png");
-                    if (res.found) {
-                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                        await click(res.cx, res.cy);
-                    };
-                    await sleep(2000);
-                    await click(1670,1025);
-                    await sleep(3000);
-                    // 通过图片识别
-                    // 大凶or凶
-                    let bigBad = await findImgIcon("assets/RecognitionObject/BigBad.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    let bad = await findImgIcon("assets/RecognitionObject/Bad.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    // 大吉、中吉、吉、末吉
-                    let bigLuck = await findImgIcon("assets/RecognitionObject/BigLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    let midLuck = await findImgIcon("assets/RecognitionObject/MidLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    let endLuck = await findImgIcon("assets/RecognitionObject/EndLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    let luck = await findImgIcon("assets/RecognitionObject/Luck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
-                    await genshin.returnMainUi();
-                    if (bigBad.success) {
-                        log.info("抽签的结果:大凶");
-                        results = "大凶";
-                        await genshin.returnMainUi();
-                        await pathingScript.runFile("assets/runJson/挂签路线.json");
-                        await sleep(700);
-                        let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(ocrResults4.coordinates[0], ocrResults4.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        await genshin.chooseTalkOption("挂起来吧");
-                        await sleep(700);
-                        await click(111,184);
-                        await sleep(1000);
-                        await click(1250,817);
-                        await sleep(1000);
-                        await click(1603,1013);
-                        await sleep(1500);
-                        await genshin.returnMainUi();
-                        log.info("事事顺利");
-                    } else if (bad.success) {
-                        log.info("抽签的结果:凶");
-                        await genshin.returnMainUi();
-                        await pathingScript.runFile("assets/runJson/挂签路线.json");
-                        await sleep(700);
-                        let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
-                        keyDown("VK_MENU");
-                        await sleep(700);
-                        moveMouseTo(ocrResults4.coordinates[0], ocrResults4.coordinates[1]);
-                        leftButtonClick();
-                        await sleep(800);
-                        keyUp("VK_MENU");
-                        await sleep(1000);
-                        await genshin.chooseTalkOption("挂起来吧");
-                        await click(111,184);
-                        await sleep(1000);
-                        await click(1250,817);
-                        await sleep(1000);
-                        await click(1603,1013);
-                        await sleep(1500);
-                        await genshin.returnMainUi();
-                        log.info("事事顺利");
-                    } else if (bigLuck.success) {
-                        log.info("抽签的结果:大吉");
-                        results = "大吉";
-                    } else if (midLuck.success) {
-                        log.info("抽签的结果:中吉");
-                        results = "中吉";
-                    } else if (endLuck.success) {
-                        log.info("抽签的结果:末吉");
-                        results = "末吉";
-                    } else if (luck.success) {
-                        log.info("抽签的结果:吉");
-                        results = "吉";
-                    } else {
-                        log.warn("嘘，快踢作者屁股，修bug！！！");
-                    };  
                 } else {
-                    await sleep(700);
-                    await genshin.chooseTalkOption("再见");
-                    await sleep(700);
-                    leftButtonClick();
-                    await sleep(1500);
-                    log.info("对话出现再见，默认解签完毕以及查看签操作！！！");
-                }; 
-
-                for (let i = record.records.length - 1; i > 0; i--) {
-                    record.records[i] = record.records[i - 1];
-                }
-                record.records[0] = `抽签的结果: ${results}`;
-                if (settings.notify) {
-                    notification.Send(`抽签的结果: ${results}`);
-                }
-                await writeRecord();//修改记录文件
+                    log.error("未识别到对话，可能角色移速太快加上有开盾打断识别了");
+                    await genshin.returnMainUi();
+                };
+            } else {
+                log.error(`识别图像时发生异常`);
             };
-        } else {
-            log.error(`识别图像时发生异常`);
+            record.lastSticksTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("璃月璃沙娇上香", false, false, 0);
         };
-        record.lastLotsTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("稻妻鸣神大社抽签", false, true, 0)
+    } catch (e) {
+        log.error(`【璃月璃沙娇上香】任务执行异常：`, e);
+        notification.error(`【璃月璃沙娇上香】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
     };
 
-    // 稻妻踏鞴砂海螺
-    if (recordsTime.conchsTime) {
-        await fakeLog("稻妻踏鞴砂海螺", false, true, 0)
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/稻妻踏鞴砂路线.json");
-        // await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        // await sleep(1000);
-        if (settings.doYouOpen) {
-            await pathingScript.runFile("assets/runJson/阿敬.json");
-            let figure = parseInt(settings.pickupTreasure);
-            let ocrResults = await performOcr("阿敬", dialogZone.x, dialogZone.y, false);
+    try {
+        // 稻妻鸣神大社抽签
+        if (recordsTime.lotsTime) {
+            await fakeLog("稻妻鸣神大社抽签", false, true, 0)
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/稻妻鸣神大社路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            // await sleep(1000);
+            // 识别对话位置，并点击
+            let ocrResults = await performOcr("御神签箱", dialogZone.x, dialogZone.y, false);
+            if (ocrResults.success) {
+                keyDown("VK_MENU");
+                await sleep(700);
+                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                leftButtonClick();
+                await sleep(800);
+                keyUp("VK_MENU");
+                await sleep(1000);
+                await sleep(700);
+                leftButtonClick();
+                await sleep(2000);
+                let ocrResults1 = await performOcr("求签吧", dialogZone.x, dialogZone.y, false);
+                if (ocrResults1.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    leftButtonClick();
+                    await sleep(2000);
+                    leftButtonClick();
+                    await sleep(4000);
+                    leftButtonClick();
+                    await sleep(3500);
+                };
+                let ocrResults2 = await performOcr("玄冬林", dialogZone.x, dialogZone.y, false);
+                keyDown("VK_MENU");
+                await sleep(700);
+                moveMouseTo(ocrResults2.coordinates[0], ocrResults2.coordinates[1]);
+                leftButtonClick();
+                await sleep(800);
+                keyUp("VK_MENU");
+                await sleep(1000);
+                let results = "";
+                if (ocrResults2.success) {
+                    await sleep(1000);
+                    leftButtonClick();
+                    await sleep(700);
+                    let ocrResults3 = await performOcr("我要", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults3.success) {
+                        keyDown("VK_MENU");
+                        await sleep(700);
+                        moveMouseTo(ocrResults3.coordinates[0], ocrResults3.coordinates[1]);
+                        leftButtonClick();
+                        await sleep(800);
+                        keyUp("VK_MENU");
+                        await sleep(1000);
+                        await sleep(700);
+                        leftButtonClick();
+                        await sleep(1500);
+                        // 交互道具，直接选择位置点击
+                        await click(111,184);
+                        await sleep(1000);
+                        await click(1250,817);
+                        await sleep(1000);
+                        await click(1603,1013);
+                        await sleep(1500);
+                        await genshin.returnMainUi();
+                        // 打开背包找签
+                        await keyPress("B");
+                        await checkExpire();
+                        await sleep(1000);
+                        await click(1150,50);
+                        await sleep(700);
+                        // 识别御神签
+                        let res = await findItemByImage("assets/RecognitionObject/YuShenQianHalf.png");
+                        if (res.found) {
+                            log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                            await click(res.cx, res.cy);
+                        };
+                        await sleep(2000);
+                        await click(1670,1025);
+                        await sleep(3000);
+                        // 通过图片识别
+                        // 大凶or凶
+                        let bigBad = await findImgIcon("assets/RecognitionObject/BigBad.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        let bad = await findImgIcon("assets/RecognitionObject/Bad.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        // 大吉、中吉、吉、末吉
+                        let bigLuck = await findImgIcon("assets/RecognitionObject/BigLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        let midLuck = await findImgIcon("assets/RecognitionObject/MidLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        let endLuck = await findImgIcon("assets/RecognitionObject/EndLuck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        let luck = await findImgIcon("assets/RecognitionObject/Luck.png", { min: 630, max: 830 }, { min: 100, max: 160 }, false);
+                        await genshin.returnMainUi();
+                        if (bigBad.success) {
+                            log.info("抽签的结果:大凶");
+                            results = "大凶";
+                            await genshin.returnMainUi();
+                            await pathingScript.runFile("assets/runJson/挂签路线.json");
+                            await sleep(700);
+                            let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
+                            keyDown("VK_MENU");
+                            await sleep(700);
+                            moveMouseTo(ocrResults4.coordinates[0], ocrResults4.coordinates[1]);
+                            leftButtonClick();
+                            await sleep(800);
+                            keyUp("VK_MENU");
+                            await sleep(1000);
+                            await genshin.chooseTalkOption("挂起来吧");
+                            await sleep(700);
+                            await click(111,184);
+                            await sleep(1000);
+                            await click(1250,817);
+                            await sleep(1000);
+                            await click(1603,1013);
+                            await sleep(1500);
+                            await genshin.returnMainUi();
+                            log.info("事事顺利");
+                        } else if (bad.success) {
+                            log.info("抽签的结果:凶");
+                            await genshin.returnMainUi();
+                            await pathingScript.runFile("assets/runJson/挂签路线.json");
+                            await sleep(700);
+                            let ocrResults4 = await performOcr("御签挂", { min: 900, max: 1700 }, { min: 380, max: 880 }, false);
+                            keyDown("VK_MENU");
+                            await sleep(700);
+                            moveMouseTo(ocrResults4.coordinates[0], ocrResults4.coordinates[1]);
+                            leftButtonClick();
+                            await sleep(800);
+                            keyUp("VK_MENU");
+                            await sleep(1000);
+                            await genshin.chooseTalkOption("挂起来吧");
+                            await click(111,184);
+                            await sleep(1000);
+                            await click(1250,817);
+                            await sleep(1000);
+                            await click(1603,1013);
+                            await sleep(1500);
+                            await genshin.returnMainUi();
+                            log.info("事事顺利");
+                        } else if (bigLuck.success) {
+                            log.info("抽签的结果:大吉");
+                            results = "大吉";
+                        } else if (midLuck.success) {
+                            log.info("抽签的结果:中吉");
+                            results = "中吉";
+                        } else if (endLuck.success) {
+                            log.info("抽签的结果:末吉");
+                            results = "末吉";
+                        } else if (luck.success) {
+                            log.info("抽签的结果:吉");
+                            results = "吉";
+                        } else {
+                            log.warn("嘘，快踢作者屁股，修bug！！！");
+                        };
+                    } else {
+                        await sleep(700);
+                        await genshin.chooseTalkOption("再见");
+                        await sleep(700);
+                        leftButtonClick();
+                        await sleep(1500);
+                        log.info("对话出现再见，默认解签完毕以及查看签操作！！！");
+                    }; 
+                    for (let i = record.records.length - 1; i > 0; i--) {
+                        record.records[i] = record.records[i - 1];
+                    }
+                    record.records[0] = `抽签的结果: ${results}`;
+                    if (settings.notify) {
+                        notification.Send(`抽签的结果: ${results}`);
+                    }
+                    await writeRecord();//修改记录文件
+                };
+            } else {
+                log.error(`识别图像时发生异常`);
+            };
+            record.lastLotsTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("稻妻鸣神大社抽签", false, true, 0)
+        };
+    } catch (e) {
+        log.error(`【稻妻鸣神大社抽签】任务执行异常：`, e);
+        notification.error(`【稻妻鸣神大社抽签】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 稻妻踏鞴砂海螺
+        if (recordsTime.conchsTime) {
+            await fakeLog("稻妻踏鞴砂海螺", false, true, 0)
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/稻妻踏鞴砂路线.json");
+            // await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            // await sleep(1000);
+            if (settings.doYouOpen) {
+                await pathingScript.runFile("assets/runJson/阿敬.json");
+                let figure = parseInt(settings.pickupTreasure);
+                let ocrResults = await performOcr("阿敬", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    // 按下F键
+                    keyDown("F");
+                    await sleep(700);
+                    keyUp("F");
+                    await sleep(1000);
+                    leftButtonClick();
+                    await sleep(1600);
+                    let ocrResults1 = await performOcr("想要", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        keyDown("F");
+                        await sleep(700);
+                        keyUp("F");
+                        await sleep(1000);
+                        leftButtonClick();
+                        await sleep(1500);
+                        // 交互道具，直接选择位置点击
+                        await click(111,184);
+                        await sleep(1000);
+                        await click(1250,817);
+                        await sleep(1000);
+                        await click(1603,1013);
+                        await sleep(1500);
+                        await genshin.returnMainUi();
+                        if (figure != 0) {
+                            await pathingScript.runFile(`assets/runJson/宝箱${figure}.json`);
+                            log.info(`你即将开启${figure}号宝箱`);
+                        } else {
+                            figure = Math.floor(Math.random() * 3) + 1;
+                            log.info(`你即将开启${figure}号宝箱`);
+                            await pathingScript.runFile(`assets/runJson/宝箱${figure}.json`);
+                        };
+                    } else {
+                        log.info("你开过了？look my eyes,回答我！！！");
+                        await genshin.chooseTalkOption("再见");
+                        await sleep(700);
+                        leftButtonClick();
+                        await sleep(1500);
+                    };
+                } else {
+                    log.error(`识别图像时发生异常`);
+                };
+            };
+            record.lastConchsTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("稻妻踏鞴砂海螺", false, false, 0)
+        };
+    } catch (e) {
+        log.error(`【稻妻踏鞴砂海螺】任务执行异常：`, e);
+        notification.error(`【稻妻踏鞴砂海螺】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 枫丹梅洛彼得堡福利餐
+        if(recordsTime.mealTime){
+            await fakeLog("枫丹梅洛彼得堡福利餐", false, true, 0)
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/枫丹梅洛彼得堡路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            await sleep(1500);
+            let ocrResults = await performOcr("布兰", dialogZone.x, dialogZone.y, false);
             if (ocrResults.success) {
                 // 按下F键
                 keyDown("F");
@@ -2474,164 +2513,125 @@ async function checkDragonEggs(options = {}) {
                 keyUp("F");
                 await sleep(1000);
                 leftButtonClick();
-                await sleep(1600);
-                let ocrResults1 = await performOcr("想要", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
+                await sleep(1500);
+                let ocrResults1 = await performOcr("没什么", dialogZone.x, dialogZone.y, false);
+                if(ocrResults1.success){
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(1000);
+                    leftButtonClick();
+                    keyUp("VK_MENU");
+                    log.info("对话出现没什么，默认领取和使用过！！！");
+                } else{
                     keyDown("F");
                     await sleep(700);
                     keyUp("F");
                     await sleep(1000);
                     leftButtonClick();
-                    await sleep(1500);
-                    // 交互道具，直接选择位置点击
-                    await click(111,184);
                     await sleep(1000);
-                    await click(1250,817);
+                    leftButtonClick();
                     await sleep(1000);
-                    await click(1603,1013);
-                    await sleep(1500);
-                    await genshin.returnMainUi();
-                    if (figure != 0) {
-                        await pathingScript.runFile(`assets/runJson/宝箱${figure}.json`);
-                        log.info(`你即将开启${figure}号宝箱`);
-                    } else {
-                        figure = Math.floor(Math.random() * 3) + 1;
-                        log.info(`你即将开启${figure}号宝箱`);
-                        await pathingScript.runFile(`assets/runJson/宝箱${figure}.json`);
-                    };
-                } else {
-                    log.info("你开过了？look my eyes,回答我！！！");
-                    await genshin.chooseTalkOption("再见");
-                    await sleep(700);
                     leftButtonClick();
                     await sleep(1500);
+                    // 打开背包找福利餐
+                    log.info("打开背包");
+                    await keyPress("B");
+                    await checkExpire();
+                    await sleep(1500);
+                    await click(1250,50); 
+                    await sleep(700);
+                    let res = await findItemByImage("assets/RecognitionObject/WelffareMealHalf.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(3000);
+                    // 识别获得的食物名称
+                    let ocrText = await performOcr("", { min: 813, max: 985 }, { min: 585, max: 619 }, true);
+                    if (ocrText.text == "") {
+                        await sleep(700);
+                        ocrText = await performOcr("", { min: 813, max: 985 }, { min: 585, max: 619 }, true);
+                    };
+                    log.info(`获得:${ocrText.text}`);
+                    for (let i = record.records.length - 1; i > 0; i--) {
+                        record.records[i] = record.records[i - 1];
+                    }
+                    record.records[0] = `获得的食物: ${ocrText.text}`;
+                    if (settings.notify) {
+                        notification.Send(`获得的食物: ${ocrText.text}`);
+                    };
+                    await writeRecord();// 修改记录文件
+                    // 点击幸运签，并识别内容
+                    await sleep(1000);
+                    await click(1000,520);
+                    await sleep(3000);
+                    let ocrText1 = await performOcr("", { min: 716, max: 1200 }, { min: 631, max: 710 }, true);
+                    if (ocrText1.text == "") {
+                        await sleep(700);
+                        ocrText1 = await performOcr("", { min: 716, max: 1200 }, { min: 631, max: 710 }, true);
+                    };
+                    let text = ocrText1.text.replace(/\r\n|\n|\r/g, "");
+                    log.info(`幸运签内容:${text}`);
+                    for (let i = record.records.length - 1; i > 0; i--) {
+                        record.records[i] = record.records[i - 1];
+                    }
+                    record.records[0] = `幸运签内容: ${text}`;
+                    if (settings.notify) {
+                        notification.Send(`幸运签内容: ${text}`);
+                    };
+                    record.lastMealTime = new Date();
+                    await writeRecord();// 修改记录文件
+                    
                 };
             } else {
                 log.error(`识别图像时发生异常`);
             };
+            await genshin.returnMainUi();
+            await fakeLog("枫丹梅洛彼得堡福利餐", false, false, 0)
         };
-        record.lastConchsTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("稻妻踏鞴砂海螺", false, false, 0)
+    } catch (e) {
+        log.error(`【枫丹梅洛彼得堡福利餐】任务执行异常：`, e);
+        notification.error(`【枫丹梅洛彼得堡福利餐】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
     };
 
-    // 枫丹梅洛彼得堡福利餐
-    if(recordsTime.mealTime){
-        await fakeLog("枫丹梅洛彼得堡福利餐", false, true, 0)
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/枫丹梅洛彼得堡路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        await sleep(1500);
-        let ocrResults = await performOcr("布兰", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-            // 按下F键
-            keyDown("F");
-            await sleep(700);
-            keyUp("F");
-            await sleep(1000);
-            leftButtonClick();
-            await sleep(1500);
-            let ocrResults1 = await performOcr("没什么", dialogZone.x, dialogZone.y, false);
-            if(ocrResults1.success){
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
-                leftButtonClick();
-                await sleep(1000);
-                leftButtonClick();
-                keyUp("VK_MENU");
-                log.info("对话出现没什么，默认领取和使用过！！！");
-            } else{
-                keyDown("F");
-                await sleep(700);
-                keyUp("F");
-                await sleep(1000);
-                leftButtonClick();
-                await sleep(1000);
-                leftButtonClick();
-                await sleep(1000);
-                leftButtonClick();
-                await sleep(1500);
-                // 打开背包找福利餐
-                log.info("打开背包");
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1500);
-                await click(1250,50); 
-                await sleep(700);
-                let res = await findItemByImage("assets/RecognitionObject/WelffareMealHalf.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
+    try {
+        // 纳塔悠悠集市龙蛋
+        if(recordsTime.eggsTime){
+            await fakeLog("纳塔悠悠集市龙蛋", false, true, 0)
+            // 判断背包与填写数量
+            let nowDragonEggsNum = record.lastDragonEggsNum;
+            log.info(`上次的龙蛋信息:${nowDragonEggsNum}`);
+            let nowDragonEggs = [];
+            const reg = /^\d+-\d+-\d+-\d+-\d+-\d+$/;
+            if (reg.test(settings.dragonEggsNum)) {
+                const temp = settings.dragonEggsNum.split('-').map(Number);
+                // 长度6、全是数字，并且 不是全0，才使用配置
+                if (temp.length === 6 && temp.every(val => !isNaN(val)) && settings.dragonEggsNum !== '0-0-0-0-0-0') {
+                    nowDragonEggs = temp;
+                } else {
+                    // 配置异常，尝试解析上次记录；解析成功且不全0就用，否则走识别
+                    let parseNums = null;
+                    if (typeof nowDragonEggsNum === 'string') {
+                        const matchNums = nowDragonEggsNum.match(/\d+/g)?.map(Number);
+                        if (matchNums && matchNums.length === 6) {
+                            parseNums = matchNums;
+                        };
+                    };
+                    if (parseNums && !parseNums.every(v => v === 0)) {
+                        nowDragonEggs = parseNums;
+                    } else {
+                        const ocrRes = await checkDragonEggs();
+                        nowDragonEggs = ocrRes.match(/\d+/g).map(Number);
+                    };
                 };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(3000);
-                // 识别获得的食物名称
-                let ocrText = await performOcr("", { min: 813, max: 985 }, { min: 585, max: 619 }, true);
-                if (ocrText.text == "") {
-                    await sleep(700);
-                    ocrText = await performOcr("", { min: 813, max: 985 }, { min: 585, max: 619 }, true);
-                };
-                log.info(`获得:${ocrText.text}`);
-                for (let i = record.records.length - 1; i > 0; i--) {
-                    record.records[i] = record.records[i - 1];
-                }
-                record.records[0] = `获得的食物: ${ocrText.text}`;
-                if (settings.notify) {
-                    notification.Send(`获得的食物: ${ocrText.text}`);
-                };
-                await writeRecord();// 修改记录文件
-
-                // 点击幸运签，并识别内容
-                await sleep(1000);
-                await click(1000,520);
-                await sleep(3000);
-                let ocrText1 = await performOcr("", { min: 716, max: 1200 }, { min: 631, max: 710 }, true);
-                if (ocrText1.text == "") {
-                    await sleep(700);
-                    ocrText1 = await performOcr("", { min: 716, max: 1200 }, { min: 631, max: 710 }, true);
-                };
-                let text = ocrText1.text.replace(/\r\n|\n|\r/g, "");
-
-                log.info(`幸运签内容:${text}`);
-
-                for (let i = record.records.length - 1; i > 0; i--) {
-                    record.records[i] = record.records[i - 1];
-                }
-                record.records[0] = `幸运签内容: ${text}`;
-                if (settings.notify) {
-                    notification.Send(`幸运签内容: ${text}`);
-                };
-                record.lastMealTime = new Date();
-                await writeRecord();// 修改记录文件
-                
-            };
-
-        } else {
-            log.error(`识别图像时发生异常`);
-        };
-        await genshin.returnMainUi();
-        await fakeLog("枫丹梅洛彼得堡福利餐", false, false, 0)
-    };
-
-    // 纳塔悠悠集市龙蛋
-    if(recordsTime.eggsTime){
-        await fakeLog("纳塔悠悠集市龙蛋", false, true, 0)
-        // 判断背包与填写数量
-        let nowDragonEggsNum = record.lastDragonEggsNum;
-        log.info(`上次的龙蛋信息:${nowDragonEggsNum}`);
-        let nowDragonEggs = [];
-        const reg = /^\d+-\d+-\d+-\d+-\d+-\d+$/;
-        if (reg.test(settings.dragonEggsNum)) {
-            const temp = settings.dragonEggsNum.split('-').map(Number);
-            // 长度6、全是数字，并且 不是全0，才使用配置
-            if (temp.length === 6 && temp.every(val => !isNaN(val)) && settings.dragonEggsNum !== '0-0-0-0-0-0') {
-                nowDragonEggs = temp;
             } else {
-                // 配置异常，尝试解析上次记录；解析成功且不全0就用，否则走识别
+                // 配置格式不匹配，尝试解析上次记录；解析成功且不全0就用，否则走识别
                 let parseNums = null;
                 if (typeof nowDragonEggsNum === 'string') {
                     const matchNums = nowDragonEggsNum.match(/\d+/g)?.map(Number);
@@ -2646,163 +2646,10 @@ async function checkDragonEggs(options = {}) {
                     nowDragonEggs = ocrRes.match(/\d+/g).map(Number);
                 };
             };
-        } else {
-            // 配置格式不匹配，尝试解析上次记录；解析成功且不全0就用，否则走识别
-            let parseNums = null;
-            if (typeof nowDragonEggsNum === 'string') {
-                const matchNums = nowDragonEggsNum.match(/\d+/g)?.map(Number);
-                if (matchNums && matchNums.length === 6) {
-                    parseNums = matchNums;
-                };
-            };
-            if (parseNums && !parseNums.every(v => v === 0)) {
-                nowDragonEggs = parseNums;
-            } else {
-                const ocrRes = await checkDragonEggs();
-                nowDragonEggs = ocrRes.match(/\d+/g).map(Number);
-            };
-        };
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/纳塔悠悠集市路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        let ocrResults = await performOcr("察尔瓦", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-            await sleep(700);
-            keyDown("F");
-            await sleep(700);
-            keyUp("F");
-            await sleep(2000);
-            leftButtonClick();
-            await sleep(3500);
-            let ocrResults1 = await performOcr("让我挑一枚", dialogZone.x, dialogZone.y, false);
-            if (ocrResults1.success) {
-                keyDown("F");
-                await sleep(700);
-                keyUp("F");
-                await sleep(1000);
-                let figure = 0;
-                if (settings.selectDragonEggModel == "随机模式") {
-                    figure = Math.floor(Math.random() * 6);
-                    nowDragonEggs[figure]++;
-                } else if (settings.selectDragonEggModel == "指定模式") {
-                    switch (settings.pickupDragonEgg) {
-                        case "闪闪礼蛋·山之血":
-                            figure = 0;
-                            break;
-                        case "闪闪礼蛋·飞澜鲨鲨":
-                            figure = 1;
-                            break;
-                        case "闪闪礼蛋·圣龙君临":
-                            figure = 2;
-                            break;
-                        case "闪闪礼蛋·太阳的轰鸣":
-                            figure = 3;
-                            break;
-                        case "闪闪礼蛋·献给小酒杯":
-                            figure = 4;
-                            break;
-                        case "闪闪礼蛋·菲耶蒂娜":
-                            figure = 5;
-                            break;
-                        default:
-                            log.warn("未选择默认获取闪闪礼蛋·山之血");
-                            break;
-                    };
-                    nowDragonEggs[figure]++;
-                }else {
-                    // 平均模式
-                    const now = new Date();
-                    const weekNumber = now.getDay();
-                    const allSame = nowDragonEggs.every(num => num === nowDragonEggs[0]);
-                    if (allSame) {
-                        // ✅ 只有全部数值完全相等，才走星期规则
-                        log.info("【分支】全部相等，星期模式");
-                        if (weekNumber == 0) { 
-                            // 周日：随机一个元素+1
-                            figure = Math.floor(Math.random() * 6);
-                            nowDragonEggs[figure]++;
-                        } else { 
-                            // 周一~周六：按星期下标+1
-                            figure = weekNumber - 1; 
-                            nowDragonEggs[figure]++;
-                        }
-                    } else {
-                        // ✅ 只要不一样，永远补全局最小，不受星期干扰
-                        console.log("【分支】不均衡，补全局最小");
-                        const minVal = Math.min(...nowDragonEggs);
-                        const minIndices = nowDragonEggs
-                            .map((num, i) => ({ num, i }))
-                            .filter(item => item.num === minVal)
-                            .map(item => item.i);
-
-                        // 多个最小值优先选第一个，想要随机就替换这一行
-                        // figure = minIndices[0];
-                        figure = minIndices[Math.floor(Math.random() * minIndices.length)];
-                        nowDragonEggs[figure]++;
-                    };
-                };
-                // 日志输出会去点击那个龙蛋
-                switch (figure) {
-                    case 0:
-                        log.info("获得的龙蛋:闪闪礼蛋·山之血");
-                        break;
-                    case 1:
-                        log.info("获得的龙蛋:闪闪礼蛋·飞澜鲨鲨");
-                        break;
-                    case 2:
-                        log.info("获得的龙蛋:闪闪礼蛋·圣龙君临");
-                        break;
-                    case 3:
-                        log.info("获得的龙蛋:闪闪礼蛋·太阳的轰鸣");
-                        break;
-                    case 4:
-                        log.info("获得的龙蛋:闪闪礼蛋·献给小酒杯");
-                        break;
-                    case 5:
-                        log.info("获得的龙蛋:闪闪礼蛋·菲耶蒂娜");
-                        break;
-                    default:
-                        log.warn("嘘，快踢作者屁股，修bug！！！");
-                        break;
-                };
-                keyDown("VK_MENU");
-                await sleep(1500);
-                moveMouseTo(eggCoordinates[figure][0],eggCoordinates[figure][1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                if (settings.notify) {
-                    notification.Send(`背包龙蛋数目: 【山之血：${nowDragonEggs[0]}，飞澜鲨鲨：${nowDragonEggs[1]}，圣龙君临：${nowDragonEggs[2]}，太阳的轰鸣：${nowDragonEggs[3]}，献给小酒杯：${nowDragonEggs[4]}，菲耶蒂娜：${nowDragonEggs[5]}】`);
-                };
-                // 更新记录
-                settings.dragonEggsNum = `${nowDragonEggs[0]}-${nowDragonEggs[1]}-${nowDragonEggs[2]}-${nowDragonEggs[3]}-${nowDragonEggs[4]}-${nowDragonEggs[5]}`;
-                record.lastDragonEggsNum = `【山之血：${nowDragonEggs[0]}，飞澜鲨鲨：${nowDragonEggs[1]}，圣龙君临：${nowDragonEggs[2]}，太阳的轰鸣：${nowDragonEggs[3]}，献给小酒杯：${nowDragonEggs[4]}，菲耶蒂娜：${nowDragonEggs[5]}】`;
-                await writeRecord();
-            } else {
-                log.info("你今天已经领取过了");
-            };
-        } else {
-            log.error(`识别图像时发生异常`);
-        };
-        record.lastEggsTime = new Date();;
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("纳塔悠悠集市龙蛋", false, false, 0)
-    };
-
-    // 挪德卡莱那夏镇好运转盘
-    if (recordsTime.turntableTime) {
-        await fakeLog("挪德卡莱那夏镇好运转盘", false, true, 0)
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇好运转盘路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        await sleep(1500);
-        let text = "";
-        let judgeTendency = true;
-        let num = 0;
-        do {
-            let ocrResults = await performOcr("好运速转", dialogZone.x, dialogZone.y, false);
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/纳塔悠悠集市路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            let ocrResults = await performOcr("察尔瓦", dialogZone.x, dialogZone.y, false);
             if (ocrResults.success) {
                 await sleep(700);
                 keyDown("F");
@@ -2810,154 +2657,293 @@ async function checkDragonEggs(options = {}) {
                 keyUp("F");
                 await sleep(2000);
                 leftButtonClick();
-                await sleep(3000);
-                leftButtonClick();
-                await sleep(1000);
-                let ocrResults1 = await performOcr("拨动转盘", dialogZone.x, dialogZone.y, false);
+                await sleep(3500);
+                let ocrResults1 = await performOcr("让我挑一枚", dialogZone.x, dialogZone.y, false);
                 if (ocrResults1.success) {
+                    keyDown("F");
+                    await sleep(700);
+                    keyUp("F");
+                    await sleep(1000);
+                    let figure = 0;
+                    if (settings.selectDragonEggModel == "随机模式") {
+                        figure = Math.floor(Math.random() * 6);
+                        nowDragonEggs[figure]++;
+                    } else if (settings.selectDragonEggModel == "指定模式") {
+                        switch (settings.pickupDragonEgg) {
+                            case "闪闪礼蛋·山之血":
+                                figure = 0;
+                                break;
+                            case "闪闪礼蛋·飞澜鲨鲨":
+                                figure = 1;
+                                break;
+                            case "闪闪礼蛋·圣龙君临":
+                                figure = 2;
+                                break;
+                            case "闪闪礼蛋·太阳的轰鸣":
+                                figure = 3;
+                                break;
+                            case "闪闪礼蛋·献给小酒杯":
+                                figure = 4;
+                                break;
+                            case "闪闪礼蛋·菲耶蒂娜":
+                                figure = 5;
+                                break;
+                            default:
+                                log.warn("未选择默认获取闪闪礼蛋·山之血");
+                                break;
+                        };
+                        nowDragonEggs[figure]++;
+                    }else {
+                        // 平均模式
+                        const now = new Date();
+                        const weekNumber = now.getDay();
+                        const allSame = nowDragonEggs.every(num => num === nowDragonEggs[0]);
+                        if (allSame) {
+                            // ✅ 只有全部数值完全相等，才走星期规则
+                            log.info("【分支】全部相等，星期模式");
+                            if (weekNumber == 0) { 
+                                // 周日：随机一个元素+1
+                                figure = Math.floor(Math.random() * 6);
+                                nowDragonEggs[figure]++;
+                            } else { 
+                                // 周一~周六：按星期下标+1
+                                figure = weekNumber - 1; 
+                                nowDragonEggs[figure]++;
+                            }
+                        } else {
+                            // ✅ 只要不一样，永远补全局最小，不受星期干扰
+                            console.log("【分支】不均衡，补全局最小");
+                            const minVal = Math.min(...nowDragonEggs);
+                            const minIndices = nowDragonEggs
+                                .map((num, i) => ({ num, i }))
+                                .filter(item => item.num === minVal)
+                                .map(item => item.i);
+                            // 多个最小值优先选第一个，想要随机就替换这一行
+                            // figure = minIndices[0];
+                            figure = minIndices[Math.floor(Math.random() * minIndices.length)];
+                            nowDragonEggs[figure]++;
+                        };
+                    };
+                    // 日志输出会去点击那个龙蛋
+                    switch (figure) {
+                        case 0:
+                            log.info("获得的龙蛋:闪闪礼蛋·山之血");
+                            break;
+                        case 1:
+                            log.info("获得的龙蛋:闪闪礼蛋·飞澜鲨鲨");
+                            break;
+                        case 2:
+                            log.info("获得的龙蛋:闪闪礼蛋·圣龙君临");
+                            break;
+                        case 3:
+                            log.info("获得的龙蛋:闪闪礼蛋·太阳的轰鸣");
+                            break;
+                        case 4:
+                            log.info("获得的龙蛋:闪闪礼蛋·献给小酒杯");
+                            break;
+                        case 5:
+                            log.info("获得的龙蛋:闪闪礼蛋·菲耶蒂娜");
+                            break;
+                        default:
+                            log.warn("嘘，快踢作者屁股，修bug！！！");
+                            break;
+                    };
+                    // 加点延时领取龙蛋
+                    await sleep(1500);
+                    keyDown("VK_MENU");
+                    await sleep(1500);
+                    moveMouseTo(eggCoordinates[figure][0],eggCoordinates[figure][1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    if (settings.notify) {
+                        notification.Send(`背包龙蛋数目: 【山之血：${nowDragonEggs[0]}，飞澜鲨鲨：${nowDragonEggs[1]}，圣龙君临：${nowDragonEggs[2]}，太阳的轰鸣：${nowDragonEggs[3]}，献给小酒杯：${nowDragonEggs[4]}，菲耶蒂娜：${nowDragonEggs[5]}】`);
+                    };
+                    // 更新记录
+                    settings.dragonEggsNum = `${nowDragonEggs[0]}-${nowDragonEggs[1]}-${nowDragonEggs[2]}-${nowDragonEggs[3]}-${nowDragonEggs[4]}-${nowDragonEggs[5]}`;
+                    record.lastDragonEggsNum = `【山之血：${nowDragonEggs[0]}，飞澜鲨鲨：${nowDragonEggs[1]}，圣龙君临：${nowDragonEggs[2]}，太阳的轰鸣：${nowDragonEggs[3]}，献给小酒杯：${nowDragonEggs[4]}，菲耶蒂娜：${nowDragonEggs[5]}】`;
+                    await writeRecord();
+                } else {
+                    log.info("你今天已经领取过了");
+                };
+            } else {
+                log.error(`识别图像时发生异常`);
+            };
+            record.lastEggsTime = new Date();;
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("纳塔悠悠集市龙蛋", false, false, 0)
+        };
+    } catch (e) {
+        log.error(`【纳塔悠悠集市龙蛋】任务执行异常：`, e);
+        notification.error(`【纳塔悠悠集市龙蛋】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 挪德卡莱那夏镇好运转盘
+        if (recordsTime.turntableTime) {
+            await fakeLog("挪德卡莱那夏镇好运转盘", false, true, 0)
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇好运转盘路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            await sleep(1500);
+            let text = "";
+            let judgeTendency = true;
+            let num = 0;
+            do {
+                let ocrResults = await performOcr("好运速转", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
                     await sleep(700);
                     keyDown("F");
                     await sleep(700);
                     keyUp("F");
                     await sleep(2000);
                     leftButtonClick();
-                    await sleep(6000);
-                    let ocrText = await performOcr("", { min: 555, max: 1365 }, { min: 902, max: 1000 }, true);
-                    if (ocrText.text == "") {
+                    await sleep(3000);
+                    leftButtonClick();
+                    await sleep(1000);
+                    let ocrResults1 = await performOcr("拨动转盘", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
                         await sleep(700);
-                        ocrText = await performOcr("", { min: 555, max: 1365 }, { min: 902, max: 1000 }, true);
-                    };
-                    log.info(`转盘运势:${ocrText.text}`);
-                    text = ocrText.text.replace(/\r\n|\n|\r/g, "");
-                    switch (settings.selectLuckTendency) {
-                        case "林狼啸月，魔物环伺":
-                            judgeTendency = text.includes("狼啸");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "雷鸣风骤，摧枯拉朽":
-                            judgeTendency = text.includes("鸣风");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "旭日曈曈，驱散迷雾":
-                            judgeTendency = text.includes("旭日");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "海蛇翻腾，风暴肆虐":
-                            judgeTendency = text.includes("海蛇");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)){
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "牝鹿引鹿，旅途顺利":
-                            judgeTendency = text.includes("鹿引");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "晨露凝珠，浆果丰盛":
-                            judgeTendency = text.includes("晨露");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "层云蔽月，大地沉睡":
-                            judgeTendency = text.includes("层云");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        case "灯火长明，指引前路":
-                            judgeTendency = text.includes("灯火");
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            if (num >= Number(settings.maxNum)) {
-                                judgeTendency = true;
-                            };
-                            break;
-                        default:
-                            num++;
-                            await sleep(2000);
-                            leftButtonClick();
-                            await sleep(3500);
-                            break;
+                        keyDown("F");
+                        await sleep(700);
+                        keyUp("F");
+                        await sleep(2000);
+                        leftButtonClick();
+                        await sleep(6000);
+                        let ocrText = await performOcr("", { min: 555, max: 1365 }, { min: 902, max: 1000 }, true);
+                        if (ocrText.text == "") {
+                            await sleep(700);
+                            ocrText = await performOcr("", { min: 555, max: 1365 }, { min: 902, max: 1000 }, true);
+                        };
+                        log.info(`转盘运势:${ocrText.text}`);
+                        text = ocrText.text.replace(/\r\n|\n|\r/g, "");
+                        switch (settings.selectLuckTendency) {
+                            case "林狼啸月，魔物环伺":
+                                judgeTendency = text.includes("狼啸");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "雷鸣风骤，摧枯拉朽":
+                                judgeTendency = text.includes("鸣风");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "旭日曈曈，驱散迷雾":
+                                judgeTendency = text.includes("旭日");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "海蛇翻腾，风暴肆虐":
+                                judgeTendency = text.includes("海蛇");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)){
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "牝鹿引鹿，旅途顺利":
+                                judgeTendency = text.includes("鹿引");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "晨露凝珠，浆果丰盛":
+                                judgeTendency = text.includes("晨露");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "层云蔽月，大地沉睡":
+                                judgeTendency = text.includes("层云");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            case "灯火长明，指引前路":
+                                judgeTendency = text.includes("灯火");
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                if (num >= Number(settings.maxNum)) {
+                                    judgeTendency = true;
+                                };
+                                break;
+                            default:
+                                num++;
+                                await sleep(2000);
+                                leftButtonClick();
+                                await sleep(3500);
+                                break;
+                        };
+                    } else {
+                        log.error(`识别图像时发生异常`);
                     };
                 } else {
                     log.error(`识别图像时发生异常`);
                 };
-            } else {
-                log.error(`识别图像时发生异常`);
+            } while (!judgeTendency);
+            log.info(`转了${num}次`);   
+            for (let i = record.records.length - 1; i > 0; i--) {
+                record.records[i] = record.records[i - 1];
+            }
+            record.records[0] = `转盘的运势: ${text}`;
+            if (settings.notify) {
+                notification.Send(`转盘的运势: ${text}`);
             };
-        } while (!judgeTendency);
-        log.info(`转了${num}次`);   
-
-        for (let i = record.records.length - 1; i > 0; i--) {
-            record.records[i] = record.records[i - 1];
-        }
-        record.records[0] = `转盘的运势: ${text}`;
-        if (settings.notify) {
-            notification.Send(`转盘的运势: ${text}`);
+            record.lastTurntableTime = new Date();
+            await writeRecord();// 修改记录文件
+            await genshin.returnMainUi();
+            await fakeLog("挪德卡莱那夏镇好运转盘", false, false, 0)
         };
-        record.lastTurntableTime = new Date();
-        await writeRecord();// 修改记录文件
-        await genshin.returnMainUi();
-        await fakeLog("挪德卡莱那夏镇好运转盘", false, false, 0)
+    } catch (e) {
+        log.error(`【挪德卡莱那夏镇好运转盘】任务执行异常：`, e);
+        notification.error(`【挪德卡莱那夏镇好运转盘】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
     };
 
-    // 挪德卡莱那夏镇今日收获
-    if (recordsTime.todayLuckTime) {
-        await fakeLog("挪德卡莱那夏镇美味的今日收获", false, true, 0)
-        await genshin.returnMainUi();
-        await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇美味的今日收获路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        await sleep(1000);
-            let ocrResults = await performOcr("莉莉希", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                await sleep(700);
-                keyDown("F");
-                await sleep(700);
-                keyUp("F");
-                await sleep(2000);
-                leftButtonClick();
-                await sleep(700);
-                leftButtonClick();
-                let ocrResults1 = await performOcr("可以领", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
+    try {
+        // 挪德卡莱那夏镇今日收获
+        if (recordsTime.todayLuckTime) {
+            await fakeLog("挪德卡莱那夏镇美味的今日收获", false, true, 0)
+            await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇美味的今日收获路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            await sleep(1000);
+                let ocrResults = await performOcr("莉莉希", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
                     await sleep(700);
                     keyDown("F");
                     await sleep(700);
@@ -2966,455 +2952,475 @@ async function checkDragonEggs(options = {}) {
                     leftButtonClick();
                     await sleep(700);
                     leftButtonClick();
-                    await sleep(1500);
+                    let ocrResults1 = await performOcr("可以领", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        await sleep(700);
+                        keyDown("F");
+                        await sleep(700);
+                        keyUp("F");
+                        await sleep(2000);
+                        leftButtonClick();
+                        await sleep(700);
+                        leftButtonClick();
+                        await sleep(1500);
+                    } else {
+                        log.warn("情况一，你根本没仔细看提示");
+                        log.warn("情况二，你把它残忍放进背包了");
+                        await sleep(1000);
+                        await genshin.chooseTalkOption("其实");
+                        await sleep(1000);
+                        await sleep(700);
+                        leftButtonClick();
+                        await sleep(1500);
+                    };
                 } else {
-                    log.warn("情况一，你根本没仔细看提示");
-                    log.warn("情况二，你把它残忍放进背包了");
+                    log.error(`识别图像时发生异常`);
+                };
+            record.lastTodayLuckTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("挪德卡莱那夏镇美味的今日收获", false, false, 0)
+        };
+    } catch (e) {
+        log.error(`【挪德卡莱那夏镇今日收获】任务执行异常：`, e);
+        notification.error(`【挪德卡莱那夏镇今日收获】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 挪德卡莱那夏镇糖雕
+        if (recordsTime.sweetStatueTime) {
+            await fakeLog("挪德卡莱那夏镇糖雕", false, true, 0)
+            await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇糖雕路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            await sleep(1000);
+            if (settings.partyName == "") {
+                let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    leftButtonClick();
+                    await sleep(2000);
+                    keyDown("F");
+                    await sleep(700);
+                    keyUp("F");
+                    await sleep(2000);
+                    leftButtonClick();
+                    await clickLongTalk();
+                    // 向后走两步，避免误触调查点
+                    keyDown("S");
                     await sleep(1000);
-                    await genshin.chooseTalkOption("其实");
+                    keyUp("S");
+                    await sleep(800);
+                    // 打开背包找糖
+                    await keyPress("B");
+                    await checkExpire();
                     await sleep(1000);
+                    await click(864,52);
+                    await sleep(800);
+                    let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(700);
+                    await click(1145, 765);
+                    await sleep(700);
+                    let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        await sleep(800);
+                        await click(1012, 765);
+                        await sleep(50);
+                        await click(1012, 765);
+                    };
+                };
+            } else if (settings.partyName == "祈月") {
+                let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    leftButtonClick();
+                    await sleep(2000);
+                    let ocrResults1 = await performOcr("祈月", dialogZone.x, dialogZone.y, false);
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    leftButtonClick();
+                    keyUp("VK_MENU");
+                    leftButtonClick();
+                    await clickLongTalk();
+                    // 向后走两步，避免误触调查点
+                    keyDown("S");
+                    await sleep(1000);
+                    keyUp("S");
+                    await sleep(800);
+                    // 打开背包找糖
+                    await keyPress("B");
+                    await checkExpire();
+                    await sleep(1000);
+                    await click(864,52);
+                    await sleep(800);
+                    let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(700);
+                    await click(1145, 765);
+                    await sleep(700);
+                    let ocrResults2 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults2.success) {
+                        await sleep(800);
+                        await click(1012, 765);
+                        await sleep(50);
+                        await click(1012, 765);
+                    };
+                };
+            } else {
+                await switchPartyIfNeeded(settings.partyName); // 切换队伍
+                let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    leftButtonClick();
+                    keyUp("VK_MENU");
+                    leftButtonClick();
+                    await sleep(2000);
+                    let who = await performOcr(settings.selectGiveWho, dialogZone.x, dialogZone.y, false);
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(who.coordinates[0], who.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    await clickLongTalk();
+                    // 向后走两步，避免误触调查点
+                    keyDown("S");
+                    await sleep(1000);
+                    keyUp("S");
+                    await sleep(800);
+                    // 打开背包找糖
+                    await keyPress("B");
+                    await checkExpire();
+                    await sleep(1000);
+                    await click(864,52);
+                    await sleep(800);
+                    let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(700);
+                    let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(who1.coordinates[0], who1.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    await click(1145, 765);
+                    await sleep(700);
+                    let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        await sleep(800);
+                        await click(1012, 765);
+                        await sleep(50);
+                        await click(1012, 765);
+                    };
+                };
+            };
+            record.lastSweetStatueTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("挪德卡莱那夏镇糖雕", false, false, 0)
+        };
+    } catch (e) {
+        log.error(`【挪德卡莱那夏镇糖雕】任务执行异常：`, e);
+        notification.error(`【挪德卡莱那夏镇糖雕】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 至冬至冬堡冰淇淋
+        if (recordsTime.iceCreamTime) {
+            await fakeLog("至冬至冬堡冰淇淋", false, true, 0)
+            await pathingScript.runFile("assets/runJson/至冬至冬堡冰淇淋路线.json");
+            await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
+            log.info("停顿3秒...");
+            await sleep(3000);
+            if (settings.partyName1 == "") {
+                let ocrResults = await performOcr("齐良", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    leftButtonClick();
+                    await sleep(2000);
+                    keyDown("F");
+                    await sleep(700);
+                    keyUp("F");
+                    await sleep(2000);
+                    leftButtonClick();
+                    await clickLongTalk();
+                    // 打开背包找冰淇淋
+                    await keyPress("B");
+                    await checkExpire();
+                    await sleep(1000);
+                    await click(864,52);
+                    await sleep(800);
+                    let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(700);
+                    await click(1145, 765);
+                    await sleep(700);
+                    let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        await sleep(800);
+                        await click(1012, 765);
+                        await sleep(50);
+                        await click(1012, 765);
+                    };
+                };
+            } else {
+                await switchPartyIfNeeded(settings.partyName1); // 切换队伍
+                let ocrResults = await performOcr("齐良", dialogZone.x, dialogZone.y, false);
+                if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
                     await sleep(700);
                     leftButtonClick();
-                    await sleep(1500);
+                    await sleep(2000);
+                    let who = await performOcr(settings.selectGiveWho1, dialogZone.x, dialogZone.y, false);
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(who.coordinates[0], who.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    await clickLongTalk();
+                    // 打开背包找冰淇淋
+                    await keyPress("B");
+                    await checkExpire();
+                    await sleep(1000);
+                    await click(864,52);
+                    await sleep(800);
+                    let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
+                    if (res.found) {
+                        log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                        await click(res.cx, res.cy);
+                    };
+                    // 这里是点击使用
+                    await sleep(1000);
+                    await click(1670,1025);
+                    await sleep(700);
+                    let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho1}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(who1.coordinates[0], who1.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
+                    await click(1145, 765);
+                    await sleep(700);
+                    let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
+                    if (ocrResults1.success) {
+                        await sleep(800);
+                        await click(1012, 765);
+                        await sleep(50);
+                        await click(1012, 765);
+                    };
                 };
+            };
+            record.lastIceCreamTime = new Date();
+            await writeRecord();
+            await genshin.returnMainUi();
+            await fakeLog("至冬至冬堡冰淇淋", false, false, 0)
+        };
+    } catch (e) {
+        log.error(`【至冬至冬堡冰淇淋】任务执行异常：`, e);
+        notification.error(`【至冬至冬堡冰淇淋】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {};
+    };
+
+    try {
+        // 至东大枢纽茶点
+        if (recordsTime.snacksTime) {
+            await fakeLog("至东大枢纽茶点", false, true, 0);
+            await genshin.returnMainUi();
+            // 先传送至东堡，避免当前在聚所内部问题
+            await genshin.tp(6752.0293, 9484.0586);
+            // 传送到聚所
+            await genshin.moveMapTo(4369.2500, 9626.0000, null);
+            await sleep(500);
+            await genshin.clickMapPoint(4369.2500, 9626.0000);
+            await sleep(1000);
+            setGameMetrics(1920, 1080, 1);
+            click(1300, 735);
+            await sleep(1000);
+            click(1690, 1010);
+            await sleep(7000);
+            
+            // 直接copy鱼佬的
+            // 判定隊伍角色是否有雙风（風系 ≥ 2 时双风共鸣，移速更快、直走时间更短）
+            // 风系名单在 attribute.txt，一行一个「名字，元素，武器」
+            let walkMs = 2150;
+            try {
+                const windNames = new Set();
+                const attrText = await file.readText("records/attribute.txt");
+                for (const rawLine of attrText.split("\n")) {
+                    const line = rawLine.replace(/^\uFEFF/, "").trim();
+                    if (!line || line.startsWith("#")) continue;
+                    const parts = line.split(/[，,]/).map(s => s.trim());
+                    const name = parts[0];
+                    const element = parts[1];
+                    if (!name) continue;
+                    if (element === "风" || element === "風") windNames.add(name);
+                };
+                const teamAvatars = Array.from(getAvatars()) || [];
+                const windCount = teamAvatars.filter((n) => windNames.has(n)).length;
+                if (windCount >= 2) {
+                    walkMs = 1930;
+                    log.info(`队伍风系角色 ${windCount} 个，双风共鸣：直走 ${walkMs}ms`);
+                } else {
+                    log.info(`队伍风系角色 ${windCount} 个，无双风：直走 ${walkMs}ms`);
+                };
+            } catch (e) {
+                log.warn(`读取队伍风系数失败，按无加成处理: ${e}`);
+            };
+            await genshin.returnMainUi();
+            // 后退
+            middleButtonClick()
+            await sleep(500);
+            keyDown("S");
+            await sleep(900);
+            keyUp("S");
+            await sleep(500);
+            middleButtonClick()
+            await sleep(500);
+            // 左轉
+            keyDown("A");
+            await sleep(170);
+            keyUp("A");
+            await sleep(500);
+            middleButtonClick()
+            await sleep(500);
+            // 直走
+            keyDown("W");
+            await sleep(walkMs);
+            keyUp("W");
+            await sleep(500);
+            // 左轉
+            keyDown("A");
+            await sleep(170);
+            keyUp("A");
+            await sleep(500);
+            middleButtonClick()
+            await sleep(500);
+            // 直走
+            keyDown("W");
+            await sleep(1300);
+            keyUp("W");
+            // 領皇家餐盒
+            await sleep(2000);
+            let ocrResults = await performOcr("今日", dialogZone.x, dialogZone.y, false);
+            if (ocrResults.success) {
+                    keyDown("VK_MENU");
+                    await sleep(700);
+                    moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
+                    leftButtonClick();
+                    await sleep(800);
+                    keyUp("VK_MENU");
+                    await sleep(1000);
             } else {
                 log.error(`识别图像时发生异常`);
             };
-        record.lastTodayLuckTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("挪德卡莱那夏镇美味的今日收获", false, false, 0)
-    };
-
-    // 挪德卡莱那夏镇糖雕
-    if (recordsTime.sweetStatueTime) {
-        await fakeLog("挪德卡莱那夏镇糖雕", false, true, 0)
-        await pathingScript.runFile("assets/runJson/挪德卡莱那夏镇糖雕路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        await sleep(1000);
-        if (settings.partyName == "") {
-            let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                leftButtonClick();
-                await sleep(2000);
-                keyDown("F");
-                await sleep(700);
-                keyUp("F");
-                await sleep(2000);
-                leftButtonClick();
-                await clickLongTalk();
-                // 向后走两步，避免误触调查点
-                keyDown("S");
-                await sleep(1000);
-                keyUp("S");
-                await sleep(800);
-                // 打开背包找糖
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1000);
-                await click(864,52);
-                await sleep(800);
-                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
-                };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(700);
-                await click(1145, 765);
-                await sleep(700);
-                let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
-                    await sleep(800);
-                    await click(1012, 765);
-                    await sleep(50);
-                    await click(1012, 765);
-                };
+            // 打开背包
+            await keyPress("B");
+            await checkExpire();
+            await sleep(1500);
+            await click(1250, 50);
+            await sleep(800);
+            let res = await findItemByImage("assets/RecognitionObject/TodaySnacks.png");
+            if (res.found) {
+                log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
+                await click(res.cx, res.cy);
             };
-        } else if (settings.partyName == "祈月") {
-            let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                leftButtonClick();
-                await sleep(2000);
-                let ocrResults1 = await performOcr("祈月", dialogZone.x, dialogZone.y, false);
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults1.coordinates[0], ocrResults1.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                leftButtonClick();
-                keyUp("VK_MENU");
-                leftButtonClick();
-                await clickLongTalk();
-                // 向后走两步，避免误触调查点
-                keyDown("S");
-                await sleep(1000);
-                keyUp("S");
-                await sleep(800);
-                // 打开背包找糖
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1000);
-                await click(864,52);
-                await sleep(800);
-                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
-                };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(700);
-                await click(1145, 765);
-                await sleep(700);
-                let ocrResults2 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
-                if (ocrResults2.success) {
-                    await sleep(800);
-                    await click(1012, 765);
-                    await sleep(50);
-                    await click(1012, 765);
-                };
-            };
-        } else {
-            await switchPartyIfNeeded(settings.partyName); // 切换队伍
-            let ocrResults = await performOcr("乌娜亚塔", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                leftButtonClick();
-                keyUp("VK_MENU");
-                leftButtonClick();
-                await sleep(2000);
-                let who = await performOcr(settings.selectGiveWho, dialogZone.x, dialogZone.y, false);
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(who.coordinates[0], who.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                await clickLongTalk();
-                // 向后走两步，避免误触调查点
-                keyDown("S");
-                await sleep(1000);
-                keyUp("S");
-                await sleep(800);
-                // 打开背包找糖
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1000);
-                await click(864,52);
-                await sleep(800);
-                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
-                };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(700);
-                let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(who1.coordinates[0], who1.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                await click(1145, 765);
-                await sleep(700);
-                let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
-                    await sleep(800);
-                    await click(1012, 765);
-                    await sleep(50);
-                    await click(1012, 765);
-                };
-            };
-        };
-        record.lastSweetStatueTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("挪德卡莱那夏镇糖雕", false, false, 0)
-    };
-
-    // 至冬至冬堡冰淇淋
-    if (recordsTime.iceCreamTime) {
-        await fakeLog("至冬至冬堡冰淇淋", false, true, 0)
-        await pathingScript.runFile("assets/runJson/至冬至冬堡冰淇淋路线.json");
-        await keyMouseScript.runFile("assets/runJson/滚动滚轮.json");
-        log.info("停顿3秒...");
-        await sleep(3000);
-        if (settings.partyName1 == "") {
-            let ocrResults = await performOcr("齐良", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                leftButtonClick();
-                await sleep(2000);
-                keyDown("F");
-                await sleep(700);
-                keyUp("F");
-                await sleep(2000);
-                leftButtonClick();
-                await clickLongTalk();
-                // 打开背包找冰淇淋
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1000);
-                await click(864,52);
-                await sleep(800);
-                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
-                };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(700);
-                await click(1145, 765);
-                await sleep(700);
-                let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
-                    await sleep(800);
-                    await click(1012, 765);
-                    await sleep(50);
-                    await click(1012, 765);
-                };
-            };
-        } else {
-            await switchPartyIfNeeded(settings.partyName1); // 切换队伍
-            let ocrResults = await performOcr("齐良", dialogZone.x, dialogZone.y, false);
-            if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(700);
-                leftButtonClick();
-                await sleep(2000);
-                let who = await performOcr(settings.selectGiveWho1, dialogZone.x, dialogZone.y, false);
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(who.coordinates[0], who.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                await clickLongTalk();
-                // 打开背包找冰淇淋
-                await keyPress("B");
-                await checkExpire();
-                await sleep(1000);
-                await click(864,52);
-                await sleep(800);
-                let res = await findItemByImage("assets/RecognitionObject/Sugar.png");
-                if (res.found) {
-                    log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-                    await click(res.cx, res.cy);
-                };
-                // 这里是点击使用
-                await sleep(1000);
-                await click(1670,1025);
-                await sleep(700);
-                let who1 = await findImgIcon(`assets/RecognitionObject/${settings.selectGiveWho1}.png`, { min: 99, max: 1295 }, { min: 104, max: 967 }, true);
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(who1.coordinates[0], who1.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-                await click(1145, 765);
-                await sleep(700);
-                let ocrResults1 = await performOcr("是否", dialogZone.x, dialogZone.y, false);
-                if (ocrResults1.success) {
-                    await sleep(800);
-                    await click(1012, 765);
-                    await sleep(50);
-                    await click(1012, 765);
-                };
-            };
-        };
-        record.lastIceCreamTime = new Date();
-        await writeRecord();
-        await genshin.returnMainUi();
-        await fakeLog("至冬至冬堡冰淇淋", false, false, 0)
-    };
-
-    // 至东大枢纽茶点
-    if (recordsTime.snacksTime) {
-        await fakeLog("至东大枢纽茶点", false, true, 0);
-        await genshin.returnMainUi();
-
-        // 先传送至东堡，避免当前在聚所内部问题
-        await genshin.tp(6752.0293, 9484.0586);
-        await genshin.returnMainUi();
-        // 传送到聚所
-        await genshin.moveMapTo(4369.2500, 9626.0000, null);
-        await sleep(500);
-        await genshin.clickMapPoint(4369.2500, 9626.0000);
-        await sleep(1000);
-        setGameMetrics(1920, 1080, 1);
-        click(1300, 735);
-        await sleep(1000);
-        click(1690, 1010);
-        await sleep(7000);
-        
-
-        // 直接copy鱼佬的
-        // 判定隊伍角色是否有雙风（風系 ≥ 2 时双风共鸣，移速更快、直走时间更短）
-        // 风系名单在 attribute.txt，一行一个「名字，元素，武器」
-        let walkMs = 2150;
-        try {
-            const windNames = new Set();
-            const attrText = await file.readText("records/attribute.txt");
-            for (const rawLine of attrText.split("\n")) {
-                const line = rawLine.replace(/^\uFEFF/, "").trim();
-                if (!line || line.startsWith("#")) continue;
-                const parts = line.split(/[，,]/).map(s => s.trim());
-                const name = parts[0];
-                const element = parts[1];
-                if (!name) continue;
-                if (element === "风" || element === "風") windNames.add(name);
-            };
-
-            const teamAvatars = Array.from(getAvatars()) || [];
-            const windCount = teamAvatars.filter((n) => windNames.has(n)).length;
-            if (windCount >= 2) {
-                walkMs = 1930;
-                log.info(`队伍风系角色 ${windCount} 个，双风共鸣：直走 ${walkMs}ms`);
-            } else {
-                log.info(`队伍风系角色 ${windCount} 个，无双风：直走 ${walkMs}ms`);
-            };
-        } catch (e) {
-            log.warn(`读取队伍风系数失败，按无加成处理: ${e}`);
-        };
-
-        await genshin.returnMainUi();
-        // 后退
-        middleButtonClick()
-        await sleep(500);
-        keyDown("S");
-        await sleep(900);
-        keyUp("S");
-        await sleep(500);
-        middleButtonClick()
-        await sleep(500);
-
-        // 左轉
-        keyDown("A");
-        await sleep(170);
-        keyUp("A");
-        await sleep(500);
-        middleButtonClick()
-        await sleep(500);
-
-
-        // 直走
-        keyDown("W");
-        await sleep(walkMs);
-        keyUp("W");
-        await sleep(500);
-
-        // 左轉
-        keyDown("A");
-        await sleep(170);
-        keyUp("A");
-        await sleep(500);
-        middleButtonClick()
-        await sleep(500);
-
-        // 直走
-        keyDown("W");
-        await sleep(1300);
-        keyUp("W");
-
-        // 領皇家餐盒
-        await sleep(2000);
-        let ocrResults = await performOcr("今日", dialogZone.x, dialogZone.y, false);
-        if (ocrResults.success) {
-                keyDown("VK_MENU");
-                await sleep(700);
-                moveMouseTo(ocrResults.coordinates[0], ocrResults.coordinates[1]);
-                leftButtonClick();
-                await sleep(800);
-                keyUp("VK_MENU");
-                await sleep(1000);
-        } else {
-            log.error(`识别图像时发生异常`);
-        };
-
-        // 打开背包
-		await keyPress("B");
-		await checkExpire();
-		await sleep(1500);
-		await click(1250, 50);
-		await sleep(800);
-        let res = await findItemByImage("assets/RecognitionObject/TodaySnacks.png");
-        if (res.found) {
-            log.info(`找到：左上(${res.x},${res.y}) 中心(${res.cx},${res.cy})，在第 ${res.first.page} 页`);
-            await click(res.cx, res.cy);
-        };
-        // 这里是点击使用
-        await sleep(1000);
-        await click(1670,1025);
-        await sleep(700);
-        // 识别获得的皇家食物名称
-        let ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
-        if (ocrText.text == "") {
+            // 这里是点击使用
+            await sleep(1000);
+            await click(1670,1025);
             await sleep(700);
-            ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
+            // 识别获得的皇家食物名称
+            let ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
+            if (ocrText.text == "") {
+                await sleep(700);
+                ocrText = await performOcr("", { min: 835, max: 1075 }, { min: 588, max: 638 }, true);
+            };
+            let text = ocrText.text.replace(/\r\n|\n|\r/g, "");
+            log.info(`获得:${text}`);
+            for (let i = record.records.length - 1; i > 0; i--) {
+                record.records[i] = record.records[i - 1];
+            }
+            record.records[0] = `获得的茶点: ${text}`;
+            if (settings.notify) {
+                notification.Send(`获得的茶点: ${text}`);
+            };
+            record.lastSnacksTime = new Date();
+            await writeRecord();// 修改记录文件
+            await genshin.returnMainUi();
+            await fakeLog("至东大枢纽茶点", false, false, 0);
         };
-        let text = ocrText.text.replace(/\r\n|\n|\r/g, "");
-        log.info(`获得:${text}`);
-        for (let i = record.records.length - 1; i > 0; i--) {
-            record.records[i] = record.records[i - 1];
-        }
-        record.records[0] = `获得的茶点: ${text}`;
-        if (settings.notify) {
-            notification.Send(`获得的茶点: ${text}`);
-        };
-        record.lastSnacksTime = new Date();
-        await writeRecord();// 修改记录文件
-        await genshin.returnMainUi();
-        await fakeLog("至东大枢纽茶点", false, false, 0);
+    } catch (e) {
+        log.error(`【至东大枢纽茶点】任务执行异常：`, e);
+        notification.error(`【至东大枢纽茶点】任务执行异常`);
+        try { await genshin.returnMainUi(); } catch {}
     };
 
+    // 写入运行记录
     for (let i = record.records.length - 1; i > 0; i--) {
         record.records[i] = record.records[i - 1];
     }
     record.records[0] = `>>>>>>>>>> ${new Date().getFullYear()}年${String(new Date().getMonth() + 1).padStart(2, '0')}月${String(new Date().getDate()).padStart(2, '0')}日`;
     await writeRecord();// 修改记录文件
-
-
     // 脚本运行结束日志伪装
     await fakeLog("AutoPickLitter脚本", true, false, 2333);
 })();
