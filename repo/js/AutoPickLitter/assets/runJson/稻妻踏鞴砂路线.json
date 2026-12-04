@@ -1,0 +1,245 @@
+{
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "duration_seconds": 0,
+    "elite_details": "",
+    "elite_mob_count": 0,
+    "normal_mob_count": 0,
+    "primary_target": "",
+    "total_mora": 0
+  },
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "古又"
+      }
+    ],
+    "bgi_version": "0.45.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "items": [],
+    "last_modified_time": 1796387052673,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "稻妻踏鞴砂路线",
+    "order": 0,
+    "tags": [],
+    "type": "collect",
+    "version": "6.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": -3016.4941,
+      "y": -3623.3936
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -3024.7734,
+      "y": -3560.5029
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3000.9277,
+      "y": -3521.7842
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keypress(f);",
+      "id": 4,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -3018.0332,
+      "y": -3516.8711
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keypress(f);",
+      "id": 5,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -3034.7969,
+      "y": -3514.7988
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3065.5,
+      "y": -3516
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 7,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3069,
+      "y": -3503.5
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 8,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3026.9766,
+      "y": -3471.8379
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 9,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3025.373,
+      "y": -3481.0586
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 10,
+      "move_mode": "run",
+      "type": "path",
+      "x": -3011.4102,
+      "y": -3470.6738
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 11,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -3003.6309,
+      "y": -3481.417
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 12,
+      "move_mode": "jump",
+      "type": "path",
+      "x": -2999.9727,
+      "y": -3477.4746
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 13,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -2990.8848,
+      "y": -3471.7334
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 14,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -2984.2754,
+      "y": -3480.4434
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f),wait(0.2),keypress(f);",
+      "id": 15,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -2959.7422,
+      "y": -3439.0801
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.5),keypress(f),wait(0.2),keypress(f),wait(0.2),keypress(f),wait(0.5),keypress(f),wait(0.2);",
+      "id": 16,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -2980.5488,
+      "y": -3416.4199
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 17,
+      "move_mode": "run",
+      "type": "path",
+      "x": -2986.8457,
+      "y": -3413.5947
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 18,
+      "move_mode": "run",
+      "type": "path",
+      "x": -2985.082,
+      "y": -3399.3867
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 19,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -2999.7051,
+      "y": -3378.4229
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 20,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -3016.7402,
+      "y": -3378.5918
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 21,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -3026.3809,
+      "y": -3387.8672
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 22,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -3035.2734,
+      "y": -3410.7187
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2),keypress(f);",
+      "id": 23,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -3025.4492,
+      "y": -3421.1104
+    }
+  ]
+}
