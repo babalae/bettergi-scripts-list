@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>路径组配置</title>
+<style>
+:root{color-scheme:light;--blue:#4c9bd1;--blue2:#eaf6ff;--ink:#244b66;--muted:#6d8ba0;--line:#b9dced;--danger:#b14a57}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:transparent}body{display:flex;justify-content:center;align-items:flex-start;overflow:hidden}
+.page{width:min(880px,calc(100% - 28px));max-height:calc(100vh - 48px);margin:24px auto}
+.panel{max-height:inherit;overflow:auto;border:1px solid var(--line);border-radius:18px;background:rgba(244,251,255,.97);box-shadow:0 18px 48px rgba(55,116,157,.18)}
+header{padding:20px 24px 13px;border-bottom:1px solid var(--line)}h1{margin:0 0 5px;font-size:22px;color:#245575}.hint{font-size:12px;color:var(--muted);line-height:1.55}
+main{padding:16px 22px}label{display:block;margin-bottom:6px;font-size:12px;font-weight:650;color:var(--muted)}input,select{width:100%;height:36px;padding:7px 10px;border:1px solid #cfe5f1;border-radius:8px;background:#fff;color:var(--ink);font:inherit}.card{padding:13px;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(145deg,#fff,var(--blue2))}.card h3{margin:0 0 10px;font-size:14px;color:#3178aa}.small{color:var(--muted);font-size:12px;line-height:1.5;margin-top:5px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.btn{border:1px solid #a9d5ef;border-radius:7px;padding:6px 10px;background:#fff;color:#3178aa;cursor:pointer;font:inherit}.btn.primary{color:#fff;background:var(--blue)}.btn.danger{color:var(--danger);border-color:#ecc4ca}.btn:disabled{opacity:.55;cursor:default}
+.group-row{display:grid;grid-template-columns:minmax(120px,.9fr) minmax(140px,1fr) 128px minmax(120px,.9fr) auto;gap:9px;align-items:end;margin-bottom:8px}.group-row>div{min-width:0}.group-row .del{padding-bottom:1px}
+.error{display:none;margin:0 22px 11px;padding:9px;border:1px solid #efc2c9;border-radius:8px;color:#b8324a;background:#fff1f3;white-space:pre-line;font-size:12px}.error.show{display:block}
+footer{display:flex;justify-content:flex-end;gap:8px;padding:13px 22px 18px;border-top:1px solid var(--line)}footer button{min-height:38px;padding:7px 16px}
+@media(max-width:720px){.group-row{grid-template-columns:1fr 1fr}.group-row .del{grid-column:2;justify-self:end}}
+</style>
+</head>
+<body>
+<div class="page"><div class="panel">
+  <header><h1>路径组配置</h1><div class="hint">一个有效路径组都没有：全部路线按默认队伍运行；配了至少一个：只跑已选一级文件夹，未选文件夹的路线跳过。组内队伍留空用默认队伍，默认队伍留空保持当前队伍。<br>只调游戏时间和队伍，不改路线刷新 CD。</div></header>
+  <div id="error" class="error"></div>
+  <main>
+    <div class="card"><h3>默认队伍</h3><div><label>未配置路径组时全用；组内队伍留空也用它</label><input id="default-party" placeholder="留空 = 保持当前队伍"></div></div>
+    <div class="card"><div class="toolbar"><h3>路径组</h3><button class="btn" id="add-group" type="button">新增路径组</button></div><div id="groups"></div></div>
+  </main>
+  <footer><button class="btn" id="cancel" type="button">取消</button><button class="btn primary" id="save" type="button">保存并继续</button></footer>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
+let model={defaultParty:'',folders:[],timeModes:['不调节时间','尽量调为白天','尽量调为夜晚'],groups:[]};
+let saving=false;
+function normalize(response){let value=response?.data??response;try{if(typeof value==='string')value=JSON.parse(value)}catch{}return value}
+function showErrors(errors){const box=$('error');box.textContent=(errors||['操作失败']).join('\n');box.classList.add('show')}
+function hideErrors(){$('error').classList.remove('show')}
+function folderOptions(selected){
+  return `<option value="">未选择</option>`+model.folders.map(f=>`<option value="${esc(f)}" ${f===selected?'selected':''}>${esc(f)}</option>`).join('');
+}
+function timeOptions(selected){
+  return model.timeModes.map(t=>`<option value="${esc(t)}" ${t===selected?'selected':''}>${esc(t)}</option>`).join('');
+}
+function render(){
+  $('default-party').value=model.defaultParty||'';
+  const box=$('groups');
+  if(!model.groups.length){box.innerHTML='<div class="small">还没有路径组，点右上角「新增路径组」。</div>';return}
+  box.innerHTML=model.groups.map((g,index)=>`<div class="group-row" data-index="${index}" data-id="${esc(g.id||'')}">
+    <div><label>名称</label><input data-g="name" value="${esc(g.name||'')}"></div>
+    <div><label>文件夹</label><select data-g="folder">${folderOptions(g.folder||'')}</select></div>
+    <div><label>白天/黑夜</label><select data-g="setTimeMode">${timeOptions(g.setTimeMode||'不调节时间')}</select></div>
+    <div><label>路径组队伍</label><input data-g="party" value="${esc(g.party||'')}" placeholder="留空 = 默认队伍"></div>
+    <div class="del"><button class="btn danger" data-del="${index}" type="button">删除</button></div>
+  </div>`).join('');
+  box.querySelectorAll('[data-g]').forEach(el=>{
+    el.oninput=el.onchange=()=>{const row=el.closest('[data-index]');const g=model.groups[+row.dataset.index];g[el.dataset.g]=el.value};
+  });
+  box.querySelectorAll('[data-del]').forEach(el=>{el.onclick=()=>{model.groups.splice(+el.dataset.del,1);render()}});
+}
+function collect(){
+  return {defaultParty:$('default-party').value.trim(),groups:model.groups.map(g=>({id:g.id,name:g.name,folder:g.folder,party:g.party,setTimeMode:g.setTimeMode||'不调节时间'}))};
+}
+async function save(){
+  if(saving)return;
+  saving=true;hideErrors();$('save').disabled=true;
+  try{
+    const result=normalize(await window.htmlMask.request('/save',collect()));
+    if(!result?.ok){showErrors(result?.errors||['保存失败']);return}
+    // 保存成功后由脚本主进程关闭面板
+  }catch(error){showErrors([error?.message||'保存失败'])}
+  finally{saving=false;$('save').disabled=false}
+}
+$('add-group').onclick=()=>{model.groups.push({id:'pg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'路径组'+(model.groups.length+1),folder:'',party:'',setTimeMode:'不调节时间'});render()};
+$('cancel').onclick=()=>window.htmlMask.request('/cancel',{}).catch(()=>{});
+$('save').onclick=save;
+window.htmlMask.onMessage=message=>{
+  if(message.url!=='/init')return;
+  let data=message.data?.data??message.data;
+  if(typeof data==='string'){try{data=JSON.parse(data)}catch{}}
+  model={defaultParty:String(data?.defaultParty||''),folders:Array.isArray(data?.folders)?data.folders:[],timeModes:Array.isArray(data?.timeModes)&&data.timeModes.length?data.timeModes:['不调节时间','尽量调为白天','尽量调为夜晚'],groups:Array.isArray(data?.groups)?data.groups:[]};
+  render();
+};
+</script>
+</body>
+</html>

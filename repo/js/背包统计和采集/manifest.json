@@ -1,0 +1,25 @@
+{
+  "manifest_version": 1,
+  "name": "背包统计和采集",
+  "version": "1.8.0",
+  "bgi_version": "0.62.0",
+  "description": "按地图追踪路线自动采集/打怪，支持背包上限、指定材料、关键词三种模式。\n自带拾取滚轮和全物品识别，旁边别的掉落也能捡；联机自动识别世界并按 UID 分开刷新 CD。\n路径组可选：不配组按默认队伍跑全部，配了组只跑已配文件夹。",
+  "tags": [
+    "采集",
+    "背包",
+    "锄地",
+    "联机"
+  ],
+  "authors": [
+    {
+      "name": "IceCity233"
+    }
+  ],
+  "settings_ui": "settings.json",
+  "main": "main.js",
+  "allow_js_notification": true,
+  "saved_files": [
+    "data/*.json",
+    "record/*.txt"
+  ]
+}
