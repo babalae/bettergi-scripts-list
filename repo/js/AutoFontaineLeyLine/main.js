@@ -213,7 +213,6 @@
     var fragileResin = "assets/model/fragile_resin_count.png";
     var momentResin = "assets/model/moment_resin_count.png";
     var cilun = "assets/model/cilun.bmp";
-    var mwk = "assets/model/mwk.png";
 
     var resinImages = [
         "assets/model/zero.png",
@@ -458,13 +457,13 @@
                 await sleep(1000);
                 await click(1562,787);
                 await sleep(1000);
-                let fontaine1 = await Textocr("枫丹",2,1,0,1031,611,250,270);
+                let fontaine1 = await Textocr("枫丹",2,1,0,1031,500,250,380);
                 if(!fontaine1.found){
                     log.info("强制选枫丹...");
-                    await click(1524,625);
+                    await click(1524,555);
                 }
                 await sleep(1000);
-                let fontaine2 = await Textocr("枫丹",1,0,0,1031,641,250,240);
+                let fontaine2 = await Textocr("枫丹",1,0,0,1031,500,250,380);
                 if (!fontaine2.found){continue}
             }
 
