@@ -886,6 +886,10 @@
         });
         selectedMusic = null;
         renderForm();
+        // 重置结果也要落盘，否则重启后会加载重置前的旧配置
+        try {
+            if (window.__panelSettingsSave__) window.__panelSettingsSave__.schedule();
+        } catch (e) { }
         showToast('已重置为默认配置');
     });
 
@@ -894,6 +898,10 @@
     });
 
     btnClose.addEventListener('click', function() {
+        // 关闭前把 700ms 防抖里的改动立刻提交，避免刚改的设置丢失
+        try {
+            if (window.__panelSettingsSave__) window.__panelSettingsSave__.flush();
+        } catch (e) { }
         if (window.chrome && window.chrome.webview) {
             window.chrome.webview.postMessage(JSON.stringify({
                 url: "/window/close",
@@ -942,6 +950,13 @@
     // ================================================================
     //  ★★ 面板配置自动保存（改动即回传后端，重启/定时启动不再回默认） ★★
     // ================================================================
+    // 后端回显配置期间不自动保存：否则回显出来的曲目文本会被重新解析后写回去
+    let autoSaveSuspended = false;
+    // 用户是否真的编辑过队列输入框；没编辑过就沿用后端给的曲目 ID，不做模糊匹配
+    let musicQueueDirty = false;
+    // 后端最近一次下发的曲目队列（原始 ID 数组）
+    let backendMusicQueue = null;
+
     (function initPanelSettingsPersist() {
         let timer = null;
         function push() {
@@ -951,11 +966,26 @@
             } catch (e) { }
         }
         function schedule() {
+            if (autoSaveSuspended) return;
             if (timer) clearTimeout(timer);
             timer = setTimeout(function() { timer = null; push(); }, 700);
         }
+        function flush() {
+            if (autoSaveSuspended) return;
+            if (timer) { clearTimeout(timer); timer = null; }
+            push();
+        }
+        // 关闭面板/重置前需要立刻提交，交给外部处理器调用
+        window.__panelSettingsSave__ = { push: push, schedule: schedule, flush: flush };
+
         document.addEventListener('change', schedule, true);
         document.addEventListener('input', schedule, true);
+
+        // 只有用户真的编辑过队列输入框，才允许按文本重新解析曲目
+        const queueEl = document.getElementById('music_queue');
+        if (queueEl) {
+            queueEl.addEventListener('input', function() { musicQueueDirty = true; });
+        }
     })();
 
     // ================================================================
@@ -1002,6 +1032,9 @@
         if (isSingleMode) {
             const selector = settings.music_selector || '';
             result.musicQueue = selector ? [selector] : [];
+        } else if (!musicQueueDirty && Array.isArray(backendMusicQueue)) {
+            // 队列没被用户编辑过：直接用后端给的曲目 ID，避免把回显文本重新模糊匹配成别的曲子
+            result.musicQueue = backendMusicQueue.slice();
         } else {
             const queueInput = settings.music_queue || '';
             const tokens = queueInput.split(/\s+/).filter(s => s !== '');
@@ -1084,6 +1117,8 @@
             }
 
             if (url === '/config/settings') {
+                // 回显期间禁止自动保存：下面会改 DOM，change/input 不能把回显结果当成用户编辑
+                autoSaveSuspended = true;
                 try {
                     const parsedData = typeof data === 'string' ? JSON.parse(data) : data;
 
@@ -1151,7 +1186,6 @@
                             el.value = value;
                             settings[fieldName] = value;
                         }
-                        el.dispatchEvent(new Event('change', { bubbles: true }));
                     });
 
                     // ★★★ 新增：处理 musicQueue，更新单曲选择或队列输入 ★★★
@@ -1183,7 +1217,6 @@
                             const hiddenEl = document.getElementById('music_selector');
                             if (hiddenEl) {
                                 hiddenEl.value = settings.music_selector;
-                                hiddenEl.dispatchEvent(new Event('change'));
                             }
                         } else {
                             // 队列模式：将数组转为空格分隔的字符串
@@ -1196,12 +1229,17 @@
                         }
                     }
 
+                    // 记住后端下发的曲目队列；用户没编辑队列时保存直接复用它
+                    backendMusicQueue = Array.isArray(parsedData.musicQueue) ? parsedData.musicQueue.slice() : null;
+                    musicQueueDirty = false;
                     showToast('本地设置已加载', 1500);
                     return JSON.stringify({ status: 'ok', message: '本地设置已加载' });
 
                 } catch (e) {
                     console.error('[onMessage] /config/settings 处理失败:', e);
                     return JSON.stringify({ status: 'error', message: e.message });
+                } finally {
+                    autoSaveSuspended = false;
                 }
             }
 

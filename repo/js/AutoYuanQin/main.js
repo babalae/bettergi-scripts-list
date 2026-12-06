@@ -17,6 +17,8 @@
     let playbackTask = null;
     let playbackPaused = false;
     let playbackCanceled = false;
+    /** 本次演奏的取消令牌：旧任务的独立音符凭它判断自己已经过期，不会在新任务里继续发按键 */
+    let playbackToken = null;
     let activePlaybackWindowId = null;
     let lastPauseHotkeyAt = 0;
     const activeMusicKeys = new Set();
@@ -107,6 +109,22 @@
         await waitWhilePaused();
     }
 
+    /**
+     * 与 playbackSleep 类似，但用于「换乐器」这类游戏内操作的等待：
+     * 只响应取消，不因暂停而冻结（暂停只该影响谱面时间轴）。
+     */
+    async function sleepUnlessCanceled(duration) {
+        let remaining = Math.max(0, Math.round(Number(duration) || 0));
+        while (remaining > 0) {
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
+            const slice = Math.min(remaining, 100);
+            const startedAt = Date.now();
+            await sleep(slice);
+            remaining -= Math.max(1, Date.now() - startedAt);
+        }
+        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
+    }
+
     function musicKeyDown(key) {
         ignoredInjectedKeyDownUntil.set(key, Date.now() + 250);
         keyDown(key);
@@ -175,6 +193,7 @@
     /** 让正在演奏的曲目尽快退出（暂停中换曲、关闭面板、脚本结束时用）。 */
     function abortPlayback() {
         playbackCanceled = true;
+        if (playbackToken !== null) playbackToken.canceled = true;
         playbackPaused = false;
         suspendedMusicKeys = [];
     }
@@ -424,13 +443,17 @@
 
     function maskStart(winId) {
         maskUi.winId = winId;
-        maskUi.interactive = false;
+        // 状态先记为「未同步」（null）：只有 setClickThrough 真正生效后才记成穿透。
+        // 否则首次调用抛异常时 maskTick 会因为「状态相同」跳过重试，遮罩会一直挡住鼠标。
+        maskUi.interactive = null;
         maskUi.lastExitAt = Date.now();
         try {
             htmlMask.setClickThrough(winId, true);
+            maskUi.interactive = false;
             log.info("[遮罩交互] 已启用：默认点击穿透，游戏可正常操作；未演奏时按 " + getPauseHotkey() + " 唤出/收起面板。");
         } catch (error) {
-            log.warn("[遮罩交互] 初始化点击穿透失败：" + error);
+            maskUi.interactive = null;
+            log.warn("[遮罩交互] 初始化点击穿透失败，将在轮询中重试：" + error);
         }
     }
 
@@ -1267,25 +1290,56 @@
     function savePanelSettings(value) {
         try {
             if (!value || typeof value !== "object") return;
-            file.writeTextSync("panel_settings.json", JSON.stringify(value, null, 2));
+            const payload = Object.assign({}, value);
+            // 记录这份设置是基于哪份 BetterGI 配置改出来的，下次启动据此判断谁更新
+            payload.panelMeta = { baseSignature: panelBaseSignature, savedAt: new Date().toISOString() };
+            file.writeTextSync("panel_settings.json", JSON.stringify(payload, null, 2));
         } catch (error) {
             log.warn(`[遮罩交互] 保存面板设置失败：${error}`);
         }
     }
 
+    /** 面板存档里记录的「这份设置基于哪份 BetterGI 配置改出来的」，用来判断该听谁的 */
+    let panelBaseSignature = null;
+
+    /** 只概括「这次跑什么」的字段，开关类面板设置不参与比较 */
+    function panelSelectionSignature(value) {
+        const source = value && typeof value === "object" ? value : {};
+        const queue = Array.isArray(source.musicQueue) ? source.musicQueue : [];
+        return JSON.stringify({
+            musicQueue: queue.slice(0, 32),
+            playType: typeof source.playType === "number" ? source.playType : null,
+            musicStart: typeof source.musicStart === "string" ? source.musicStart : ""
+        });
+    }
+
     function mergePersistedPanelSettings(base) {
+        panelBaseSignature = panelSelectionSignature(base);
         const persisted = loadPanelSettingsFile();
         if (!persisted) return base;
         const merged = Object.assign({}, base, persisted);
+        delete merged.panelMeta;
+        // 曲目/模式/时间这类「这次跑什么」的字段：只有确认面板比 BetterGI 配置更新时才用存档，
+        // 否则会覆盖用户在 BetterGI 调度器里刚改的曲目（直接演奏必须听本次的显式配置）。
+        const meta = persisted.panelMeta && typeof persisted.panelMeta === "object" ? persisted.panelMeta : null;
+        const panelIsNewer = !meta || typeof meta.baseSignature !== "string" || meta.baseSignature === panelBaseSignature;
+        if (!panelIsNewer) {
+            merged.musicQueue = Array.isArray(base.musicQueue) ? base.musicQueue.slice() : [];
+            merged.playType = base.playType;
+            merged.queueInterval = base.queueInterval;
+            merged.repeatTimes = base.repeatTimes;
+            merged.repeatInterval = base.repeatInterval;
+        }
         // 以时间字符串为准重新计算 startTime（startTime 是「当天」时间戳，跨天就失效）
         let timeText = "";
-        if (typeof persisted.musicStart === "string" && persisted.musicStart.trim() !== "") {
+        if (!panelIsNewer) {
+            timeText = typeof base.musicStart === "string" ? base.musicStart.trim() : "";
+        } else if (typeof persisted.musicStart === "string" && persisted.musicStart.trim() !== "") {
             timeText = persisted.musicStart.trim();
         } else if (typeof merged.musicStart === "string" && merged.musicStart.trim() !== "") {
             timeText = merged.musicStart.trim();
-        } else {
-            timeText = "00:00:00";
         }
+        if (timeText === "") timeText = "00:00:00";
         const parts = timeText.replace(/[^0-9:]/g, "").split(":");
         const hours = Number(parts[0]) || 0;
         const minutes = Number(parts[1]) || 0;
@@ -1572,32 +1626,48 @@
          * @description key:键盘按键
          * @description time:此音符需要持续的时长,单位为一拍时间
          */
-        async function notePlay(note, gap) {
+        async function notePlay(note, gap, token) {
             const wait = note["offset"];
             const key = note["key"];
             const time = note["time"];
             await playbackSleep(RandomRhythmOffset(Math.floor(wait * gap))); // SleepTime
+            // 旧任务的音符不能在新任务里醒来继续发按键：用所属任务的令牌判断
+            if (token && token.canceled) throw new Error("__PLAYBACK_ABORT__");
             musicKeyDown(key);
-            await playbackSleep(RandomRhythmOffset(Math.floor(time * gap))); // SleepTime
-            musicKeyUp(key);
+            try {
+                await playbackSleep(RandomRhythmOffset(Math.floor(time * gap))); // SleepTime
+            } finally {
+                musicKeyUp(key); // 即使被取消也要抬起按键，避免卡键
+            }
+            if (token && token.canceled) throw new Error("__PLAYBACK_ABORT__");
         }
+        const pendingNotes = [];
         log.info(`总计 ${bar_list.length} 小节, 预计演奏时长 ${(bar_list.length * gap * bar_list[0][0] / 1000).toFixed(2)}秒`);
-        for (let i = 0; i < bar_list.length; i++) {
-            await waitWhilePaused();
-            if (Math.random() < 0.5) scriptKeyPress("I");  // AC
-            let bar = bar_list[i];
-            let barTime = bar[0];
-            let notes = bar.slice(1);
-            for (let j = 0; j < notes.length; j++) {
-                let note = notes[j];
-                notePlay(note, gap); // 启动音符异步函数
+        try {
+            for (let i = 0; i < bar_list.length; i++) {
+                await waitWhilePaused();
+                if (Math.random() < 0.5) scriptKeyPress("I");  // AC
+                let bar = bar_list[i];
+                let barTime = bar[0];
+                let notes = bar.slice(1);
+                const token = playbackToken;
+                for (let j = 0; j < notes.length; j++) {
+                    let note = notes[j];
+                    // 同一小节内的音符仍然并发启动；收集起来以便结束时统一收尾
+                    pendingNotes.push(notePlay(note, gap, token).catch(function (error) {
+                        if (String(error).indexOf("__PLAYBACK_ABORT__") < 0) log.warn(`音符执行失败：${error}`);
+                    }));
+                }
+                if (DEBUG) {
+                    log.info(`${i} / ${bar_list.length} ${(i / bar_list.length * 100).toFixed(2)}%`)
+                }
+                await playbackSleep(Math.floor(barTime * gap)); // 等待小节结束
             }
-            if (DEBUG) {
-                log.info(`${i} / ${bar_list.length} ${(i / bar_list.length * 100).toFixed(2)}%`)
-            }
-            await playbackSleep(Math.floor(barTime * gap)); // 等待小节结束
+            await playbackSleep(Math.floor(gap * 8)); // 额外等待
+        } finally {
+            // 取消/异常时这些独立音符也必须全部结束，不能留到任务清理之后再向游戏发按键
+            if (pendingNotes.length > 0) await Promise.allSettled(pendingNotes);
         }
-        await playbackSleep(Math.floor(gap * 8)); // 额外等待
     }
 
     /**
@@ -2299,14 +2369,19 @@
     }
 
     async function waitTargetTime(targetTimeStamp) {
-        let now = new Date();
-        if (now.getTime() >= targetTimeStamp) return;
-        log.info(`等待至目标时间: ${new Date(targetTimeStamp).toLocaleString()}`);
-        if ((targetTimeStamp - now.getTime()) > 100) {
-            await sleep(targetTimeStamp - now.getTime() - 100);
+        const target = Number(targetTimeStamp);
+        if (!isFinite(target) || target <= 0) return;
+        if (Date.now() >= target) return;
+        log.info(`等待至目标时间: ${new Date(target).toLocaleString()}`);
+        // 分段等待：定时启动可能要等很久，期间必须能响应暂停/取消（换曲、关面板）
+        while (Date.now() < target) {
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
+            await waitWhilePaused();
+            const remain = target - Date.now();
+            if (remain <= 0) break;
+            await sleep(Math.min(remain, 200));
         }
-        while (Date.now() < targetTimeStamp) {
-        }
+        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
     }
 
     /**
@@ -2475,14 +2550,15 @@
                         }
                         keyPress("Escape");
                         log.info(`乐器更换完成(${instrument})，将在7s后开始演奏...`);
-                        await sleep(5000);
+                        // 等待期间允许取消：否则用户暂停换曲后，这里还会继续按 Z 打开乐器界面
+                        await sleepUnlessCanceled(5000);
                         keyPress("Z");
-                        await sleep(2000);
+                        await sleepUnlessCanceled(2000);
                         // 检测是否需要选择 联机合奏
                         let ocrResult = await Ocr(867, 272, 185, 57);
                         if (ocrResult && ocrResult.text.includes("联机合奏")) {
                             click(758, 761);
-                            await sleep(2000);
+                            await sleepUnlessCanceled(2000);
                         }
                         return true;
                     } else {
@@ -2503,6 +2579,11 @@
 
     async function play(winId) {
         playbackCanceled = false;
+        // 每次演奏一份取消令牌：旧任务的独立音符凭它判断自己已经过期
+        playbackToken = { canceled: false };
+        // 剩余循环次数放局部变量：演奏中面板保存不会再把计数改回表单值
+        let remainingRepeatTimes = Number(settings_msg.repeatTimes);
+        if (!isFinite(remainingRepeatTimes)) remainingRepeatTimes = 1;
         if (settings.cover) {
             if (!(await checkSheetFile(winId))) return;
         } else {
@@ -2569,7 +2650,7 @@
                 if (settings_msg.queueInterval > 0) await playbackSleep(settings_msg.queueInterval * 1000);
             }
             if (settings_msg.repeatInterval > 0) await playbackSleep(settings_msg.repeatInterval * 1000);
-        } while (alwaysRepeat || --settings_msg.repeatTimes > 0);
+        } while (alwaysRepeat || --remainingRepeatTimes > 0);
     }
 
     /**
