@@ -1,0 +1,27 @@
+{
+  "manifest_version": 1,
+  "name": "BackpackScanner",
+  "version": "1.2.0",
+  "tags": [
+    "背包",
+    "统计"
+  ],
+  "bgi_version": "0.67",
+  "description": "扫描原神背包各页签物品与数量并生成报告，支持 16:9 分辨率（1080p/2K/4K）、关注材料通知以及外部脚本定向查询。",
+  "authors": [
+    {
+      "name": "烏兎",
+      "links": "https://github.com/AYAPNZ"
+    },
+    {
+      "name": "大梦谁先觉",
+      "links": "https://github.com/wakingfrombigdream"
+    }
+  ],
+  "main": "main.js",
+  "settings_ui": "settings.json",
+  "saved_files": [
+    "record/"
+  ],
+  "allow_js_notification": true
+}
