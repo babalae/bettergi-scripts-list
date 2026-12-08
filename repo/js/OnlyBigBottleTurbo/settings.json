@@ -22,26 +22,33 @@
         "default": "只要大瓶"
     },
     {
+        "name": "strictPureBottle",
+        "type": "checkbox",
+        "label": "严格纯瓶模式（不混出另一种经验瓶）\n开启：大瓶模式只接受「1大0小」，小瓶模式只接受「3小0大」；若多出另一种瓶会自动撤选，仍凑不出纯瓶则停止\n关闭：允许临界时顺带产出「1大1小」（与原版行为一致，不会中途停下）",
+        "default": true
+    },
+    {
         "name": "autoSwitchCount",
         "type": "input-text",
-        "label": "自动切换临界小瓶数量\n填写后，每次运行都会识别小瓶数量：达到或超过该值时选择“只要大瓶”，否则选择“只要小瓶”\n留空则不识别，并使用上方目标经验瓶类型\n填写0可固定选择“只要大瓶”并启用数量识别"
+        "label": "自动切换临界小瓶数量（留空则按上方手动模式）\n填写后每次运行会识别背包小瓶数：≥该值用「只要大瓶」，<该值用「只要小瓶」\n填 0 且未勾选下方通知时，将跳过识图直接使用「只要大瓶」"
     },
     {
         "name": "recognizeBig",
         "type": "checkbox",
-        "label": "同时识别大瓶数量并发送大小瓶数量通知\n仅在填写自动切换临界小瓶数量时生效"
+        "label": "同时识别背包大瓶数量并发送大小瓶数量通知（仅在填写上方临界数量时生效）",
+        "default": false
     },
     {
         "name": "Threshold1",
         "type": "input-text",
-        "label": "圣遗物星级识别阈值（0-1）\n误识别时适当调高，漏识别时适当调低",
+        "label": "圣遗物星级识别阈值（0.95-1）\n1080p 推荐 0.97；1440p 若偶发漏识别可调至 0.95；误识别时调高",
         "default": "0.97"
     },
     {
         "name": "Threshold2",
         "type": "input-text",
-        "label": "经验瓶产物识别阈值（0-1）\n未达到目标就停止时适当调高，超过目标仍继续选择时适当调低",
-        "default": "0.99"
+        "label": "经验瓶产物识别阈值（0.95-1）\n默认 0.985（兼顾 1080p 与 1440p）；误认时调高，漏认时调低",
+        "default": "0.985"
     },
     {
         "name": "fastClickMoveDelayMs",
@@ -58,7 +65,25 @@
     {
         "name": "fastClickSettleMs",
         "type": "input-text",
-        "label": "极速点击：点击后稳定等待（毫秒，20-200；漏点时优先调高）",
+        "label": "极速点击：点击后稳定等待（毫秒，15-200；偶发漏点时优先调高）",
         "default": "20"
+    },
+    {
+        "name": "postSalvageMinWaitMs",
+        "type": "input-text",
+        "label": "分解后最短动画等待（毫秒，150-1500；识别弹窗关闭且选中归零后立即继续）",
+        "default": "260"
+    },
+    {
+        "name": "dryRun",
+        "type": "checkbox",
+        "label": "无损演练模式（仅试选 1 轮并核验预览，绝不执行分解，零消耗测试用）",
+        "default": false
+    },
+    {
+        "name": "debugLog",
+        "type": "checkbox",
+        "label": "输出详细调试日志（默认关闭，仅输出启动与最终汇总 2~3 条日志）",
+        "default": false
     }
 ]
