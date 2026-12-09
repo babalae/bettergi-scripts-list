@@ -1,0 +1,25 @@
+﻿{
+    "manifest_version": 1,
+    "name": "CD 感知自动讨伐（敌人与魔物）",
+    "version": "2.1.7",
+    "bgi_version": "0.67.0",
+    "tags": [
+        "敌人与魔物",
+        "讨伐",
+        "路线",
+        "CD",
+        "目标",
+        "运行报告"
+    ],
+    "description": "自动同步 BetterGI 订阅的「敌人与魔物」路线并依次执行：按路线记 CD、按族名累计目标，支持地区/大类/族名/掉落材料（整套系列）筛选、族内作者版本选择；扫描完可自动把配置组切到执行模式。跑过的不重复跑；每轮写完整运行报告（筛选条件 + 全部执行/跳过路线），宿主截图器掉线时快速识别并中止，不写假 CD。",
+    "authors": [
+        {
+            "name": "wodehaochide"
+        }
+    ],
+    "settings_ui": "settings.json",
+    "main": "main.js",
+    "saved_files": [
+        "record/"
+    ]
+}

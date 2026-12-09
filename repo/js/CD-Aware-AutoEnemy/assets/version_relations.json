@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "note": "版本关系表（Preview.12 / R12-03）：只声明人工确认过的目录关系，扫描器不再凭国家/地图/目录数量/点位重叠自动建立互斥。family.relationType：alternative=同族名下多个目录互为完整替代版本（必选其一）；complementary=互补路线（全部保留，不互斥）；independent=独立路线（全部保留）；mixed=按 dirs 逐目录声明。dirs[目录名].relation：alternative / independent / complementary / disabled（明确不可用，排除）/ unresolved（待核，排除并报告）。未登记且存在 ≥2 个版本目录的族名一律按 unresolved 处理，不建立互斥、不进入执行队列。",
+  "families": {
+    "丘丘人射手": {
+      "relationType": "alternative",
+      "basis": "同一族名目录下按「族名@作者」拆分，每个目录是一位作者的完整路线集合，互为替代（点位覆盖同一批射手营地）"
+    },
+    "兽怪暴徒": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个目录覆盖同一批暴徒点位"
+    },
+    "原海异种": {
+      "relationType": "alternative",
+      "basis": "「原海异种-地面全收集@鸿羽er」与「原海异种@雕茂」都是地面全收集路线，属同一批目标的替代版本；该族名当前为待核分类，不进入执行队列"
+    },
+    "圣骸兽": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个作者版本覆盖同一批圣骸兽点位"
+    },
+    "大驮兽": {
+      "relationType": "mixed",
+      "basis": "沙漠路线目录名明确标注暂不可用，雨林路线是唯一可用路线，二者不构成替代关系",
+      "dirs": {
+        "沙漠路线（暂不可用）": {
+          "relation": "disabled",
+          "reason": "目录名明确标注「暂不可用」，作者未提供可用路线"
+        },
+        "雨林路线": {
+          "relation": "independent",
+          "reason": "唯一可用路线，没有可替代的版本对象"
+        }
+      }
+    },
+    "小驮兽(面具驮)": {
+      "relationType": "complementary",
+      "basis": "「常规路线」与「低效路线」覆盖不同点位的驮兽，同时执行不会重复讨伐，属互补路线",
+      "dirs": {
+        "低效路线": { "relation": "complementary", "reason": "低效率但点位独立的补充路线" },
+        "常规路线": { "relation": "complementary", "reason": "常规效率路线" }
+      }
+    },
+    "异种合成魔兽": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」三个目录（Annijang / 汐 / 蜜柑魚）为同一目标的作者替代版本"
+    },
+    "愚人众风役人": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个作者版本覆盖同一批风役人点位"
+    },
+    "浊水幻灵": {
+      "relationType": "alternative",
+      "basis": "「浊水幻灵@呱呱z（全收集）」与「浊水幻灵@无狐」为同一批幻灵点位的作者替代版本"
+    },
+    "荒野树妖": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个目录各 1 条路线且点位相同，属替代版本"
+    },
+    "荒野狂猎": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个作者版本覆盖同一批狂猎点位"
+    },
+    "蕈兽": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」三个目录（C-01-11011 / 提瓦特钓鱼玳师 / 翎镞）为同一目标的作者替代版本"
+    },
+    "野伏众": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」目录结构，两个作者版本覆盖同一批野伏众点位"
+    },
+    "飘浮灵": {
+      "relationType": "alternative",
+      "basis": "「族名@作者」三个目录（baixi / san / 提瓦特钓鱼玳师）为同一目标的作者替代版本"
+    },
+    "骗骗花": {
+      "relationType": "alternative",
+      "basis": "「骗骗花@san」与「骗骗花@提瓦特钓鱼玳师」为同一批骗骗花点位的作者替代版本；一个作者版本可横跨多个国家，国家只是路线属性"
+    }
+  }
+}

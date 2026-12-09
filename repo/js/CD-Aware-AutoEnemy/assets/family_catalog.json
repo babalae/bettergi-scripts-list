@@ -1,0 +1,1201 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-09T11:58:36.528Z",
+  "source": "一级目录分类表 assets/family_table.json（人工核定 + monsterInfo 核对）；2026-12-09 增补公开攻略核对与单一地区族名默认地区",
+  "categories": [
+    "普通",
+    "精英",
+    "混合",
+    "首领"
+  ],
+  "families": [
+    {
+      "familyId": "f_7acc99df",
+      "familyName": "大驮兽",
+      "categoryId": "普通",
+      "dirKey": "大驮兽",
+      "aliases": [
+        "大驮兽"
+      ],
+      "routeCount": 18,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "06-饱饮之丘西-4只",
+        "07-铄石之丘南-1只",
+        "08-避让之丘北-1只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "须弥驮兽（掉落兽肉，普通动物）；来源：NGA 须弥大驮兽路线图",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_90938a09",
+      "familyName": "盗宝团",
+      "categoryId": "普通",
+      "dirKey": "盗宝团",
+      "aliases": [
+        "盗宝团"
+      ],
+      "routeCount": 13,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "盗宝团-01璃沙郊左下",
+        "盗宝团-02璃沙郊右下",
+        "盗宝团-03天衡山左侧"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：盗宝团·斥候、盗宝团·杂工、盗宝团·神射手"
+    },
+    {
+      "familyId": "f_8d218cf2",
+      "familyName": "冬国仕女",
+      "categoryId": "精英",
+      "dirKey": "冬国仕女",
+      "aliases": [
+        "冬国仕女"
+      ],
+      "routeCount": 14,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dq01巨渊之后右（1）",
+        "dq02鸣神大社右上情侣（1）",
+        "影向山和稻妻城最东侧小岛-4只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众·藏镜仕女"
+    },
+    {
+      "familyId": "f_2e9168ad",
+      "familyName": "镀金旅团",
+      "categoryId": "普通",
+      "dirKey": "镀金旅团",
+      "aliases": [
+        "镀金旅团"
+      ],
+      "routeCount": 11,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "善见地1",
+        "善见地2",
+        "塔尼特露营地"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：镀金旅团·阵前斧手、镀金旅团·机弩兵、镀金旅团·沙中净水",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_ea47063c",
+      "familyName": "发条机关",
+      "categoryId": "普通",
+      "dirKey": "发条机关",
+      "aliases": [
+        "发条机关"
+      ],
+      "routeCount": 8,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "发条机关01",
+        "发条机关02",
+        "发条机关03"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：机关·侦察记录型、机关·算力增幅器、攻坚特化型机关",
+      "defaultCountry": "枫丹"
+    },
+    {
+      "familyId": "f_7ff2fabf",
+      "familyName": "飞萤",
+      "categoryId": "普通",
+      "dirKey": "飞萤",
+      "aliases": [
+        "飞萤"
+      ],
+      "routeCount": 19,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "A01-蒙德-龙脊雪山-眠龙谷-北-3只",
+        "A02-蒙德-龙脊雪山-覆雪之路-2只",
+        "A03-蒙德-龙脊雪山-寒天之钉-下方-3只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：水萤、雷萤、冰萤"
+    },
+    {
+      "familyId": "f_471676c2",
+      "familyName": "黑蛇众",
+      "categoryId": "精英",
+      "dirKey": "黑蛇众",
+      "aliases": [
+        "黑蛇众"
+      ],
+      "routeCount": 9,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "黑蛇众01-临时主矿区-1个",
+        "黑蛇众02-巨蛇岩洞-1个",
+        "黑蛇众03-地下水泽1-1个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：黑蛇骑士·斩风之剑、黯色空壳·旗令、黯色空壳·近卫"
+    },
+    {
+      "familyId": "f_2b1e0975",
+      "familyName": "荒野狂猎",
+      "categoryId": "精英",
+      "dirKey": "荒野狂猎",
+      "aliases": [
+        "荒野狂猎"
+      ],
+      "routeCount": 17,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-银月之庭东-3只",
+        "02-霜月之坊东-3只",
+        "03-苔骨荒原西-4只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：荒野幽徒、荒野狂狩士",
+      "defaultCountry": "挪德卡莱"
+    },
+    {
+      "familyId": "f_02aa1ff2",
+      "familyName": "荒野树妖",
+      "categoryId": "精英",
+      "dirKey": "荒野树妖",
+      "aliases": [
+        "荒野树妖"
+      ],
+      "routeCount": 2,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "荒野树妖-至冬-永凝冻土右-14只",
+        "01-荒野树妖-至冬-不灭衍生造物南-13只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：幼嫩的分节树、苍遒的木灵长"
+    },
+    {
+      "familyId": "f_c03fd869",
+      "familyName": "肌生晶石的妖精",
+      "categoryId": "普通",
+      "dirKey": "肌生晶石的妖精",
+      "aliases": [
+        "肌生晶石的妖精"
+      ],
+      "routeCount": 6,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-肌生晶石的妖精-至冬-曙光车站西-4只",
+        "02-肌生晶石的妖精-至冬-焰羽谷七天神像-15只",
+        "03-肌生晶石的妖精-至冬-逆悬的冰河-4只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": false,
+      "categoryBasis": "至冬妖精，普通敌人；73+2只讨伐路线中地方传奇单独列出，非本族主体",
+      "defaultCountry": "至冬"
+    },
+    {
+      "familyId": "f_176ad898",
+      "familyName": "雷火大蕈",
+      "categoryId": "普通",
+      "dirKey": "雷火大蕈",
+      "aliases": [
+        "雷火大蕈"
+      ],
+      "routeCount": 12,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01须弥-亡者狭廊左-1个（沙暴）",
+        "02须弥-折胫谷右下-3个（沙暴）",
+        "03须弥-禅那园左上-1个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": false,
+      "categoryBasis": "须弥沙漠蕈类敌人（掉落基础素材），按普通蕈类推定",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_735427c2",
+      "familyName": "纳塔龙众",
+      "categoryId": "普通",
+      "dirKey": "纳塔龙众",
+      "aliases": [
+        "纳塔龙众"
+      ],
+      "routeCount": 14,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "纳塔龙众-万火之瓯1",
+        "纳塔龙众-万火之瓯2",
+        "纳塔龙众-万火之瓯3"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：嵴锋龙、鳍游龙、匿叶龙、绒翼龙、暝视龙、突角龙"
+    },
+    {
+      "familyId": "f_0a1e73df",
+      "familyName": "纳塔龙众和部族龙形武士",
+      "categoryId": "普通",
+      "dirKey": "纳塔龙众和部族龙形武士",
+      "aliases": [
+        "纳塔龙众和部族龙形武士"
+      ],
+      "routeCount": 15,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "彩石顶1",
+        "悬木人1",
+        "柴薪之丘1"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：嵴锋龙、嵴锋龙武士·破岩锐刃"
+    },
+    {
+      "familyId": "f_468e6606",
+      "familyName": "骗骗花",
+      "categoryId": "普通",
+      "dirKey": "骗骗花",
+      "aliases": [
+        "骗骗花"
+      ],
+      "routeCount": 86,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "骗骗花-天衡山上",
+        "骗骗花-归离院右下",
+        "骗骗花-归离院右下2"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：炽热骗骗花、电气骗骗花、冰霜骗骗花"
+    },
+    {
+      "familyId": "f_9a517c3a",
+      "familyName": "飘浮灵",
+      "categoryId": "普通",
+      "dirKey": "飘浮灵",
+      "aliases": [
+        "飘浮灵"
+      ],
+      "routeCount": 38,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "天云峠右24只 ",
+        "天云峠左16只 ",
+        "平海砦6只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：火飘浮灵、水飘浮灵、冰飘浮灵",
+      "defaultCountry": "稻妻"
+    },
+    {
+      "familyId": "f_b027d278",
+      "familyName": "丘丘人射手",
+      "categoryId": "普通",
+      "dirKey": "丘丘人射手",
+      "aliases": [
+        "丘丘人射手"
+      ],
+      "routeCount": 73,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "A01-丘丘人射手-蒙德-望风角-7只",
+        "A02-丘丘人射手-蒙德-望风山地-12只",
+        "A03-丘丘人射手-蒙德-仲夏庭园-4只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：射手丘丘人、火箭丘丘人、雷箭丘丘人、冰箭丘丘人"
+    },
+    {
+      "familyId": "f_c751ef5a",
+      "familyName": "丘丘萨满",
+      "categoryId": "普通",
+      "dirKey": "丘丘萨满",
+      "aliases": [
+        "丘丘萨满"
+      ],
+      "routeCount": 12,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "丘丘萨满-千风神殿-3只",
+        "丘丘萨满-地中之盐-1只",
+        "丘丘萨满-奔狼领-1只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：水丘丘萨满、风丘丘萨满、冰丘丘萨满"
+    },
+    {
+      "familyId": "f_91841e12",
+      "familyName": "丘丘王",
+      "categoryId": "精英",
+      "dirKey": "丘丘王",
+      "aliases": [
+        "丘丘王"
+      ],
+      "routeCount": 17,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "丘丘王01",
+        "丘丘王02",
+        "丘丘王03"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：丘丘雷兜王、丘丘霜铠王、丘丘岩盔王"
+    },
+    {
+      "familyId": "f_fb0d83bd",
+      "familyName": "丘丘游侠",
+      "categoryId": "精英",
+      "dirKey": "丘丘游侠",
+      "aliases": [
+        "丘丘游侠"
+      ],
+      "routeCount": 19,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dj01沉玉谷（8）",
+        "dj02拜达港（1）",
+        "dj03铁穆山①（3）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：丘丘水行游侠、丘丘风行游侠",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_20e45559",
+      "familyName": "圣骸兽",
+      "categoryId": "精英",
+      "dirKey": "圣骸兽",
+      "aliases": [
+        "圣骸兽"
+      ],
+      "routeCount": 29,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dk01绝缘本左下（1）",
+        "dk02亡者狭廊右下（1）",
+        "dk03往昔桓那兰那左（1）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：圣骸角鳄、圣骸牙兽、圣骸赤鹫、圣骸毒蝎、圣骸飞蛇",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_4fba3ede",
+      "familyName": "史莱姆",
+      "categoryId": "普通",
+      "dirKey": "史莱姆",
+      "aliases": [
+        "史莱姆"
+      ],
+      "routeCount": 1,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "史莱姆速刷"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：火史莱姆、水史莱姆、风史莱姆、雷史莱姆、草史莱姆、冰史莱姆、岩史莱姆"
+    },
+    {
+      "familyId": "f_940ab88c",
+      "familyName": "兽怪暴徒",
+      "categoryId": "精英",
+      "dirKey": "兽怪暴徒",
+      "aliases": [
+        "兽怪暴徒"
+      ],
+      "routeCount": 19,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-兽怪暴徒-至冬-巡猎者木屋-8只",
+        "02-兽怪暴徒-至冬-凝露镇铁路-7只",
+        "03-兽怪暴徒-至冬-曙光车站西-5只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：兽怪捷掠者、兽怪瞄击者、兽怪投掷者、兽怪敲打者"
+    },
+    {
+      "familyId": "f_a399f876",
+      "familyName": "兽境之狼",
+      "categoryId": "精英",
+      "dirKey": "兽境之狼",
+      "aliases": [
+        "兽境之狼"
+      ],
+      "routeCount": 8,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "枫丹自身之塔南（400_1）",
+        "渊下宫-3只",
+        "渊下宫-6只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：嗜岩·兽境猎犬、嗜雷·兽境猎犬"
+    },
+    {
+      "familyId": "f_96786b2d",
+      "familyName": "无智的凝冰体",
+      "categoryId": "精英",
+      "dirKey": "无智的凝冰体",
+      "aliases": [
+        "无智的凝冰体"
+      ],
+      "routeCount": 4,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-无智的凝冰体-至冬-新基捷城市区神像东-3只",
+        "02-无智的凝冰体-至冬-晶树溶洞南-1只",
+        "03-无智的凝冰体-至冬-晶树溶洞北-3只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "R11-17 交叉核验：该目录 4 条路线 description 均只含「冰结镜映体」，monsterInfo 类别=精英，掉落 雪结镜心/雪结片心/雪结无明心（精英三阶）"
+    },
+    {
+      "familyId": "f_fa2ca99b",
+      "familyName": "小驮兽(面具驮)",
+      "categoryId": "普通",
+      "dirKey": "小驮兽(面具驮)",
+      "aliases": [
+        "小驮兽(面具驮)"
+      ],
+      "routeCount": 13,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "03-舍身陷坑西-1只",
+        "05-禅那园西-2只",
+        "09-维摩庄北-2只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": false,
+      "categoryBasis": "须弥驮兽（与戴面具的小驮兽同属普通动物），按大驮兽同族推定",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_dd98c11d",
+      "familyName": "小型深海龙蜥",
+      "categoryId": "精英",
+      "dirKey": "小型深海龙蜥",
+      "aliases": [
+        "小型深海龙蜥"
+      ],
+      "routeCount": 1,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dn01茉洁站右上（6）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：深海龙蜥·原种"
+    },
+    {
+      "familyId": "f_5ae96f5b",
+      "familyName": "巡陆艇",
+      "categoryId": "普通",
+      "dirKey": "巡陆艇",
+      "aliases": [
+        "巡陆艇"
+      ],
+      "routeCount": 7,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-巡陆艇-空寂走廊-3个",
+        "02-巡陆艇-设计局大陆右测-15个",
+        "03-巡陆艇-设计局上方-5个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：巡陆艇·近战攻坚型、巡陆艇·强侦斥候型",
+      "defaultCountry": "挪德卡莱"
+    },
+    {
+      "familyId": "f_0acef53e",
+      "familyName": "蕈兽",
+      "categoryId": "普通",
+      "dirKey": "蕈兽",
+      "aliases": [
+        "蕈兽"
+      ],
+      "routeCount": 25,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "蕈兽-01无郁稠林01",
+        "蕈兽-01无郁稠林02",
+        "蕈兽-02觉王之殿01"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：浮游水蕈兽、旋转火蕈兽、伸缩雷蕈兽",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_3a1edf17",
+      "familyName": "野伏众",
+      "categoryId": "普通",
+      "dirKey": "野伏众",
+      "aliases": [
+        "野伏众"
+      ],
+      "routeCount": 57,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01绀田村-刀镡",
+        "02海祇岛右-刀镡",
+        "03海祇岛左上-刀镡"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：野伏·阵刀番、野伏·火伏番、野伏·机巧番",
+      "defaultCountry": "稻妻"
+    },
+    {
+      "familyId": "f_a3dca690",
+      "familyName": "遗迹机兵",
+      "categoryId": "精英",
+      "dirKey": "遗迹机兵",
+      "aliases": [
+        "遗迹机兵"
+      ],
+      "routeCount": 5,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "天云峠9只 ",
+        "天云峠上3只",
+        "平海砦3只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：遗迹巡弋者、遗迹歼击者、遗迹防卫者、遗迹侦察者"
+    },
+    {
+      "familyId": "f_191cf173",
+      "familyName": "异种合成魔兽",
+      "categoryId": "普通",
+      "dirKey": "异种合成魔兽",
+      "aliases": [
+        "异种合成魔兽"
+      ],
+      "routeCount": 13,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-异种合成魔兽-至冬-焰羽谷七天神像-1只",
+        "02-异种合成魔兽-至冬-逆悬的冰河西-8只",
+        "03-异种合成魔兽-至冬-逆悬的冰河东南-5只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：嵌合鍪甲兽、嵌合梭地兽、嵌合角熊"
+    },
+    {
+      "familyId": "f_c333abcb",
+      "familyName": "愚人众风役人",
+      "categoryId": "精英",
+      "dirKey": "愚人众风役人",
+      "aliases": [
+        "愚人众风役人"
+      ],
+      "routeCount": 11,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dg01秋分山（6）",
+        "dg02芒索斯山东麓（8）",
+        "dg03研究院区域（6）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众·风役人、愚人众·霜役人",
+      "defaultCountry": "枫丹"
+    },
+    {
+      "familyId": "f_a0d69bba",
+      "familyName": "愚人众特辖队",
+      "categoryId": "普通",
+      "dirKey": "愚人众特辖队",
+      "aliases": [
+        "愚人众特辖队"
+      ],
+      "routeCount": 14,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "愚人众特辖队01-霜月之坊南（2)",
+        "愚人众特辖队02-苔骨荒原西（2){任务不做有四个）",
+        "愚人众特辖队03-希汐岛北（5)"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众特辖队·线列军、愚人众特辖队·先锋士",
+      "defaultCountry": "挪德卡莱"
+    },
+    {
+      "familyId": "f_d660df1c",
+      "familyName": "愚人众先遣队",
+      "categoryId": "普通",
+      "dirKey": "愚人众先遣队",
+      "aliases": [
+        "愚人众先遣队"
+      ],
+      "routeCount": 6,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "愚人众-01龙脊雪山01",
+        "愚人众-01龙脊雪山02",
+        "愚人众-01龙脊雪山03"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众先遣队·火统游击兵、愚人众先遣队·冰铳重卫士"
+    },
+    {
+      "familyId": "f_7b7c89a2",
+      "familyName": "原海异种",
+      "categoryId": "普通",
+      "dirKey": "原海异种",
+      "aliases": [
+        "原海异种"
+      ],
+      "routeCount": 54,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "原海异种01-芒索斯山东麓01",
+        "原海异种02-芒索斯山东麓02",
+        "原海异种03-黎翡区01枫丹庭北"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "普通怪（摩拉不超过200）；来源：米游社/18183 枫丹原海异种攻略",
+      "defaultCountry": "枫丹"
+    },
+    {
+      "familyId": "f_807d5f0b",
+      "familyName": "蕴光异兽",
+      "categoryId": "精英",
+      "dirKey": "蕴光异兽",
+      "aliases": [
+        "蕴光异兽"
+      ],
+      "routeCount": 10,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "蕴光异兽01-希汐岛西南（2）",
+        "蕴光异兽02-银月之庭东（2）",
+        "蕴光异兽03-希汐岛沐光之台（2）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：蕴光奇羊、蕴光刃犀、蕴光凛狼",
+      "defaultCountry": "挪德卡莱"
+    },
+    {
+      "familyId": "f_f2d3cfbf",
+      "familyName": "浊水幻灵",
+      "categoryId": "精英",
+      "dirKey": "浊水幻灵",
+      "aliases": [
+        "浊水幻灵"
+      ],
+      "routeCount": 65,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-浊水幻灵-枫丹-枫丹廷区-枫丹廷左-3个",
+        "02-浊水幻灵-枫丹-枫丹廷区-枫丹廷右上-1个",
+        "03-浊水幻灵-枫丹-枫丹廷区-枫丹廷右上-1个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：浊水粉碎幻灵、浊水喷吐幻灵"
+    },
+    {
+      "familyId": "f_a3b50c16",
+      "familyName": "大灵显化身",
+      "categoryId": "精英",
+      "dirKey": "大灵显化身",
+      "aliases": [
+        "大灵显化身"
+      ],
+      "routeCount": 20,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dd01奥奇纳塔（1）",
+        "dd02烟谜主（3）",
+        "dd03硫晶支脉（5）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：窟岩·大灵显化身、溯流·大灵显化身、焚燃·大灵显化身",
+      "defaultCountry": "纳塔"
+    },
+    {
+      "familyId": "f_16839e63",
+      "familyName": "龙蜥",
+      "categoryId": "精英",
+      "dirKey": "龙蜥",
+      "aliases": [
+        "龙蜥"
+      ],
+      "routeCount": 6,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "南天门3只",
+        "天衡山上3只",
+        "天遒谷7只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：幼岩龙蜥、岩龙蜥、深海龙蜥·原种"
+    },
+    {
+      "familyId": "f_fca72aa0",
+      "familyName": "炉壳山鼬",
+      "categoryId": "精英",
+      "dirKey": "炉壳山鼬",
+      "aliases": [
+        "炉壳山鼬"
+      ],
+      "routeCount": 9,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-孑遗的留迹x2",
+        "02-安饶之野南x1",
+        "03-安饶之野西x1"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：炉壳山鼬"
+    },
+    {
+      "familyId": "f_43eb097c",
+      "familyName": "魔像禁卫",
+      "categoryId": "精英",
+      "dirKey": "魔像禁卫",
+      "aliases": [
+        "魔像禁卫"
+      ],
+      "routeCount": 8,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-魔像禁卫-佩特莉可镇01-1个",
+        "02-魔像禁卫-佩特莉可镇02-1个",
+        "03-魔像禁卫-佩特莉可镇03-5个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：魔像禁卫"
+    },
+    {
+      "familyId": "f_b2cc07a7",
+      "familyName": "熔岩游像",
+      "categoryId": "精英",
+      "dirKey": "熔岩游像",
+      "aliases": [
+        "熔岩游像"
+      ],
+      "routeCount": 9,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dc01柴薪、硫晶（3）",
+        "dc02祖遗庙宇右（4）",
+        "dc03祖遗庙宇南（2）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：熔岩游像·蚀土者、熔岩游像·流燃体",
+      "defaultCountry": "纳塔"
+    },
+    {
+      "familyId": "f_8e80d764",
+      "familyName": "深黯钓客",
+      "categoryId": "精英",
+      "dirKey": "深黯钓客",
+      "aliases": [
+        "深黯钓客"
+      ],
+      "routeCount": 6,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "深黯钓客-厄布拉神柱-01",
+        "深黯钓客-噩影泽地-01",
+        "深黯钓客-苦壑崖-01"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：深黯钓客"
+    },
+    {
+      "familyId": "f_067d9332",
+      "familyName": "深邃拟覆叶",
+      "categoryId": "精英",
+      "dirKey": "深邃拟覆叶",
+      "aliases": [
+        "深邃拟覆叶"
+      ],
+      "routeCount": 19,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "ba01奥奇纳塔左下1游侠1随机（2）",
+        "ba02奥奇纳塔城内两暴徒一随机（3）",
+        "ba03奥奇纳塔上游侠（1）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：深邃拟覆叶",
+      "defaultCountry": "纳塔"
+    },
+    {
+      "familyId": "f_0c2b4c27",
+      "familyName": "深渊法师",
+      "categoryId": "精英",
+      "dirKey": "深渊法师",
+      "aliases": [
+        "深渊法师"
+      ],
+      "routeCount": 26,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-深渊法师-茶泥黑渊-1个-火",
+        "02-深渊法师-阻勒隘-1个-火",
+        "03-深渊法师-三运河之地-3个-火（沙暴）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：火深渊法师、水深渊法师、雷深渊法师、冰深渊法师"
+    },
+    {
+      "familyId": "f_9be1ee49",
+      "familyName": "霜夜灵嗣",
+      "categoryId": "精英",
+      "dirKey": "霜夜灵嗣",
+      "aliases": [
+        "霜夜灵嗣"
+      ],
+      "routeCount": 18,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "霜夜灵嗣01-希汐岛核心（2）",
+        "霜夜灵嗣02-希汐岛南（1）",
+        "霜夜灵嗣03-伦波岛西（4）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：灼烜·霜夜灵嗣、涌流·霜夜灵嗣、凌晶·霜夜灵嗣",
+      "defaultCountry": "挪德卡莱"
+    },
+    {
+      "familyId": "f_f7b338f7",
+      "familyName": "隙境原体",
+      "categoryId": "精英",
+      "dirKey": "隙境原体",
+      "aliases": [
+        "隙境原体"
+      ],
+      "routeCount": 3,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "隙境原体5只",
+        "隙境原体6只",
+        "隙境原体7只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：碎石隙境原体、狂蔓隙境原体、大型碎石隙境原体"
+    },
+    {
+      "familyId": "f_9dc969b1",
+      "familyName": "辖域守护者",
+      "categoryId": "精英",
+      "dirKey": "辖域守护者",
+      "aliases": [
+        "辖域守护者"
+      ],
+      "routeCount": 6,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-辖域守护者-疗养院旧址-4个",
+        "02-辖域守护者-柱殿中央区左上-4个",
+        "03-辖域守护者-柱殿中央区左侧-1个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：辖域守护者"
+    },
+    {
+      "familyId": "f_a18dbbc7",
+      "familyName": "先驱秘源统辖阵列",
+      "categoryId": "精英",
+      "dirKey": "先驱秘源统辖阵列",
+      "aliases": [
+        "先驱秘源统辖阵列"
+      ],
+      "routeCount": 5,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-残损的月铁-霜月-伊比尼伯龙之眼-5只",
+        "02-残损的月铁-霜月-古月风暴研究所-1只",
+        "03-残损的月铁-霜月-伊比尼伯龙之眼西南-4只"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：先驱秘源统辖阵列"
+    },
+    {
+      "familyId": "f_008606d3",
+      "familyName": "玄文兽",
+      "categoryId": "精英",
+      "dirKey": "玄文兽",
+      "aliases": [
+        "玄文兽"
+      ],
+      "routeCount": 9,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "df01灵濛山（2）",
+        "df02赤望台（6）",
+        "df03赤璋城垣（10）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：玄文兽",
+      "defaultCountry": "璃月"
+    },
+    {
+      "familyId": "f_c2c699c3",
+      "familyName": "遗迹龙兽",
+      "categoryId": "精英",
+      "dirKey": "遗迹龙兽",
+      "aliases": [
+        "遗迹龙兽"
+      ],
+      "routeCount": 23,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dm01茸蕈窟上（1）",
+        "dm02草本上（1）",
+        "dm03须弥城左下（3）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：遗迹龙兽·地巡、遗迹龙兽·空巡",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_d29b9b0c",
+      "familyName": "遗迹守卫",
+      "categoryId": "精英",
+      "dirKey": "遗迹守卫",
+      "aliases": [
+        "遗迹守卫"
+      ],
+      "routeCount": 15,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "遗迹守卫01",
+        "遗迹守卫02",
+        "遗迹守卫03(可回复体力)"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：遗迹守卫、遗迹猎者、遗迹重机"
+    },
+    {
+      "familyId": "f_ff95b76d",
+      "familyName": "萤术士",
+      "categoryId": "精英",
+      "dirKey": "萤术士",
+      "aliases": [
+        "萤术士"
+      ],
+      "routeCount": 32,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dw01望风角（1）",
+        "dw02明冠峡下（1）",
+        "dw03清泉镇（1）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众·冰萤术士、愚人众·雷莹术士"
+    },
+    {
+      "familyId": "f_dcc8b2cb",
+      "familyName": "元能构装体",
+      "categoryId": "精英",
+      "dirKey": "元能构装体",
+      "aliases": [
+        "元能构装体"
+      ],
+      "routeCount": 21,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "dl01荼诃落谷左上（2）",
+        "dl02丰饶绿洲左（2）",
+        "dl03秘仪圣殿右（2）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：元能构装体·力场发生器、元能构装体·重塑仪、元能构装体·勘探机",
+      "defaultCountry": "须弥"
+    },
+    {
+      "familyId": "f_99b268f8",
+      "familyName": "债务处理人",
+      "categoryId": "精英",
+      "dirKey": "债务处理人",
+      "aliases": [
+        "债务处理人"
+      ],
+      "routeCount": 24,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "债务处理人-五绿洲右（2）",
+        "债务处理人-仆人周本上（1）",
+        "债务处理人-厄里那斯左下（1）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：愚人众·火之债务处理人"
+    },
+    {
+      "familyId": "f_005ae2ac",
+      "familyName": "部族龙形武士",
+      "categoryId": "普通",
+      "dirKey": "部族龙形武士",
+      "aliases": [
+        "部族龙形武士"
+      ],
+      "routeCount": 13,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-部族龙形武士-回声之子南-10个",
+        "02-部族龙形武士-隆堀坡-7个",
+        "03-部族龙形武士-祖遗庙宇-10个"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：嵴锋龙武士·碎晶打者、匿叶龙武士·流火鸣空、鳍游龙武士·穿浪之梭",
+      "defaultCountry": "纳塔"
+    },
+    {
+      "familyId": "f_de429e98",
+      "familyName": "秘源机兵",
+      "categoryId": "精英",
+      "dirKey": "秘源机兵",
+      "aliases": [
+        "秘源机兵"
+      ],
+      "routeCount": 24,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "db01奥奇纳塔（1）",
+        "db02硫晶支脉上（3）",
+        "db03纳塔主城附近（5）"
+      ],
+      "supported": true,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "200摩拉精英怪；来源：9game/17173『原锄之旅 秘源机兵』攻略（纳塔）",
+      "defaultCountry": "纳塔"
+    },
+    {
+      "familyId": "f_7c9ce79e",
+      "familyName": "奇怪的丘丘人",
+      "categoryId": "首领",
+      "dirKey": "奇怪的丘丘人",
+      "aliases": [
+        "奇怪的丘丘人"
+      ],
+      "routeCount": 14,
+      "parseFailed": 0,
+      "sampleRoutes": [
+        "01-奇怪的丘丘人-璃月-石门",
+        "02-奇怪的丘丘人-璃月-翠玦坡",
+        "03-奇怪的丘丘人-璃月-灵矩关"
+      ],
+      "supported": false,
+      "source": "敌人与魔物一级子目录（真实订阅扫描 + 怪物库类别投票）",
+      "verified": true,
+      "categoryBasis": "BetterGI monsterInfo 具体怪物：奇怪的丘丘人"
+    }
+  ],
+  "categoryCounts": {
+    "待核": 5,
+    "普通": 18,
+    "精英": 33,
+    "混合": 1,
+    "首领": 1
+  }
+}
