@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "name": "米游社签到",
+  "version": "1.0.0",
+  "bgi_version": "0.62.0",
+  "description": "默认执行原神福利签到和原神社区打卡；缺少登录或登录失效时弹窗扫码并继续，支持多个米游社通行证。仅在同意时明文保存登录。",
+  "authors": [],
+  "main": "main.js",
+  "settings_ui": "settings.json",
+  "http_allowed_urls": [
+    "https://passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin",
+    "https://passport-api.mihoyo.com/account/ma-cn-passport/app/queryQRLoginStatus",
+    "https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange",
+    "https://api-takumi.mihoyo.com/binding/api/getUserGameRolesByCookie?game_biz=hk4e_cn",
+    "https://api-takumi.mihoyo.com/event/luna/hk4e/info?lang=zh-cn&act_id=e202311201442471&region=*&uid=*",
+    "https://api-takumi.mihoyo.com/event/luna/hk4e/sign",
+    "https://bbs-api.miyoushe.com/apihub/api/querySignInStatus?gids=2",
+    "https://bbs-api.miyoushe.com/apihub/app/api/signIn",
+    "https://bbs-api.miyoushe.com/user/api/getUserFullInfo?uid=*"
+  ]
+}

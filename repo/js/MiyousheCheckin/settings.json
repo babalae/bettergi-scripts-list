@@ -1,0 +1,18 @@
+[
+  {
+    "name": "mode", "type": "select", "label": "工作模式",
+    "options": ["自动签到", "添加账号"], "default": "自动签到"
+  },
+  {
+    "name": "accountMode", "type": "select", "label": "签到账号",
+    "options": ["所有凭证", "当前游戏"], "default": "当前游戏"
+  },
+  {
+    "name": "dailyTasks", "type": "multi-checkbox", "label": "签到项目",
+    "options": ["原神福利签到", "原神社区打卡"], "default": ["原神福利签到", "原神社区打卡"]
+  },
+  {
+    "name": "loginOptions", "type": "multi-checkbox", "label": "",
+    "options": ["自动签到时保存凭证"], "default": []
+  }
+]
