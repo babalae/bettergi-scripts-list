@@ -526,19 +526,28 @@ function parseCdTime(raw) {
     const zhMatch = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s*(上午|下午)\s*(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
     if (zhMatch) {
         const year = Number(zhMatch[1]);
-        const month = Number(zhMatch[2]) - 1;
+        const month = Number(zhMatch[2]);
         const day = Number(zhMatch[3]);
         const meridiem = zhMatch[4];
-        let hour = Number(zhMatch[5]);
+        const rawHour = Number(zhMatch[5]);
         const minute = Number(zhMatch[6]);
         const second = Number(zhMatch[7] || 0);
-        if (meridiem === "上午") {
-            if (hour === 12) hour = 0;
-        } else if (meridiem === "下午") {
-            if (hour < 12) hour += 12;
+        if (month < 1 || month > 12 || day < 1 || day > 31 || rawHour < 0 || rawHour > 12 || minute > 59 || second > 59) {
+            return new Date(0);
         }
-        parsed = new Date(year, month, day, hour, minute, second, 0);
-        if (!Number.isNaN(parsed.getTime())) return parsed;
+        const hour = meridiem === "上午" ? (rawHour % 12) : ((rawHour % 12) + 12);
+        parsed = new Date(year, month - 1, day, hour, minute, second, 0);
+        if (
+            !Number.isNaN(parsed.getTime()) &&
+            parsed.getFullYear() === year &&
+            parsed.getMonth() === month - 1 &&
+            parsed.getDate() === day &&
+            parsed.getHours() === hour &&
+            parsed.getMinutes() === minute &&
+            parsed.getSeconds() === second
+        ) {
+            return parsed;
+        }
     }
     return new Date(0);
 }
