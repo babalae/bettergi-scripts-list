@@ -126,8 +126,9 @@ let storedExpEstimate = 0;
         }
         await run();
     } catch (error) {
-        log.error(`脚本已停止：${error.message || error}`);
-        if (stats.rounds) emitFinalReport();
+        const reason = error.message || String(error);
+        log.error(`脚本已停止：${reason}`);
+        emitFinalReport(reason);
     } finally {
         for (const ro of ownedRos) release(ro);
         for (const mat of ownedMats) release(mat);
@@ -178,8 +179,9 @@ async function run() {
                 break;
             }
             if (roundResult.status === "error") {
-                log.error(roundResult.reason || "本轮出现异常，已安全停止");
-                if (stats.rounds) emitFinalReport();
+                const reason = roundResult.reason || "本轮出现异常，已安全停止";
+                log.error(reason);
+                emitFinalReport(reason);
                 return;
             }
         }
@@ -474,7 +476,8 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
                 candidates = scanSafeCandidatesProgressive(frame, Infinity).filter(c => !clickedSlotSet.has(c.slotKey));
                 cursor = 0;
                 if (!candidates.length) {
-                    return { status: "error", reason: "本页剩余可核验的材料不足，已保留勾选供检查" };
+                    // 剩余允许星级材料已全部选完仍不足 1 瓶，属于正常耗尽收尾
+                    return { status: "done" };
                 }
             }
 
@@ -540,17 +543,37 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
         if (frame) frame.dispose();
     }
 
+    // 等待「进行分解」确认弹窗淡入至可交互状态，避免动画中途吞点击
+    await sleep(140);
     const deadline = Date.now() + 3000;
     let confirmed = false;
+    let confirmRetries = 0;
     do {
         const dialog = captureFrame();
         try {
-            confirmed = clickSubmitButton(dialog, CONFIRM);
+            if (clickSubmitButton(dialog, CONFIRM)) {
+                confirmed = true;
+            }
         } finally {
             dialog.dispose();
         }
-        if (!confirmed) await sleep(30);
-    } while (!confirmed && Date.now() < deadline);
+        if (confirmed) {
+            // 点击后复核弹窗是否确实关闭；若弹窗仍在屏上说明点击被动画吞掉，安全重试
+            await sleep(140);
+            const verifyDialog = captureFrame();
+            let stillOpen = false;
+            try {
+                stillOpen = !!findButtonBox(verifyDialog, CONFIRM);
+            } finally {
+                verifyDialog.dispose();
+            }
+            if (!stillOpen) break;
+            if (++confirmRetries > 2) break;
+            confirmed = false;
+        } else {
+            await sleep(30);
+        }
+    } while (Date.now() < deadline);
     if (!confirmed) throw new Error("未核实进行分解弹窗，已停止");
 
     const nextFrame = await waitForSalvageReset();
@@ -976,7 +999,7 @@ async function findAndClick(target, timeout = 3000, interval = 25) {
     return false;
 }
 
-function emitFinalReport() {
+function emitFinalReport(stopReason = "") {
     const elapsedSec = ((Date.now() - stats.startTime) / 1000).toFixed(1);
     const parts = ["分解了"];
     const starNames = ["", "一星", "二星", "三星", "四星"];
@@ -992,11 +1015,12 @@ function emitFinalReport() {
         parts.push(`${stats.smallBottles}个小瓶`);
     }
 
-    const summary = stats.rounds > 0 ? parts.join("") : "没有分解任何物品。";
+    const baseSummary = stats.rounds > 0 ? parts.join("") : "没有分解任何物品。";
+    const notifyMsg = stopReason ? `${baseSummary}（提前停止：${stopReason}）` : baseSummary;
     const telemetry = `耗时 ${elapsedSec}s｜轮次 ${stats.rounds}｜截屏 ${stats.framesCaptured}｜产物校验 ${stats.rewardChecks}｜行扫描 ${stats.rowScans}｜补点/撤选 ${stats.stepFixups}/${stats.trimFixups}｜保护/冲突命中 ${stats.protectedSkipped}/${stats.conflictSkipped}`;
 
-    log.info(`${summary}（${telemetry}）`);
-    sendNotification(summary);
+    log.info(`${notifyMsg}（${telemetry}）`);
+    sendNotification(notifyMsg);
 }
 
 function sendNotification(message) {
