@@ -798,8 +798,11 @@
                 preview = null,
                 selectedRoute = null,
                 previewTimer = null,
+                previewRequestSeq = 0,
                 resetRefreshTimer = null,
+                pendingResetRefreshMs = 0,
                 lastAutoRefreshedResetMs = 0,
+                autoRefreshRetriedResetMs = 0,
                 idleTimer = null,
                 countdownTimer = null,
                 countdownDeadline = 0,
@@ -936,16 +939,22 @@
                     resetRefreshTimer = null;
                 }
             }
-            function scheduleResetRefresh() {
+            function scheduleResetRefresh(minExpiredDelayMs = 1000) {
                 clearResetRefreshTimer();
                 if (autoSaving || !model) return;
                 const nextResetMs = Number(preview?.timezone?.nextResetMs);
                 if (!Number.isFinite(nextResetMs) || nextResetMs <= 0) return;
                 const remaining = nextResetMs - Date.now();
-                if (remaining <= 0 && lastAutoRefreshedResetMs === nextResetMs) return;
+                if (
+                    remaining <= 0 &&
+                    (lastAutoRefreshedResetMs === nextResetMs ||
+                        pendingResetRefreshMs === nextResetMs)
+                ) {
+                    return;
+                }
                 const delay = Math.min(
                     2147483647,
-                    Math.max(remaining <= 0 ? 1000 : remaining + 250, 250)
+                    Math.max(remaining <= 0 ? minExpiredDelayMs : remaining + 250, 250)
                 );
                 resetRefreshTimer = setTimeout(() => {
                     resetRefreshTimer = null;
@@ -954,8 +963,7 @@
                         scheduleResetRefresh();
                         return;
                     }
-                    lastAutoRefreshedResetMs = nextResetMs;
-                    requestPreview();
+                    requestPreview(nextResetMs);
                 }, delay);
             }
             function renderTimezoneStatus() {
@@ -1187,24 +1195,51 @@
                 lastActivity = Date.now();
                 scheduleIdle();
             }
-            function requestPreview() {
+            function requestPreview(autoRefreshResetMs = 0) {
+                if (autoRefreshResetMs) pendingResetRefreshMs = autoRefreshResetMs;
                 clearTimeout(previewTimer);
+                const seq = ++previewRequestSeq;
                 previewTimer = setTimeout(async () => {
-                    if (autoSaving) return;
+                    previewTimer = null;
+                    const targetResetMs = pendingResetRefreshMs;
+                    if (autoSaving) {
+                        if (seq === previewRequestSeq) pendingResetRefreshMs = 0;
+                        return;
+                    }
                     try {
                         const result = await request('/preview', {
                             settings: fieldValues(),
                             removedRoutes: [...removedRoutes]
                         });
+                        if (seq !== previewRequestSeq) return;
+                        pendingResetRefreshMs = 0;
                         if (result?.ok === false) {
                             showErrors(result.errors);
                             return;
                         }
-                        preview = result.preview || preview;
+                        const nextPreview = result.preview || preview;
+                        const returnedResetMs = Number(nextPreview?.timezone?.nextResetMs);
+                        if (
+                            targetResetMs &&
+                            returnedResetMs === targetResetMs &&
+                            returnedResetMs <= Date.now()
+                        ) {
+                            lastAutoRefreshedResetMs = targetResetMs;
+                        } else {
+                            lastAutoRefreshedResetMs = 0;
+                        }
+                        autoRefreshRetriedResetMs = 0;
+                        preview = nextPreview;
                         if (result.information) model.information = result.information;
                         renderData();
                     } catch (error) {
+                        if (seq !== previewRequestSeq) return;
+                        pendingResetRefreshMs = 0;
                         showErrors([error.message || '路线预览失败']);
+                        if (targetResetMs && autoRefreshRetriedResetMs !== targetResetMs) {
+                            autoRefreshRetriedResetMs = targetResetMs;
+                            scheduleResetRefresh(5000);
+                        }
                     }
                 }, 250);
             }
@@ -1232,6 +1267,10 @@
                         return;
                     }
                     clearResetRefreshTimer();
+                    clearTimeout(previewTimer);
+                    previewTimer = null;
+                    pendingResetRefreshMs = 0;
+                    previewRequestSeq++;
                     if (!auto) activity();
                 } catch (error) {
                     showErrors([error.message || '保存失败']);
@@ -1272,6 +1311,12 @@
                         showErrors(result?.errors || ['操作失败']);
                         return;
                     }
+                    clearTimeout(previewTimer);
+                    previewTimer = null;
+                    pendingResetRefreshMs = 0;
+                    previewRequestSeq++;
+                    lastAutoRefreshedResetMs = 0;
+                    autoRefreshRetriedResetMs = 0;
                     preview = result.preview || preview;
                     model.information = result.information || model.information;
                     renderData();
@@ -1307,6 +1352,10 @@
             $('save').onclick = () => save(false);
             $('cancel').onclick = () => {
                 clearResetRefreshTimer();
+                clearTimeout(previewTimer);
+                previewTimer = null;
+                pendingResetRefreshMs = 0;
+                previewRequestSeq++;
                 window.htmlMask.request('/cancel', {});
             };
             $('keep-editing').onclick = () => {
