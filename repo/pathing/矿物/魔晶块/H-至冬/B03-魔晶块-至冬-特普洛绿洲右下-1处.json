@@ -1,0 +1,95 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "烤鱼"
+      }
+    ],
+    "bgi_version": "0.66.2",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1795480664390,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "B03-魔晶块-至冬-特普洛绿洲右下-1处",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "force_tp",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 3818.4912,
+      "y": 10093.1758
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "run",
+      "type": "path",
+      "x": 3790.209,
+      "y": 10118.1143
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": 3740.6758,
+      "y": 10111.46
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "run",
+      "type": "path",
+      "x": 3740.5527,
+      "y": 10094.1504
+    },
+    {
+      "action": "mining",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3735.9902,
+      "y": 10090.1064
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3736.7822,
+      "y": 10095.4053
+    },
+    {
+      "action": "mining",
+      "action_params": "",
+      "id": 7,
+      "locked": false,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3731.5586,
+      "y": 10094.2744
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(2)\n\n",
+      "id": 8,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3731.5586,
+      "y": 10094.2744
+    }
+  ]
+}
