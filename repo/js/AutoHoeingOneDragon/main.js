@@ -892,6 +892,7 @@ async function buildHtmlRoutePreview(payload) {
             sourceText: tzInfo.sourceText,
             localLabel: formatUtcOffset(localOffsetMs),
             differsFromLocal: localOffsetMs !== tzInfo.offsetMs,
+            nextResetMs: nextReset.getTime(),
             nextResetText: formatDualTime(nextReset, tzInfo.offsetMs)
         },
         total: {

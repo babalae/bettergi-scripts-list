@@ -798,6 +798,8 @@
                 preview = null,
                 selectedRoute = null,
                 previewTimer = null,
+                resetRefreshTimer = null,
+                lastAutoRefreshedResetMs = 0,
                 idleTimer = null,
                 countdownTimer = null,
                 countdownDeadline = 0,
@@ -928,6 +930,34 @@
                 const n = Number(value) || 0;
                 return `${Math.floor(n / 3600)}时${Math.floor((n % 3600) / 60)}分${Math.round(n % 60)}秒`;
             }
+            function clearResetRefreshTimer() {
+                if (resetRefreshTimer) {
+                    clearTimeout(resetRefreshTimer);
+                    resetRefreshTimer = null;
+                }
+            }
+            function scheduleResetRefresh() {
+                clearResetRefreshTimer();
+                if (autoSaving || !model) return;
+                const nextResetMs = Number(preview?.timezone?.nextResetMs);
+                if (!Number.isFinite(nextResetMs) || nextResetMs <= 0) return;
+                const remaining = nextResetMs - Date.now();
+                if (remaining <= 0 && lastAutoRefreshedResetMs === nextResetMs) return;
+                const delay = Math.min(
+                    2147483647,
+                    Math.max(remaining <= 0 ? 1000 : remaining + 250, 250)
+                );
+                resetRefreshTimer = setTimeout(() => {
+                    resetRefreshTimer = null;
+                    if (autoSaving || !model) return;
+                    if (Date.now() < nextResetMs) {
+                        scheduleResetRefresh();
+                        return;
+                    }
+                    lastAutoRefreshedResetMs = nextResetMs;
+                    requestPreview();
+                }, delay);
+            }
             function renderTimezoneStatus() {
                 const el = $('timezone-status');
                 const tz = preview?.timezone;
@@ -937,6 +967,7 @@
             function renderData() {
                 preview = preview || model.preview || { total: {}, groups: [], routes: [] };
                 renderTimezoneStatus();
+                scheduleResetRefresh();
                 const t = preview.total || {};
                 $('summary').innerHTML = [
                     ['选中路线', t.routeCount || 0],
@@ -1159,6 +1190,7 @@
             function requestPreview() {
                 clearTimeout(previewTimer);
                 previewTimer = setTimeout(async () => {
+                    if (autoSaving) return;
                     try {
                         const result = await request('/preview', {
                             settings: fieldValues(),
@@ -1182,7 +1214,10 @@
                 clearErrors();
                 clearNotice();
                 autoSaving = !!auto;
-                if (auto) clearTimers();
+                if (auto) {
+                    clearTimers();
+                    clearResetRefreshTimer();
+                }
                 const values = fieldValues();
                 try {
                     const result = await request('/save', {
@@ -1193,12 +1228,15 @@
                     if (!result?.ok) {
                         showErrors(result?.errors || ['保存失败']);
                         autoSaving = false;
+                        scheduleResetRefresh();
                         return;
                     }
+                    clearResetRefreshTimer();
                     if (!auto) activity();
                 } catch (error) {
                     showErrors([error.message || '保存失败']);
                     autoSaving = false;
+                    scheduleResetRefresh();
                 }
             }
             async function refreshRecords(mode) {
@@ -1267,7 +1305,10 @@
                 activity();
             };
             $('save').onclick = () => save(false);
-            $('cancel').onclick = () => window.htmlMask.request('/cancel', {});
+            $('cancel').onclick = () => {
+                clearResetRefreshTimer();
+                window.htmlMask.request('/cancel', {});
+            };
             $('keep-editing').onclick = () => {
                 clearTimers();
                 scheduleIdle();
