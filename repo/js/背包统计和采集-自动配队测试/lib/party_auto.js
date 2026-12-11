@@ -86,7 +86,7 @@ var PartyAuto = (function () {
     var aliasList = [];
     var teams = [];
     var current = "";
-    var opts = { debug: true, saveShots: false, combatPartyName: "" };
+    var opts = { debug: true, saveShots: false, combatPartyName: "", walkFirst: true };
     // 上一次真的切到过打怪队：下次跑采集路线时先切回固定队伍
     var combatActive = false;
     var combatWarned = false;
@@ -125,6 +125,12 @@ var PartyAuto = (function () {
     var baseName = "";
     var currentAvatars = [];
     var ownedCache = {};
+    // 缓存里明确“这个账号没有”的角色。有了它就不用每次再开队伍界面翻一遍。
+    var ownedNo = {};
+    // 缓存对应的 UID 和是否做过一次完整识别
+    var ownedUid = "";
+    var ownedFull = false;
+    var ownedAt = "";
     var lastPlanSig = "";
     var missingThisRun = {};
     var charMatCache = {};
@@ -452,27 +458,85 @@ var PartyAuto = (function () {
         }
     }
 
+    /** 当前登录账号的 UID。缓存跟着 UID 走，换号或借别人号不会误用。 */
+    function currentUid() {
+        try {
+            if (typeof genshin !== "undefined" && genshin && genshin.uid != null) {
+                var u = String(genshin.uid).replace(/\D/g, "");
+                if (u) return u;
+            }
+        } catch (e) { }
+        return "";
+    }
+
+    function nowStamp() {
+        try {
+            var d = new Date();
+            function p(n) { return (n < 10 ? "0" : "") + n; }
+            return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+        } catch (e) { return ""; }
+    }
+
     function loadOwned() {
         ownedCache = {};
+        ownedNo = {};
+        ownedUid = "";
+        ownedFull = false;
+        ownedAt = "";
+        var raw = "";
         try {
             if (typeof file.isExists === "function" && !file.isExists(OWNED_FILE)) return;
-            var arr = JSON.parse(stripBom(file.readTextSync(OWNED_FILE)));
-            if (!arr || typeof arr.length !== "number") return;
-            for (var i = 0; i < arr.length; i++) {
-                var n = canonicalOf(arr[i]);
-                if (n) ownedCache[n] = true;
-            }
-            dlog("已读取角色缓存：" + Object.keys(ownedCache).length + " 个");
+            raw = file.readTextSync(OWNED_FILE);
         } catch (e) {
-            // 第一次运行没有缓存，正常
+            return;
         }
+        var data = null;
+        try { data = JSON.parse(stripBom(raw)); } catch (e2) { return; }
+        if (Array.isArray(data)) {
+            // 老版本只存“有哪几个”，当作不完整缓存，下次运行再补一次全量识别
+            for (var i = 0; i < data.length; i++) {
+                var n0 = canonicalOf(data[i]);
+                if (n0) ownedCache[n0] = true;
+            }
+        } else if (data && typeof data === "object") {
+            ownedUid = String(data.uid || "");
+            ownedAt = String(data.at || "");
+            ownedFull = data.full === true;
+            var own = Array.isArray(data.owned) ? data.owned : [];
+            for (var j = 0; j < own.length; j++) {
+                var n1 = canonicalOf(own[j]);
+                if (n1) ownedCache[n1] = true;
+            }
+            var none = Array.isArray(data.none) ? data.none : [];
+            for (var k = 0; k < none.length; k++) {
+                var n2 = canonicalOf(none[k]);
+                if (n2) ownedNo[n2] = true;
+            }
+        }
+        var uid = currentUid();
+        if (ownedUid && uid && ownedUid !== uid) {
+            dlog("角色缓存属于 UID " + ownedUid + "，当前登录 " + uid + "，本次重新识别");
+            ownedCache = {};
+            ownedNo = {};
+            ownedFull = false;
+            ownedUid = "";
+        }
+        dlog("角色缓存：" + Object.keys(ownedCache).length + " 个已有"
+            + (ownedFull ? "（完整识别，不再重复翻列表）" : "（还没完整识别过）"));
     }
 
     function saveOwned() {
         try {
             try { file.createDirectory("data"); } catch (e0) { }
-            var arr = Object.keys(ownedCache).sort();
-            file.writeTextSync(OWNED_FILE, JSON.stringify(arr, null, 2));
+            var data = {
+                version: 2,
+                uid: ownedUid || currentUid(),
+                at: ownedAt || nowStamp(),
+                full: !!ownedFull,
+                owned: Object.keys(ownedCache).sort(),
+                none: Object.keys(ownedNo).sort()
+            };
+            file.writeTextSync(OWNED_FILE, JSON.stringify(data, null, 2));
         } catch (e) {
             wlog("保存角色缓存失败：" + String(e));
         }
@@ -483,8 +547,41 @@ var PartyAuto = (function () {
         if (!n) return;
         if (!ownedCache[n]) {
             ownedCache[n] = true;
+            if (ownedNo[n]) delete ownedNo[n];
             saveOwned();
         }
+    }
+
+    /** 确认账号没有这个角色，写进缓存，下次直接跳过 */
+    function markMissing(name) {
+        var n = canonicalOf(name);
+        if (!n) return;
+        if (!ownedNo[n]) {
+            ownedNo[n] = true;
+            missingThisRun[n] = true;
+            saveOwned();
+        }
+    }
+
+    /** 用户点了「重新识别角色」：清空缓存，下次进游戏重扫一遍 */
+    function resetOwned() {
+        ownedCache = {};
+        ownedNo = {};
+        ownedFull = false;
+        ownedUid = "";
+        ownedAt = "";
+        try { file.writeTextSync(OWNED_FILE, JSON.stringify({ version: 2, uid: "", at: "", full: false, owned: [], none: [] }, null, 2)); } catch (e) { }
+        dlog("已清空角色缓存，下次会重新识别一遍角色列表");
+    }
+
+    function ownedSummary() {
+        return {
+            count: Object.keys(ownedCache).length,
+            noneCount: Object.keys(ownedNo).length,
+            full: !!ownedFull,
+            uid: ownedUid,
+            at: ownedAt
+        };
     }
 
     function applyPriorityText(text) {
@@ -1632,7 +1729,7 @@ var PartyAuto = (function () {
             }
         }
         if (out.length < 4) {
-            var fill = ["@风", "@冲刺", "@跑图", "@跑图"];
+            var fill = ["@风", "@保命", "@冲刺", "@跑图"];
             for (var f = 0; f < fill.length && out.length < 4; f++) {
                 var fillKey = fill[f];
                 var dup = false;
@@ -1718,7 +1815,52 @@ var PartyAuto = (function () {
                 out[tgt].scriptHard = true;
             }
         }
+        // 1 号位固定行走位：游戏底层 1 号位下不掉，所以不跟材料抢，
+        // 直接把行走角色放 1 号位，材料需求顺延到 2~4 号位，换人时才不会卡在 1 号位。
+        if (opts.walkFirst) {
+            out = placeWalkSlot(out);
+        }
         return out;
+    }
+
+    /** 把行走链放到 1 号位，原来的槽位整体后移，挤掉的只是最后一条通用补位槽 */
+    function placeWalkSlot(plan) {
+        var walkChain = expandSlotSpec(["@行走"]);
+        if (!walkChain.length) return plan;
+        var isGeneric = function (slot) {
+            return /^@/.test(String((slot && (slot.specKey || slot.spec)) || ""));
+        };
+        for (var w = 0; w < plan.length; w++) {
+            if (String(plan[w].specKey || "") === "@行走") return plan;
+        }
+        // 从后往前找一条「通用补位、又不是刚需」的槽，把它让出来
+        var drop = -1;
+        for (var d = plan.length - 1; d >= 1; d--) {
+            if (isGeneric(plan[d]) && !plan[d].hard) { drop = d; break; }
+        }
+        if (drop < 0) {
+            // 材料表把 4 个槽都写成了角色链：优先丢和前面完全重复的那条
+            for (var i = plan.length - 1; i >= 1 && drop < 0; i--) {
+                for (var j = 0; j < i; j++) {
+                    var a = (plan[i].chain || []).join(">");
+                    var b = (plan[j].chain || []).join(">");
+                    if (a && a === b && !plan[i].hard) { drop = i; break; }
+                }
+            }
+        }
+        if (drop < 0) {
+            // 最后兜底：丢最后一个不是刚需的槽（刚需槽要留着采材料）
+            for (var k = plan.length - 1; k >= 1; k--) {
+                if (!plan[k].hard) { drop = k; break; }
+            }
+        }
+        if (drop < 0) {
+            // 全是要用的槽，就别硬塞行走位，保持原计划
+            return plan;
+        }
+        plan.splice(drop, 1);
+        plan.unshift({ label: "行走", chain: walkChain, spec: "@行走", specKey: "@行走" });
+        return plan.slice(0, 4);
     }
 
     function planLabels(plan) {
@@ -1727,13 +1869,15 @@ var PartyAuto = (function () {
         return out;
     }
 
-    /** 这个角色到底有没有：yes / no / unknown（只看本次亲眼确认过的） */
+    /** 这个角色到底有没有：yes / no / unknown（只看本次亲眼确认过的 + 账号缓存） */
     function roleKnown(name) {
         var c = canonicalOf(name) || String(name == null ? "" : name).trim();
         if (!c) return "unknown";
         if (slotCache.indexOf(c) >= 0) return "yes";
         if (ownedCache[c]) return "yes";
-        if (missingThisRun[c]) return "no";
+        if (missingThisRun[c] || ownedNo[c]) return "no";
+        // 完整识别过一次：不在名单里就是没有，不用再开界面确认
+        if (ownedFull) return "no";
         return "unknown";
     }
 
@@ -2023,7 +2167,9 @@ var PartyAuto = (function () {
         var c = canonicalOf(name) || String(name == null ? "" : name).trim();
         if (!c) return "unknown";
         if (slotCache.indexOf(c) >= 0 || ownedCache[c]) return "yes";
-        if (missingThisRun[c]) return "no";
+        if (missingThisRun[c] || ownedNo[c]) return "no";
+        // 已经完整识别过一次角色列表：缓存就是准的，不再为每个角色开一次队伍界面
+        if (ownedFull) return "no";
         if (partyDisabled) return "unknown";
         if (!(await openPartySetup())) return "unknown";
         var r = "unknown";
@@ -2034,8 +2180,71 @@ var PartyAuto = (function () {
         }
         await closePartySetup();
         if (r === "yes") markOwned(c);
-        else if (r === "no") missingThisRun[c] = true;
+        else if (r === "no") markMissing(c);
         return r;
+    }
+
+    /**
+     * 读角色列表左侧这一竖排的名字。
+     * 只认 characters.json 词典里的角色，底部按钮、属性、等级这些字都会被过滤掉。
+     */
+    function readRosterNames() {
+        var out = [];
+        var arr = ocrRegion(105, 120, 600, 830);
+        for (var i = 0; i < arr.length; i++) {
+            var t = String(arr[i].text || "").replace(/[\s\u3000:：·]/g, "");
+            if (!t || t.length < 2) continue;
+            var c = canonicalOf(t);
+            if (c && out.indexOf(c) < 0) out.push(c);
+        }
+        return out;
+    }
+
+    /**
+     * 一次把角色列表翻完，结果写进缓存（按 UID）。
+     * 之后 probeRole 直接查缓存，不再反复开界面判断。
+     * force=true 时忽略已有缓存强制重扫（设置里的「重新识别角色」）。
+     */
+    async function scanOwnedAll(force) {
+        var uid = currentUid();
+        if (!force && ownedFull && (!ownedUid || !uid || ownedUid === uid) && Object.keys(ownedCache).length > 0) {
+            dlog("角色缓存已经完整（" + Object.keys(ownedCache).length + " 个），跳过识别");
+            return { ok: true, cached: true, count: Object.keys(ownedCache).length };
+        }
+        if (partyDisabled) return { ok: false, reason: "party-disabled" };
+        dlog("第一次运行：完整识别一遍角色列表（以后直接读缓存）…");
+        if (!(await openPartySetup())) return { ok: false, reason: "no-party-ui" };
+        var opened = false;
+        try { opened = await openRosterAtSlot(0); } catch (e) { opened = false; }
+        if (!opened) {
+            await closePartySetup();
+            return { ok: false, reason: "no-roster" };
+        }
+        var found = {};
+        var idle = 0;
+        for (var page = 0; page < 20; page++) {
+            var before = Object.keys(found).length;
+            var names = readRosterNames();
+            for (var i = 0; i < names.length; i++) found[names[i]] = true;
+            if (Object.keys(found).length === before) idle++; else idle = 0;
+            if (idle >= 2) break;
+            if (page < 19) await scrollRosterPage();
+        }
+        await closeRoster();
+        await closePartySetup();
+        var count = Object.keys(found).length;
+        if (count < 5) {
+            wlog("角色列表只识别到 " + count + " 个，这次不写入缓存（下次再试）");
+            return { ok: false, reason: "too-few", count: count };
+        }
+        ownedCache = found;
+        ownedNo = {};
+        ownedFull = true;
+        ownedUid = uid || "";
+        ownedAt = nowStamp();
+        saveOwned();
+        elog("角色识别完成：" + count + " 个角色，已按 UID " + (ownedUid || "未知") + " 存到本地，之后不再重复识别");
+        return { ok: true, cached: false, count: count };
     }
 
     /**
@@ -2105,6 +2314,16 @@ var PartyAuto = (function () {
                 resetSlotCache();
                 lastPlanSig = "";
                 try { syncAvatars(); } catch (eCB) { }
+            }
+        }
+
+        // 第一次运行（或换了 UID、点了重新识别）：完整翻一遍角色列表，之后全部走缓存。
+        // 以前是每次要用到才一个个判断，一个角色开一次队伍界面，路线一多就来回折腾。
+        if (!ownedFull && !partyDisabled) {
+            try {
+                await scanOwnedAll(false);
+            } catch (eScan) {
+                wlog("角色识别失败：" + String(eScan));
             }
         }
 
@@ -2552,6 +2771,9 @@ var PartyAuto = (function () {
         opts.saveShots = !!options.saveShots;
         opts.pathingRoot = String(options.pathingRoot || "pathing").replace(/\\/g, "/").replace(/\/+$/, "");
         opts.combatPartyName = String(options.combatPartyName || "").trim();
+        opts.walkFirst = options.walkFirst !== false;
+        // 设置里点了「重新识别角色」：先清掉旧缓存，进游戏后自动重扫一次
+        opts.refreshCharacters = options.refreshCharacters === true;
         current = String(options.current || "");
         baseName = String(options.baseName || "").trim();
         loadCharacters();
@@ -2561,6 +2783,15 @@ var PartyAuto = (function () {
         loadMaterialReqs();
         loadTeamPlans();
         loadOwned();
+        if (opts.refreshCharacters) {
+            // 设置里勾了「重新识别角色」：清空旧名单，进游戏后重扫一次，并顺手把勾去掉
+            resetOwned();
+            try {
+                if (typeof settings !== "undefined" && settings && settings.refreshCharacters !== undefined) {
+                    settings.refreshCharacters = false;
+                }
+            } catch (eRst) { }
+        }
         syncAvatars();
         if (debugOn() && typeof genshin !== "undefined" && genshin) {
             var probeNames = ["switchParty", "clearPartyCache", "getAvatars", "getPartyList", "getPartyNames", "getPartyMembers", "getCharacters", "SwitchCharacter", "switchCharacter"];
@@ -2593,6 +2824,9 @@ var PartyAuto = (function () {
         roleLabel: roleLabel,
         roleKnown: roleKnown,
         probeRole: probeRole,
+        scanOwnedAll: scanOwnedAll,
+        ownedSummary: ownedSummary,
+        resetOwned: resetOwned,
         teamPlanFor: teamPlanFor,
         planLabels: planLabels,
         scriptRolesOf: scriptRolesOf,
@@ -2611,8 +2845,12 @@ var PartyAuto = (function () {
             setAvatars: function (arr) { currentAvatars = (arr || []).map(canonicalOf).filter(Boolean).slice(0, 4); },
             setOwned: function (arr) {
                 ownedCache = {};
+                ownedNo = {};
+                ownedFull = true;
                 for (var i = 0; i < (arr || []).length; i++) { var n = canonicalOf(arr[i]); if (n) ownedCache[n] = true; }
             },
+            setOwnedFull: function (v) { ownedFull = !!v; },
+            placeWalkSlot: placeWalkSlot,
             setPriorities: function (obj, rules) {
                 priorityChains = obj || {};
                 pathRules = rules || [];
