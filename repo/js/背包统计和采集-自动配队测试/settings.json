@@ -328,6 +328,18 @@
     "default": ""
   },
   {
+    "name": "walkFirst",
+    "type": "checkbox",
+    "label": "1 号位固定行走位：1 号位只更换不换下，固定放跑图角色，材料角色在 2~4 号位换（推荐开启）",
+    "default": true
+  },
+  {
+    "name": "refreshCharacters",
+    "type": "checkbox",
+    "label": "重新识别角色：勾一次，本次运行重新扫一遍角色列表，扫完自动取消（平时不用勾）",
+    "default": false
+  },
+  {
     "type": "separator"
   },
   {
