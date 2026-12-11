@@ -57,8 +57,6 @@ const STAR_META = [
 const ownedMats = new Set();
 const ownedRos = new Set();
 
-let fiveStarCell0Ro = null;
-
 function buildStarRowTemplates(meta, threshold) {
     const mat = loadMat(meta.path);
     const rowRos = ROW_BANDS.map(band => {
@@ -67,12 +65,6 @@ function buildStarRowTemplates(meta, threshold) {
         ro.Threshold = threshold;
         return prepareTemplate(ro);
     });
-    if (meta.level === 5) {
-        const c0 = RecognitionObject.TemplateMatch(mat, ROW_X, ROW_BANDS[0].y, 180, ROW_BANDS[0].h);
-        c0.Use3Channels = true;
-        c0.Threshold = 0.90;
-        fiveStarCell0Ro = prepareTemplate(c0);
-    }
     return { level: meta.level, exp: meta.exp, rowRos };
 }
 
@@ -147,7 +139,9 @@ async function run() {
     keyPress("B");
 
     if (!await findAndClick(["Assets/RecognitionObject/狗粮界面1.png", "Assets/RecognitionObject/狗粮界面2.png"], 4000)) {
-        log.error("未能进入圣遗物背包界面，脚本停止");
+        const reason = "未能进入圣遗物背包界面";
+        log.error(`${reason}，脚本停止`);
+        emitFinalReport(reason);
         return;
     }
 
@@ -159,7 +153,9 @@ async function run() {
 
     // 3. 进入分解页并核对导航锚点。
     if (!await enterSalvageAndConfigure()) {
-        log.error("未能核实分解页筛选步骤或排序图标，已停止");
+        const reason = "未能核实分解页筛选步骤或排序图标";
+        log.error(`${reason}，已停止`);
+        emitFinalReport(reason);
         return;
     }
 
@@ -172,7 +168,8 @@ async function run() {
             const roundResult = await executeOneSalvageRound(carriedFrame);
             carriedFrame = roundResult.nextFrame || null;
             if (roundResult.status === "dry_run_done") {
-                // 演练模式停留在分解预览页，不返回主界面，方便用户肉眼核验勾选结果
+                // 演练模式停留在分解预览页，不返回主界面，同时发送试选汇总通知
+                if (roundResult.summary) sendNotification(roundResult.summary);
                 return;
             }
             if (roundResult.status === "done") {
@@ -420,18 +417,23 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
         candidates = scanSafeCandidatesProgressive(frame, scanBudgetExp);
         if (!candidates.length) return { status: "done" };
 
-        // 1. 计算零中间截屏的安全脉冲前缀（同一未滚动页面，候选均已通过 3 通道星级+保护正向核验）
+        // 1. 计算脉冲前缀（所有候选均已通过 3 通道星级+保护正向核验；
+        //    若第 0 格因默认聚焦高亮未在批首直接命中，绝不盲点，等脉冲点完后续格使第 0 格失焦后再正向核验）
+        const needDeferredCell0Check = candidates[0].slotKey !== 0;
         let burstCount = 0;
         let plannedExp = 0;
-        while (burstCount < candidates.length && plannedExp < burstTargetExp) {
+        // 若准备在脉冲后顺带核验失焦的第 0 格，预算中先为第 0 格预留 1 件最低可能经验，避免脉冲直接超标
+        const deferredReserve = needDeferredCell0Check ? STAR_EXP[1] : 0;
+        const burstGoal = Math.max(1, burstTargetExp - deferredReserve);
+        while (burstCount < candidates.length && plannedExp < burstGoal) {
             plannedExp += candidates[burstCount].exp;
             burstCount++;
         }
-        if (plannedExp < burstTargetExp && candidates.length < GRID_ROWS * GRID_COLS) {
+        if (plannedExp < burstGoal && candidates.length < GRID_ROWS * GRID_COLS) {
             candidates = scanSafeCandidatesProgressive(frame, Infinity);
             burstCount = 0;
             plannedExp = 0;
-            while (burstCount < candidates.length && plannedExp < burstTargetExp) {
+            while (burstCount < candidates.length && plannedExp < burstGoal) {
                 plannedExp += candidates[burstCount].exp;
                 burstCount++;
             }
@@ -450,7 +452,6 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
             roundExp += item.exp;
             roundMinExp += item.minExp;
             roundMaxExp += item.maxExp;
-            if (item.inferred) hasInferredInRound = true;
         }
         cursor = burstCount;
 
@@ -458,6 +459,25 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
         await sleep(30);
         frame = await selectionFrame(history.length);
         reward = detectBottleReward(frame);
+
+        // 2B. 此时脉冲点击已将焦点移离第 0 格，第 0 格恢复正常大小；
+        //     对第 0 格做 100% 正向 3 通道星级+保护核验（无需任何倒序假设或首格推定），确认安全后优先补点
+        if (needDeferredCell0Check && !clickedSlotSet.has(0) && (!reward || (isBigMode && !reward.big))) {
+            const row0Fresh = scanSafeCandidatesProgressive(frame, Infinity, 0);
+            const verifiedCell0 = row0Fresh.find(c => c.slotKey === 0);
+            if (verifiedCell0) {
+                await fastClickAt(verifiedCell0.x, verifiedCell0.y);
+                frame.dispose();
+                frame = null;
+                frame = await selectionFrame(history.length + 1);
+                clickedSlotSet.add(0);
+                history.push(verifiedCell0);
+                roundExp += verifiedCell0.exp;
+                roundMinExp += verifiedCell0.minExp;
+                roundMaxExp += verifiedCell0.maxExp;
+                reward = detectBottleReward(frame);
+            }
+        }
 
         // 3. 若因储备余量未知或首格实际星级低于第二格而尚未达标，再逐格微调补点直到命中目标
         while (!reward || (isBigMode && !reward.big)) {
@@ -502,16 +522,17 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
         }
         for (let trim = 0; STRICT_PURE_BOTTLE && isMixedOrWrongReward(reward, isBigMode); trim++) {
             if (trim === 3 || !history.length) throw new Error("无法凑成所需纯瓶，已停止");
-            const last = history[history.length - 1];
-            await fastClickAt(last.x, last.y);
+            const removeIdx = pickTrimIndex(history, roundExp, isBigMode);
+            const target = history[removeIdx];
+            await fastClickAt(target.x, target.y);
             frame.dispose();
             frame = null;
             frame = await selectionFrame(history.length - 1);
-            history.pop();
-            clickedSlotSet.delete(last.slotKey);
-            roundExp -= last.exp;
-            roundMinExp -= last.minExp;
-            roundMaxExp -= last.maxExp;
+            history.splice(removeIdx, 1);
+            clickedSlotSet.delete(target.slotKey);
+            roundExp -= target.exp;
+            roundMinExp -= target.minExp;
+            roundMaxExp -= target.maxExp;
             stats.trimFixups++;
             reward = detectBottleReward(frame);
             if (!reward || (isBigMode && !reward.big)) throw new Error("撤选后已低于目标或无法识别产物，已保留现场");
@@ -534,9 +555,10 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
             throw new Error("预览瓶数与本轮材料经验不符，已停止");
         }
         if (DRY_RUN) {
-            const slots = history.map(c => `#${c.slotKey}(${c.inferred ? `首格<=` + c.level + "星" : c.level + "星"})`).join(", ");
-            log.info(`【无损演练】核对 ${history.length} 件（${roundMinExp === roundMaxExp ? roundExp : `${roundMinExp}~${roundMaxExp}`} EXP）→ ${reward.big}大${reward.small}小｜${slots}`);
-            return { status: "dry_run_done" };
+            const slots = history.map(c => `#${c.slotKey}(${c.level}星)`).join(", ");
+            const summary = `【无损演练】核对 ${history.length} 件（${roundExp} EXP）→ ${reward.big}大${reward.small}小｜${slots}`;
+            log.info(summary);
+            return { status: "dry_run_done", summary };
         }
         if (!clickSubmitButton(frame, EXECUTE)) throw new Error("未核实执行分解按钮，已停止");
     } finally {
@@ -600,6 +622,42 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
 
 function isMixedOrWrongReward(reward, isBigMode) {
     return !reward || (isBigMode ? reward.big !== 1 || reward.small !== 0 : reward.big !== 0 || reward.small !== 3);
+}
+
+/**
+ * 严格纯瓶模式智能撤选：优先挑选移除后剩余总经验仍落在目标纯瓶区间内的已选材料
+ * （大瓶区间 [10000, 12499]，小瓶区间 [7500, 9999]），避免误撤大件导致跌破目标。
+ */
+function pickTrimIndex(history, currentRoundExp, isBigMode) {
+    const pureMin = isBigMode ? BIG_BOTTLE_EXP : (SMALL_BOTTLE_EXP * 3);
+    const pureMax = isBigMode ? (BIG_BOTTLE_EXP + MAX_STORED_EXP) : (BIG_BOTTLE_EXP - 1);
+    const minBase = storedExpKnown ? storedExpEstimate : 0;
+    const maxBase = storedExpKnown ? storedExpEstimate : MAX_STORED_EXP;
+
+    // 1. 若储备余量已知，优先找移除后精确落入 [pureMin, pureMax] 的最后一件
+    if (storedExpKnown) {
+        for (let i = history.length - 1; i >= 0; i--) {
+            const nextTotal = storedExpEstimate + currentRoundExp - history[i].exp;
+            if (nextTotal >= pureMin && nextTotal <= pureMax) {
+                return i;
+            }
+        }
+    } else {
+        // 2. 储备余量未知时，找移除后可能落入纯瓶区间且经验最小的材料
+        let bestIdx = -1;
+        for (let i = history.length - 1; i >= 0; i--) {
+            const remExp = currentRoundExp - history[i].exp;
+            if (remExp + maxBase >= pureMin && remExp + minBase <= pureMax) {
+                if (bestIdx === -1 || history[i].exp < history[bestIdx].exp) {
+                    bestIdx = i;
+                }
+            }
+        }
+        if (bestIdx !== -1) return bestIdx;
+    }
+
+    // 3. 兜底回退最后一件
+    return history.length - 1;
 }
 
 function readSingleNumber(frame, ro, stored = false) {
@@ -797,31 +855,6 @@ function scanSafeCandidatesProgressive(frame, targetBudgetExp, onlyRow = null) {
             }
         }
 
-        // C. 第一格默认聚焦高亮放大导致无法直接识图：在三重锁保护下覆盖第一格
-        //    锁 1：第 0 格未命中任何保护星级或冲突（blockedSlots[0] === 0）
-        //    锁 2：第 1 格正向命中允许星级（倒序下第 0 格必 <= 第 1 格品质）
-        //    锁 3：首格极小 ROI 以 0.90 超保守阈值再次复核无五星
-        if (r === 0 && safeBySlot[0] === null && blockedSlots[0] === 0 && safeBySlot[1] !== null && blockedSlots[1] === 0) {
-            const second = safeBySlot[1];
-            const hasFiveAtCell0 = fiveStarCell0Ro && !!findBox(frame, fiveStarCell0Ro);
-            if (!hasFiveAtCell0) {
-                safeBySlot[0] = {
-                    x: CELL_FIRST_X,
-                    y: second.y,
-                    level: second.level,
-                    exp: second.exp,
-                    minExp: STAR_EXP[1],
-                    maxExp: second.exp,
-                    slotKey: 0,
-                    inferred: true
-                };
-                accumulatedExp += second.exp;
-            } else {
-                blockedSlots[0] = 1;
-                stats.protectedSkipped++;
-            }
-        }
-
         if (accumulatedExp >= targetBudgetExp) {
             break;
         }
@@ -1015,8 +1048,16 @@ function emitFinalReport(stopReason = "") {
         parts.push(`${stats.smallBottles}个小瓶`);
     }
 
-    const baseSummary = stats.rounds > 0 ? parts.join("") : "没有分解任何物品。";
-    const notifyMsg = stopReason ? `${baseSummary}（提前停止：${stopReason}）` : baseSummary;
+    const isSettlementUnknown = stopReason && stopReason.includes("结果未知");
+    let notifyMsg;
+    if (stats.rounds > 0) {
+        const baseSummary = parts.join("");
+        notifyMsg = stopReason ? `${baseSummary}（提前停止：${stopReason}）` : baseSummary;
+    } else if (isSettlementUnknown) {
+        notifyMsg = `尚无已核实轮次，本轮结果未知（${stopReason}）`;
+    } else {
+        notifyMsg = stopReason ? `没有分解任何物品。（提前停止：${stopReason}）` : "没有分解任何物品。";
+    }
     const telemetry = `耗时 ${elapsedSec}s｜轮次 ${stats.rounds}｜截屏 ${stats.framesCaptured}｜产物校验 ${stats.rewardChecks}｜行扫描 ${stats.rowScans}｜补点/撤选 ${stats.stepFixups}/${stats.trimFixups}｜保护/冲突命中 ${stats.protectedSkipped}/${stats.conflictSkipped}`;
 
     log.info(`${notifyMsg}（${telemetry}）`);
