@@ -30,7 +30,7 @@ var DROP_FILE = "assets/monster_drops.json";
 (async function () {
     var T0 = Date.now();
     var S = (typeof settings !== "undefined" && settings) ? settings : {};
-    log.info("背包统计和采集 v2.3.2 自动配队测试版 启动");
+    log.info("背包统计和采集 v2.3.3 自动配队测试版 启动");
 
     // ---------------- 配置 ----------------
     function txt(key, def) {
@@ -165,8 +165,6 @@ var DROP_FILE = "assets/monster_drops.json";
         log.info("勾选内容：大类[{0}]｜地区[{1}]｜地方细分[{2}]",
             pickCategories.slice(0, 8).join("、"), pickRegions.slice(0, 8).join("、"),
             pickLocalItems.slice(0, 12).join("、"));
-        log.info("配置原始类型：大类 {0}（数组={1}）", typeof S.selectByCategory, Array.isArray(S.selectByCategory));
-        log.info("大类原始值：{0}", String(S.selectByCategory).substring(0, 200));
     }
     var runMinutes = num("runMinutes", 0);
     var runUntil = txt("runUntil", "");
@@ -184,7 +182,6 @@ var DROP_FILE = "assets/monster_drops.json";
     var alchemyLowKeep = Math.min(9999, Math.max(0, Math.floor(num("alchemyLowKeep", 3000))));
     var alchemyMidKeep = Math.min(9999, Math.max(0, Math.floor(num("alchemyMidKeep", 2000))));
     var alchemyHighKeep = Math.min(9999, Math.max(0, Math.floor(num("alchemyHighKeep", 2000))));
-    var defaultParty = txt("defaultParty", "");
     // 路线库根目录：以前要在脚本目录建一个指向 User\AutoPathing 的链接，
     // 每个人 BetterGI 装的位置不一样，这一步经常做错。现在自动找。
     var PATHING_ROOT = "pathing";
@@ -220,64 +217,7 @@ var DROP_FILE = "assets/monster_drops.json";
     var worldModeSetting = "自动识别（推荐）";
     var coopSkipParty = true;
     var coopSkipTime = true;
-    var partyGroups = [];      // {id,name,folder,party}
-    var partyByFolder = {};
     var currentParty = "";
-
-    function parsePartyList(raw) {
-        var out = [];
-        var parts = String(raw || "").split("|");
-        for (var i = 0; i < parts.length; i++) {
-            var seg = parts[i].trim();
-            if (!seg) continue;
-            var eq = seg.indexOf("=");
-            var id = (eq >= 0 ? seg.substring(0, eq) : seg).trim();
-            var name = (eq >= 0 ? seg.substring(eq + 1) : seg).trim();
-            if (!id) continue;
-            try { name = decodeURIComponent(name); } catch (e0) { }
-            out.push({ id: id, name: name || id, folder: "", party: "" });
-        }
-        return out;
-    }
-
-    function loadPartyGroups() {
-        var list = parsePartyList(txt("partyGroupList", ""));
-        var groups = [];
-        for (var i = 0; i < list.length; i++) {
-            var id = list[i].id;
-            groups.push({
-                id: id,
-                name: txt("partyGroup-" + id + "-name", list[i].name),
-                folder: txt("partyGroup-" + id + "-folder", ""),
-                party: txt("partyGroup-" + id + "-partyName", ""),
-                setTimeMode: txt("partyGroup-" + id + "-setTimeMode", "不调节时间")
-            });
-        }
-        if (groups.length === 0) {
-            // 兼容旧版「文件夹=队伍」设置
-            var parts = String(txt("partyMap", "")).split(/[,，;；\n\r]+/);
-            for (var pi = 0; pi < parts.length; pi++) {
-                var seg = parts[pi].trim();
-                if (!seg) continue;
-                var eq = seg.indexOf("=") >= 0 ? seg.indexOf("=") : seg.indexOf("：");
-                if (eq <= 0) continue;
-                var folder = seg.substring(0, eq).trim();
-                var party = seg.substring(eq + 1).trim();
-                if (folder && party) groups.push({ id: "legacy" + pi, name: folder, folder: folder, party: party, setTimeMode: "不调节时间" });
-            }
-        }
-        return groups;
-    }
-
-    function rebuildPartyMap() {
-        partyByFolder = {};
-        for (var i = 0; i < partyGroups.length; i++) {
-            var f = String(partyGroups[i].folder || "").trim();
-            if (f && partyGroups[i].party) partyByFolder[f] = partyGroups[i].party;
-        }
-    }
-    partyGroups = loadPartyGroups();
-    rebuildPartyMap();
 
 
     Notify.setEnabled(notifyOn);
@@ -425,46 +365,18 @@ var DROP_FILE = "assets/monster_drops.json";
     async function safeSleep(ms) { try { await sleep(ms); } catch (e) { } }
     async function backToMain() { try { await genshin.returnMainUi(); return true; } catch (e) { return false; } }
 
-    /** 按路线所在的一级文件夹切队伍（旧逻辑，自动配队失败时回退） */
+    /**
+     * 自动配队关闭时的兜底：不切队伍，直接用玩家当前队伍跑。
+     * 旧版那套「一级文件夹 → 预设队伍」已经不做了（设置项也删了），
+     * 留着这段只会让人以为还有分组切队逻辑。
+     */
     var coopPartySkipped = false;
     async function ensurePartyLegacy(relPath) {
-        // 联机状态游戏不允许切队伍：别人世界、或自己世界有人进来时直接跳过
         if (world && world.isCoop && coopSkipParty) {
             if (!coopPartySkipped) {
                 coopPartySkipped = true;
                 log.info("联机模式：{0}，本次不切队伍，直接用当前队伍跑", world.label);
             }
-            await backToMain();
-            return;
-        }
-        var folder = String(relPath).replace(/\\/g, "/").split("/")[0] || "";
-        var party = partyByFolder[folder] || defaultParty;
-        if (!party) {
-            await backToMain();
-            return;
-        }
-        if (party === currentParty) {
-            await backToMain();
-            return;
-        }
-        try {
-            log.info("切换队伍：{0}（文件夹：{1}）", party, folder);
-            var ok = false;
-            try { ok = await genshin.switchParty(party); } catch (e1) { ok = false; }
-            if (!ok) {
-                log.info("切换失败，传送到七天神像后重试");
-                try { await genshin.tpToStatueOfTheSeven(); } catch (e2) { }
-                try { ok = await genshin.switchParty(party); } catch (e3) { ok = false; }
-            }
-            if (ok) {
-                currentParty = party;
-                log.info("已切换到队伍：{0}", party);
-            } else {
-                log.error("队伍切换失败（联机状态或角色占用？），继续用当前队伍跑");
-                if (notifyOn) Notify.error("队伍切换失败：" + party);
-            }
-        } catch (eParty) {
-            log.warn("切换队伍异常：{0}", String(eParty));
         }
         await backToMain();
     }
@@ -539,36 +451,6 @@ var DROP_FILE = "assets/monster_drops.json";
             lastPartyResult = { ok: false, reason: "exception", need: PartyAuto.rolesOfRoute(relPath, itemName, routeName) };
             if (!roleStrict) return true;
             return false;
-        }
-    }
-
-    /** 按路径组调节游戏时间（照「采集cd管理」，10 分钟内同一种模式不重复调） */
-    var firstSetTime = true;
-    var lastSetTimeAt = 0;
-    var lastSetTimeMode = "";
-    async function adjustGroupTime(relPath) {
-        // 联机时不能调游戏时间（时间由房主控制）
-        if (world && world.isCoop && coopSkipTime) return;
-        var folder = String(relPath).replace(/\\/g, "/").split("/")[0] || "";
-        var mode = "";
-        for (var gi = 0; gi < partyGroups.length; gi++) {
-            if (String(partyGroups[gi].folder || "").trim() === folder) {
-                mode = String(partyGroups[gi].setTimeMode || "").trim();
-                break;
-            }
-        }
-        if (mode !== "尽量调为白天" && mode !== "尽量调为夜晚") return;
-        var now = Date.now();
-        if (!firstSetTime && mode === lastSetTimeMode && (now - lastSetTimeAt) < 10 * 60 * 1000) return;
-        try {
-            log.info("调节游戏时间：{0}（路径组：{1}）", mode, folder);
-            await pathingScript.runFile(mode === "尽量调为白天" ? "assets/调为白天.json" : "assets/调为夜晚.json");
-            firstSetTime = false;
-            lastSetTimeAt = Date.now();
-            lastSetTimeMode = mode;
-        } catch (eTime) {
-            await safeSleep(1000);
-            log.warn("调节游戏时间失败，继续执行路线：{0}", String(eTime));
         }
     }
 
@@ -658,26 +540,8 @@ var DROP_FILE = "assets/monster_drops.json";
         clsCount["地方特产"] || 0, clsCount["矿物"] || 0, clsCount["食材与炼金"] || 0,
         clsCount["敌人与魔物"] || 0, clsCount["锄地专区"] || 0);
 
-    // 路径组（配置组）规则：
-    //   0 个有效组：全部路线按默认队伍跑；默认队伍空则保持当前队伍
-    //   >=1 个有效组：只跑已选一级文件夹；未选文件夹的路线整组跳过
-    //   组内队伍空：用默认队伍；默认队伍也空则保持当前队伍
-    var activePartyGroups = [];
-    for (var ag = 0; ag < partyGroups.length; ag++) {
-        if (String(partyGroups[ag].folder || "").trim()) activePartyGroups.push(partyGroups[ag]);
-    }
-    var hasPartyGroups = activePartyGroups.length > 0;
-
-    function partyOfFolder(folder) {
-        if (!hasPartyGroups) return String(defaultParty || "").trim() || "__CURRENT__";
-        for (var pg = 0; pg < activePartyGroups.length; pg++) {
-            if (String(activePartyGroups[pg].folder || "").trim() === folder) {
-                return String(activePartyGroups[pg].party || "").trim() || String(defaultParty || "").trim() || "__CURRENT__";
-            }
-        }
-        return "";
-    }
-
+    // 旧版「路径组（一级文件夹 → 队伍）」已随多预设切队一起删掉：
+    // 现在只有一个固定队伍，所有路线都跑，不需要再按文件夹筛。
     function hasPick(list, value) {
         var v = String(value || "").trim();
         for (var i = 0; i < list.length; i++) if (String(list[i]).trim() === v) return true;
@@ -772,36 +636,8 @@ var DROP_FILE = "assets/monster_drops.json";
         candidates = pickFiltered;
     }
 
-    var partyReady = [];
-    var noGroupN = 0;
-    var skippedFolders = {};
-    for (var pf = 0; pf < candidates.length; pf++) {
-        var pfRoute = candidates[pf];
-        var pfFolder = Routes.topClass(pfRoute.path);
-        var pfParty = partyOfFolder(pfFolder);
-        if (!pfParty) {
-            noGroupN++;
-            skippedFolders[pfFolder] = (skippedFolders[pfFolder] || 0) + 1;
-            continue;
-        }
-        partyReady.push(pfRoute);
-    }
-    if (!hasPartyGroups) {
-        log.info("路径组：未配置有效路径组，{0} 条路线全部按{1}运行",
-            candidates.length, String(defaultParty || "").trim() ? "默认队伍[" + String(defaultParty).trim() + "]" : "当前队伍");
-    } else {
-        log.info("路径组：已配置 {0} 个有效组，只跑这些一级文件夹的路线", activePartyGroups.length);
-        if (partyReady.length !== candidates.length) {
-            var folderText = Object.keys(skippedFolders).map(function (f) { return f + "×" + skippedFolders[f]; }).join("、");
-            log.info("路径组过滤：跳过未配置一级文件夹的路线 {0} 条：{1}", noGroupN, folderText);
-        }
-    }
-    if (partyReady.length === 0 && candidates.length > 0) {
-        log.warn("没有可跑的路线：已配置 {0} 个有效路径组，但候选路线都不在这些一级文件夹里", activePartyGroups.length);
-        if (notifyOn) Notify.error("背包统计和采集未启动：候选路线没有落在已配置的路径组文件夹");
-        return;
-    }
-    candidates = partyReady;
+    // 只有一个固定队伍：候选路线全部保留，不再按一级文件夹过滤
+    log.info("路径：{0} 条候选路线全部在固定队伍里换人", candidates.length);
 
     var collectN = 0, monsterN = 0, packedN = 0;
     for (var c0 = 0; c0 < candidates.length; c0++) {
@@ -815,7 +651,7 @@ var DROP_FILE = "assets/monster_drops.json";
             ? "没匹配到路线：请检查「按大类/地区/矿物/食材/特殊物品」的勾选"
             : (keywordMode
                 ? "没匹配到路线：请检查「关键词」，或确认勾了「同时跑打怪路线」"
-                : "没匹配到路线，请确认路线库和路径组配置"));
+                : "没匹配到路线：路线库是空的，或路线都还在刷新CD里（可勾「忽略刷新CD」）"));
         if (notifyOn) Notify.error("背包统计和采集未启动：没有匹配到可用路线");
         return;
     }
@@ -1940,7 +1776,6 @@ var DROP_FILE = "assets/monster_drops.json";
         var pickP = null;
         var pickState = { running: false, picked: [] };
         try {
-            await adjustGroupTime(Routes.relOf(route.path));
             var partyOk = await ensureParty(Routes.relOf(route.path), route);
             if (!partyOk) {
                 var roleKey = roleKeyOf(route);
@@ -2241,8 +2076,3 @@ var DROP_FILE = "assets/monster_drops.json";
         log.warn("写入记录失败：{0}", String(e));
     }
 })();
-
-
-
-
-

@@ -1314,6 +1314,25 @@ var PartyAuto = (function () {
         return null;
     }
 
+    /**
+     * 模板没命中时的兜底：OCR 认左侧列表里的角色名，返回名字那一行的位置。
+     * 新角色还没截立绘、立绘文件名对不上时模板永远找不到，加这层就不会漏换。
+     */
+    function findCharacterByNameOcr(name) {
+        var target = canonicalOf(name) || String(name == null ? "" : name).trim();
+        if (!target) return null;
+        var arr = ocrRegion(105, 120, 600, 830);
+        for (var i = 0; i < arr.length; i++) {
+            var t = String(arr[i].text || "").replace(/[\s\u3000:：·]/g, "");
+            if (!t) continue;
+            if ((canonicalOf(t) || t) !== target) continue;
+            // 名字在头像右边，往左挪回头像那一列再点
+            var h = Math.max(40, Number(arr[i].h) || 40);
+            return { x: 112, y: Math.max(80, Number(arr[i].y) - 6), w: 92, h: h };
+        }
+        return null;
+    }
+
     async function clickReplaceOrJoin() {
         var t = ensureSelectTemplates();
         for (var attempt = 0; attempt < 3; attempt++) {
@@ -1421,13 +1440,13 @@ var PartyAuto = (function () {
      */
     async function pickCharacterInRoster(name) {
         for (var page = 0; page < 16; page++) {
-            var hit = findCharacterPortrait(name);
+            var hit = findCharacterPortrait(name) || findCharacterByNameOcr(name);
             if (hit) {
                 var clicked = false;
                 for (var tryN = 0; tryN < 3 && !clicked; tryN++) {
                     if (tryN > 0) {
                         await sleep(450);
-                        hit = findCharacterPortrait(name);
+                        hit = findCharacterPortrait(name) || findCharacterByNameOcr(name);
                         if (!hit) break;
                     }
                     var cx = hit.x + Math.max(1, Math.floor(hit.w / 2));
@@ -1828,9 +1847,12 @@ var PartyAuto = (function () {
         var guardChain = expandSlotSpec(["@保命"]);
         if (!guardChain.length) return plan;
         // 材料表里本来就写了 @保命 槽：直接挪到 1 号位，既不重复也不丢槽
+        // 但「点名角色 + @保命」这种组合槽不能整条挪过来——点名角色会顶掉保命角色，
+        // 1 号位就成了血薄的材料角色。这种按「没有保命槽」处理，单独插一条纯保命链。
         for (var g = 0; g < plan.length; g++) {
             if (String(plan[g].specKey || "") === "@保命") {
-                if (g === 0) return plan;
+                var gHead = String(((plan[g] && plan[g].chain) || [])[0] || "");
+                if (guardChain.indexOf(gHead) < 0) continue;
                 var moved = plan.splice(g, 1)[0];
                 plan.unshift(moved);
                 return plan.slice(0, 4);
@@ -2159,7 +2181,7 @@ var PartyAuto = (function () {
     async function probeRoleInRoster(name) {
         if (!(await openRosterAtSlot(0))) return "unknown";
         for (var page = 0; page < 16; page++) {
-            if (findCharacterPortrait(name)) {
+            if (findCharacterPortrait(name) || findCharacterByNameOcr(name)) {
                 await closeRoster();
                 return "yes";
             }
@@ -2677,30 +2699,6 @@ var PartyAuto = (function () {
         return ok;
     }
 
-    async function ensure(relPath, fallbackParty, currentName) {
-        if (currentName) current = String(currentName);
-        var need = rolesOfPath(relPath);
-        if (need.length === 0) {
-            if (fallbackParty) {
-                dlog("路线没有角色信息，按原路径组/默认队伍：" + fallbackParty);
-                await switchTo(fallbackParty);
-            } else {
-                dlog("路线没有角色信息，保持当前队伍");
-            }
-            return { current: current, need: need, team: "", reason: "no-role" };
-        }
-        dlog("路线需要角色：" + need.join("、"));
-        var pick = pickTeam(need);
-        if (pick) {
-            var ok = await switchTo(pick.name);
-            dlog("选队结果：" + pick.name + "｜命中 " + pick.hits.concat(pick.nameHits).join("、") +
-                "｜分数 " + pick.score + "｜切换" + (ok ? "成功" : "失败"));
-            return { current: current, need: need, team: pick.name, reason: ok ? "matched" : "switch-failed" };
-        }
-        dlog("没有队伍命中 [" + need.join("、") + "]，保持当前队伍（不强行切默认队）");
-        return { current: current, need: need, team: "", reason: "no-match" };
-    }
-
     /**
      * 严格检查一条路线的角色要求。
      * 只认队伍表里真实读到的成员，不认队伍名/OCR 猜测：
@@ -2817,7 +2815,6 @@ var PartyAuto = (function () {
     return {
         init: init,
         scan: scanTeams,
-        ensure: ensure,
         ensureBase: ensureBase,
         ensureCharacters: ensureCharacters,
         planForPath: planForPath,
@@ -2845,39 +2842,6 @@ var PartyAuto = (function () {
         tableText: tableText,
         teamCount: function () { return teams.length; },
         currentTeam: function () { return current; },
-        _test: {
-            setCharacters: function (arr) { buildFromArray(arr || []); },
-            setTeams: function (arr) { teams = arr || []; },
-            setAvatars: function (arr) { currentAvatars = (arr || []).map(canonicalOf).filter(Boolean).slice(0, 4); },
-            setOwned: function (arr) {
-                ownedCache = {};
-                ownedNo = {};
-                ownedFull = true;
-                for (var i = 0; i < (arr || []).length; i++) { var n = canonicalOf(arr[i]); if (n) ownedCache[n] = true; }
-            },
-            setOwnedFull: function (v) { ownedFull = !!v; },
-            placeGuardSlot: placeGuardSlot,
-            placeWalkSlot: placeGuardSlot,
-            setPriorities: function (obj, rules) {
-                priorityChains = obj || {};
-                pathRules = rules || [];
-                overrideChains = {};
-            },
-            priorityFor: priorityFor,
-            planForPath: planForPath,
-            chooseFreeSlot: chooseFreeSlot,
-            rolesOfPath: rolesOfPath,
-            roleStatus: roleStatus,
-            pickTeam: pickTeam,
-            tableText: tableText
-        }
+        priorityFor: priorityFor,
     };
 })();
-
-
-
-
-
-
-
-

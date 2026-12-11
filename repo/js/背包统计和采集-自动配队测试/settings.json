@@ -11,7 +11,8 @@
     "default": "按背包上限采集"
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "采集范围"
   },
   {
     "label": "按指定物品采集：大类（选中后只跑该大类；不选=按下面的细分项，细分也不选=全部）",
@@ -202,7 +203,8 @@
     ]
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "数量上限"
   },
   {
     "name": "collectCap",
@@ -229,7 +231,8 @@
     "default": "300"
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "合成台平衡（可选）"
   },
   {
     "name": "alchemyBalance",
@@ -256,7 +259,8 @@
     "default": "2000"
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "关键词 / 打怪"
   },
   {
     "name": "keywords",
@@ -271,7 +275,8 @@
     "default": true
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "运行时长"
   },
   {
     "name": "runMinutes",
@@ -286,7 +291,8 @@
     "default": ""
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "高级（一般不用动）"
   },
   {
     "name": "forceRun",
@@ -301,7 +307,8 @@
     "default": false
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "自动配队"
   },
   {
     "name": "autoParty",
@@ -340,7 +347,8 @@
     "default": false
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "拾取与报告"
   },
   {
     "name": "pickupMode",
@@ -365,7 +373,8 @@
     "default": true
   },
   {
-    "type": "separator"
+    "type": "separator",
+    "label": "通知"
   },
   {
     "name": "notify",
