@@ -37,12 +37,14 @@ var PartyAuto = (function () {
     var NAME_REGION = { x: 120, y: 40, w: 1680, h: 680 };
     var TEAM_REGION = { x: 40, y: 900, w: 480, h: 160 };
 
-    // ESC（派蒙菜单）左侧竖排图标：从上往下依次是 角色/背包/任务/地图/活动/纪行/邮件。
-    // 不同版本会多出「幻想真境剧诗」之类，所以按 y 逐个往下试，不写死只点一个。
-    var MENU_ICON_X = 64;
-    var MENU_ICON_YS = [156, 249, 342, 435, 528];
+    // ESC（派蒙菜单）左侧是方块网格：商城/队伍配置/好友/成就、千星商城/人气奇域/角色/提升指南、
+    // 背包/任务/地图/活动、冒险之证/祈愿/纪行/多人游戏、图鉴/角色图鉴。
+    // 「角色」在第 2 行第 3 列，但版本不同会挪位置，所以不写死坐标：OCR 找到方块文字再点它上方的方块。
+    var MENU_PANEL = { x: 100, y: 260, w: 520, h: 800 };
+    // 方块文字在按钮下方约 45px，点的时候要往上挪回方块中心
+    var MENU_LABEL_OFFSET_Y = 45;
     // 角色页左侧卡片网格（名字在卡片底部，OCR 整块读再按词典过滤）
-    var CHAR_GRID_REGION = { x: 80, y: 100, w: 700, h: 880 };
+    var CHAR_GRID_REGION = { x: 60, y: 100, w: 720, h: 880 };
 
     // 太泛的别名不参与路线匹配，避免“白萝卜”命中瑶瑶的“萝卜”、“鱼肉”命中心海的“鱼”
     var BAD_ALIAS = {
@@ -1079,6 +1081,27 @@ var PartyAuto = (function () {
     }
 
     /**
+     * 在 ESC 菜单的方块网格里找一个按钮，返回应该点的坐标（文字上方的方块中心）。
+     * 精确匹配优先：「角色」不能命中「角色图鉴」。
+     */
+    function findMenuButton(label) {
+        var arr = ocrRegion(MENU_PANEL.x, MENU_PANEL.y, MENU_PANEL.w, MENU_PANEL.h);
+        var best = null;
+        for (var i = 0; i < arr.length; i++) {
+            var t = String(arr[i].text || "").replace(/[\s\u3000:：·]/g, "");
+            if (!t) continue;
+            if (t === label) { best = arr[i]; break; }
+            // 「角色图鉴」不是「角色」：包含匹配时把图鉴类排掉
+            if (!best && t.indexOf(label) >= 0 && t.indexOf("图鉴") < 0) best = arr[i];
+        }
+        if (!best) return null;
+        return {
+            x: Math.round(best.x + best.w / 2),
+            y: Math.round(best.y - MENU_LABEL_OFFSET_Y)
+        };
+    }
+
+    /**
      * 打开 ESC 菜单里的「角色」页。
      * 这条路不依赖固定队伍，开局第一次识别角色走它；走不通再退回去用队伍配置那条老路。
      */
@@ -1087,22 +1110,24 @@ var PartyAuto = (function () {
         // 可能叠着队伍界面/背包：先统一回主界面，否则按 ESC 只会退一层
         try { await genshin.returnMainUi(); } catch (e0) { }
         await sleep(1200);
-        for (var attempt = 0; attempt < 2; attempt++) {
+        for (var attempt = 0; attempt < 3; attempt++) {
             try { keyPress("VK_ESCAPE"); } catch (e1) { }
             await sleep(1000);
-            for (var i = 0; i < MENU_ICON_YS.length; i++) {
-                try { click(MENU_ICON_X, MENU_ICON_YS[i]); } catch (e2) { }
-                await sleep(1100);
+            var hit = findMenuButton("角色");
+            if (hit) {
+                try { click(hit.x, hit.y); } catch (e2) { }
+                await sleep(1200);
                 if (atCharacterScreen()) {
-                    dlog("已打开角色页（ESC 菜单里第 " + (i + 1) + " 个图标）");
+                    dlog("已打开角色页（ESC 菜单「角色」按钮 " + hit.x + "," + hit.y + "）");
                     return true;
                 }
-                // 点到别的页了（背包/任务/地图…）：两下 ESC 退回主界面，重开菜单再试下一个
-                try { keyPress("VK_ESCAPE"); } catch (e3) { }
-                await sleep(600);
-                try { keyPress("VK_ESCAPE"); } catch (e4) { }
-                await sleep(900);
+                dlog("点了 ESC 菜单的「角色」但没进角色页（" + hit.x + "," + hit.y + "），第 " + (attempt + 1) + " 次");
+            } else {
+                dlog("ESC 菜单里没 OCR 到「角色」按钮（第 " + (attempt + 1) + " 次），稍后重试");
             }
+            // 没进去：退出重来
+            try { keyPress("VK_ESCAPE"); } catch (e3) { }
+            await sleep(1000);
         }
         dlog("ESC 菜单里没打开「角色」页");
         return false;
@@ -1127,7 +1152,23 @@ var PartyAuto = (function () {
             await sleep(attempt === 1 ? 1800 : 2400);
             // AutoSwitchRoles 用的是小写 l；BGI 的 keyPress 不接受 VK_L 这种写法，
             // 旧版按 VK_L 实际没按出队伍界面，这是“进不去”的主要原因之一。
-            try { keyPress("l"); } catch (e2) { wlog("按 l 失败：" + String(e2)); }
+            // 第 3 次改用 ESC 菜单里的「队伍配置」方块：新版菜单把它放进了网格，
+            // L 键万一被别的界面吃掉，这条路还能进去。
+            if (attempt === 3) {
+                try { keyPress("VK_ESCAPE"); } catch (eEsc0) { }
+                await sleep(1100);
+                var pHit = findMenuButton("队伍配置");
+                if (pHit) {
+                    dlog("改用 ESC 菜单的「队伍配置」按钮（" + pHit.x + "," + pHit.y + "）");
+                    try { click(pHit.x, pHit.y); } catch (eEsc1) { }
+                    await sleep(1200);
+                } else {
+                    wlog("ESC 菜单里也没找到「队伍配置」按钮，这次按 L 再试");
+                    try { keyPress("l"); } catch (e2) { wlog("按 l 失败：" + String(e2)); }
+                }
+            } else {
+                try { keyPress("l"); } catch (e2) { wlog("按 l 失败：" + String(e2)); }
+            }
 
             // 第一次等久一点（游戏可能还在加载），后两次缩短，避免反复卡 12 秒
             var maxWait = (attempt === 1) ? 24 : 16;
@@ -1150,7 +1191,7 @@ var PartyAuto = (function () {
             if (attempt < 3) dlog("第 " + attempt + " 次按 L 没有进入队伍配置界面，马上重试");
         }
 
-        elog("三次尝试都没有进入队伍配置界面（已保存 record/party_open_fail.png）");
+        elog("三次尝试都没有进入队伍配置界面（含 L 键和 ESC 菜单入口，已保存 record/party_open_fail.png）");
         return false;
     }
 
