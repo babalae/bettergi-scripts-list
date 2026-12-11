@@ -1652,8 +1652,6 @@
                     captureRegion = null;
                 }
             }
-            log.info(`识别到 ${checkmarks.length} 个已领取标记`);
-
             // 只有 7 个可点击的阶段奖励，进度超过 7 的部分（命座）不参与领取
             const claimableCount = Math.min(progressCount, rewardPoints.length);
             // 阶段奖励的打勾固定挂在奖励图标的左下方，实测偏移 dx∈[-51,-23]、dy∈[34,52]
@@ -1689,7 +1687,7 @@
                 }
 
                 if (nearestIndex < 0) {
-                    log.info(`忽略非阶段奖励标记（${mark.x},${mark.y}，未落在任何奖励点左下方的偏移范围内，可能是命座）`);
+                    // 未落在任何奖励点左下方偏移范围内的标记（如命座），直接忽略，不输出日志
                     continue;
                 }
 
@@ -1702,13 +1700,10 @@
             for (const pair of markPairs) {
                 if (claimedIndexes.has(pair.index)) { continue; }
                 claimedIndexes.add(pair.index);
-                log.info(`奖励${pair.index + 1}（${rewardPoints[pair.index].name}）已领取（打勾位于 ${pair.mark.x},${pair.mark.y}，偏移 dx=${pair.dx} dy=${pair.dy}，距离 ${Math.round(pair.distance)}）`);
             }
 
             if (claimedIndexes.size >= claimableCount) {
-                // 可领取范围内的阶段奖励都已领取
-                const allNames = rewardPoints.slice(0, claimableCount).map(p => p.name).join("、");
-                log.info(`阶段奖励已全部领取（${allNames}）`);
+                // 可领取范围内的阶段奖励都已领取，无需再点击，静默跳过
             } else {
                 // 点击编号在进度以内且尚未领取的奖励
                 let clicked = 0;
@@ -1730,7 +1725,6 @@
                     // 用包含匹配（matchMode=0），标题两侧的星光装饰可能被一并识别，精确匹配会漏判
                     await textOCREnhanced("获得", 2, 1, 0, 400, 150, 1120, 800);
                 }
-                log.info(`砺行修远：本次共领取 ${clicked} 个阶段奖励${clicked > 0 ? `（${clickedNames.join("、")}）` : ""}`);
                 notification.send(`砺行阶段奖励完成：共领取 ${clicked} 个（${clickedNames.join("、")}）`);
             }
 
