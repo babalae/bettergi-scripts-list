@@ -1545,15 +1545,10 @@
             return result;
         };
 
-        // 先识别本周砺行目标状态
-        const notFinished = await textOCREnhanced("未完成", 3, 0, 0, 532, 369, 211, 33);
-        if (notFinished.found) {
-            return remember({ ok: false, reason: "本周砺行目标未完成" });
-        }
-
+        // 先识别本周砺行目标状态：没识别到“已完成”一律视为未完成
         const finished = await textOCREnhanced("已完成", 3, 0, 0, 532, 369, 211, 33);
         if (!finished.found) {
-            return { ok: false, reason: "未识别到本周砺行目标状态（已完成/未完成）" };
+            return remember({ ok: false, reason: "本周砺行目标未完成" });
         }
 
         // 读取“完成进度：X/8”，区域为 (1245,552) 到 (1409,581)
