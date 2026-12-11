@@ -1815,24 +1815,30 @@ var PartyAuto = (function () {
                 out[tgt].scriptHard = true;
             }
         }
-        // 1 号位固定行走位：游戏底层 1 号位下不掉，所以不跟材料抢，
-        // 直接把行走角色放 1 号位，材料需求顺延到 2~4 号位，换人时才不会卡在 1 号位。
+        // 1 号位固定保命位：游戏底层 1 号位下不掉，干脆放血厚/能扛的角色常驻，
+        // 材料需求顺延到 2~4 号位。跑图速度不靠 1 号位，靠后面的双风 + 跑图角色。
         if (opts.walkFirst) {
-            out = placeWalkSlot(out);
+            out = placeGuardSlot(out);
         }
         return out;
     }
 
-    /** 把行走链放到 1 号位，原来的槽位整体后移，挤掉的只是最后一条通用补位槽 */
-    function placeWalkSlot(plan) {
-        var walkChain = expandSlotSpec(["@行走"]);
-        if (!walkChain.length) return plan;
+    /** 把保命链放到 1 号位：已经有保命槽就整条挪到最前，没有就挤掉最后一条通用补位槽 */
+    function placeGuardSlot(plan) {
+        var guardChain = expandSlotSpec(["@保命"]);
+        if (!guardChain.length) return plan;
+        // 材料表里本来就写了 @保命 槽：直接挪到 1 号位，既不重复也不丢槽
+        for (var g = 0; g < plan.length; g++) {
+            if (String(plan[g].specKey || "") === "@保命") {
+                if (g === 0) return plan;
+                var moved = plan.splice(g, 1)[0];
+                plan.unshift(moved);
+                return plan.slice(0, 4);
+            }
+        }
         var isGeneric = function (slot) {
             return /^@/.test(String((slot && (slot.specKey || slot.spec)) || ""));
         };
-        for (var w = 0; w < plan.length; w++) {
-            if (String(plan[w].specKey || "") === "@行走") return plan;
-        }
         // 从后往前找一条「通用补位、又不是刚需」的槽，把它让出来
         var drop = -1;
         for (var d = plan.length - 1; d >= 1; d--) {
@@ -1855,11 +1861,11 @@ var PartyAuto = (function () {
             }
         }
         if (drop < 0) {
-            // 全是要用的槽，就别硬塞行走位，保持原计划
+            // 全是要用的槽，就别硬塞保命位，保持原计划
             return plan;
         }
         plan.splice(drop, 1);
-        plan.unshift({ label: "行走", chain: walkChain, spec: "@行走", specKey: "@行走" });
+        plan.unshift({ label: "保命", chain: guardChain, spec: "@保命", specKey: "@保命" });
         return plan.slice(0, 4);
     }
 
@@ -2850,7 +2856,8 @@ var PartyAuto = (function () {
                 for (var i = 0; i < (arr || []).length; i++) { var n = canonicalOf(arr[i]); if (n) ownedCache[n] = true; }
             },
             setOwnedFull: function (v) { ownedFull = !!v; },
-            placeWalkSlot: placeWalkSlot,
+            placeGuardSlot: placeGuardSlot,
+            placeWalkSlot: placeGuardSlot,
             setPriorities: function (obj, rules) {
                 priorityChains = obj || {};
                 pathRules = rules || [];

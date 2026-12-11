@@ -30,7 +30,7 @@ var DROP_FILE = "assets/monster_drops.json";
 (async function () {
     var T0 = Date.now();
     var S = (typeof settings !== "undefined" && settings) ? settings : {};
-    log.info("背包统计和采集 v2.3.0 自动配队测试版 启动");
+    log.info("背包统计和采集 v2.3.1 自动配队测试版 启动");
 
     // ---------------- 配置 ----------------
     function txt(key, def) {
@@ -212,7 +212,7 @@ var DROP_FILE = "assets/monster_drops.json";
     var roleStrict = flag("roleStrict", true);
     // 敌人与魔物路线：切到玩家自己组好、在游戏里改好名字的战斗队伍（留空=不切）
     var combatPartyName = txt("combatPartyName", "");
-    // 1 号位固定行走位：1 号位下不掉，固定放跑图角色，任务角色在 2~4 号位换
+    // 1 号位固定保命位：1 号位下不掉，固定放血厚/能扛的角色，任务角色在 2~4 号位换
     var walkFirst = flag("walkFirst", true);
     // 重新识别角色：勾一次，本次运行清空角色缓存重扫一遍，扫完自动取消
     var refreshCharacters = flag("refreshCharacters", false);
@@ -1054,8 +1054,8 @@ var DROP_FILE = "assets/monster_drops.json";
                 var roleLines = [
                     "【自动配队·角色需求】",
                     "固定队伍：" + (autoPartyBaseName || "当前队伍") + "｜带角色要求路径：" + roleNeedList.length + " 条",
-                    "规则：1 号位固定行走角色（只更换不换下），材料/路线必须的角色在 2~4 号位，其余补双风、保命、冲刺。",
-                    "角色是按 UID 缓存的：第一次运行识别一遍，之后直接读缓存，" + (walkFirst ? "1 号位固定行走位已开启。" : "1 号位固定行走位已关闭。"),
+                    "规则：1 号位固定保命角色（血厚/能扛，只更换不换下），材料/路线必须的角色在 2~4 号位，其余补双风、跑图。",
+                    "角色是按 UID 缓存的：第一次运行识别一遍，之后直接读缓存，" + (walkFirst ? "1 号位固定保命位已开启。" : "1 号位固定保命位已关闭。"),
                     "每个槽位都有候选链，账号没有第一个就用下一个；四个位置都不满足才换，换不到关键角色才跳过。",
                     "格式：路径 → 槽1｜槽2｜槽3｜槽4"
                 ];
