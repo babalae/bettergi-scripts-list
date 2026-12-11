@@ -37,6 +37,8 @@
     const ifPink = settings.ifPink;
     const ifBlue = settings.ifBlue;
     const ifChange = ifPink || ifBlue;
+    const ifLixing = settings.ifLixing;// 领取砺行修远阶段奖励
+    const ifLixingFuli = settings.ifLixingFuli;// 领取砺行复礼
     const ifZBY = settings.ifZBY;
     const food = settings.food; // 要烹饪的食物
     const cookCount = settings.cookCount;//烹饪数量
@@ -83,7 +85,9 @@
         { condition: ifMijing, func: AutoDomain, name: "秘境", cdRouteName: "每周秘境", skipWhenBattlePassFull: skipDomainWhenBattlePassFull },
         { condition: ifbuyNet, func: buyNet, name: "购买四方八方之网" },
         { condition: ifbuyTzq, func: buyTzq, name: "购买投资券" },
-        { condition: ifChange, func: getPinkandBlue, name: "粉球篮球兑换" }
+        { condition: ifChange, func: getPinkandBlue, name: "粉球篮球兑换" },
+        { condition: ifLixing, func: claimLixingStageRewards, name: "砺行阶段奖励" },
+        { condition: ifLixingFuli, func: claimLixingFuli, name: "砺行复礼" }
     ];
 
     // ===== 2. 子函数定义部分 =====
@@ -687,6 +691,31 @@
         );
 
         // 如果本周一 04:00 已经过了，才进入下一周
+        if (targetServerMs <= serverNowMs) {
+            targetServerMs += 7 * 24 * 60 * 60 * 1000;
+        }
+
+        return new Date(targetServerMs - SERVER_TIMEZONE_OFFSET_MS).toISOString();
+    }
+
+    // 返回“下一次周五 04:00（UTC+8）”的时间戳（砺行修远阶段奖励 / 砺行复礼的CD）。
+    // 周五 04:00 前运行时，目标应是“当天 04:00”。
+    function getNextFriday4AMISO() {
+        const nowMs = Date.now();
+        const serverNowMs = nowMs + SERVER_TIMEZONE_OFFSET_MS;
+        const serverNow = new Date(serverNowMs);
+
+        const currentDay = serverNow.getUTCDay();
+        const daysUntilFriday = (5 - currentDay + 7) % 7;
+
+        let targetServerMs = Date.UTC(
+            serverNow.getUTCFullYear(),
+            serverNow.getUTCMonth(),
+            serverNow.getUTCDate() + daysUntilFriday,
+            4, 0, 0, 0
+        );
+
+        // 如果本周五 04:00 已经过了，才进入下一周
         if (targetServerMs <= serverNowMs) {
             targetServerMs += 7 * 24 * 60 * 60 * 1000;
         }
@@ -1465,6 +1494,339 @@
         } catch (error) {
             if (error.message === "A task was canceled." || error.message === "取消自动任务") { throw error; }
             log.error("执行粉球篮球兑换过程中出现错误: {error}", error.message);
+        }
+    }
+
+    // ===== 砺行修远：阶段奖励 / 砺行复礼（两个独立任务） =====
+    // 两者任务、CD 记录与失败处理完全独立：
+    //   「砺行修远」阶段奖励 —— CD 记录名 砺行修远
+    //   「砺行复礼」         —— CD 记录名 砺行复礼
+    // 任一任务出错或跳过都不会影响另一个任务。
+    // 两个都启用时只按一次 F1：后执行的任务通过 lixingSession 复用已打开的领取页。
+
+    // 仅在每周五、六、日可领取（0=周日，5=周五，6=周六）
+    function isLixingClaimDay() {
+        // 与 CD 计算保持同一套时区：按 UTC+8 的星期判断（0=周日，5=周五，6=周六）
+        const serverNow = new Date(Date.now() + SERVER_TIMEZONE_OFFSET_MS);
+        const today = serverNow.getUTCDay();
+        return today === 5 || today === 6 || today === 0;
+    }
+
+    // 打开「冒险之证 → 委托 → 查看详情」领取页，并读取本周完成进度
+    // 成功返回 { ok: true, progressCount }，失败返回 { ok: false, reason }
+    // 本次运行内共享砺行领取页：阶段奖励与复礼只按一次 F1，后者直接复用同一个界面
+    const lixingSession = { pageOpened: false, page: null };
+
+    async function openLixingClaimPage() {
+        // 本次运行已经拿到过页面状态：直接复用，不再进入
+        if (lixingSession.page) {
+            const cached = lixingSession.page;
+            log.info(cached.ok
+                ? `复用本次运行已打开的领取页（完成进度 ${cached.progressCount}/8），不再重复按 F1`
+                : `复用本次运行已打开的领取页（${cached.reason}），不再重复按 F1`);
+            return cached;
+        }
+
+        // 页面只进一次：若上一次进来过但没读到结果（例如 OCR 失败），这里只重新识别
+        if (!lixingSession.pageOpened) {
+            await genshin.returnMainUi();
+            await sleep(1000);
+            await keyPress("F1");
+            await sleep(1500);
+            click(288, 348); // 委托
+            await sleep(1500);
+            click(547, 477); // 查看详情
+            await sleep(2500);
+            lixingSession.pageOpened = true;
+        }
+
+        const remember = (result) => {
+            lixingSession.page = result;
+            return result;
+        };
+
+        // 先识别本周砺行目标状态
+        const notFinished = await textOCREnhanced("未完成", 3, 0, 0, 532, 369, 211, 33);
+        if (notFinished.found) {
+            return remember({ ok: false, reason: "本周砺行目标未完成" });
+        }
+
+        const finished = await textOCREnhanced("已完成", 3, 0, 0, 532, 369, 211, 33);
+        if (!finished.found) {
+            return { ok: false, reason: "未识别到本周砺行目标状态（已完成/未完成）" };
+        }
+
+        // 读取“完成进度：X/8”，区域为 (1245,552) 到 (1409,581)
+        let progressResult = await textOCREnhanced("完成进度", 2, 0, 3, 1245, 552, 164, 29);
+        if (!progressResult.found) {
+            progressResult = await textOCREnhanced("", 2, 0, 3, 1245, 552, 164, 29);
+        }
+
+        const progressText = (progressResult.text || "")
+            .replace(/\s/g, "")
+            .replace(/[：:]/g, "")
+            .replace(/／/g, "/");
+
+        // 进度取“/”前面的数字；若识别成“X/8”这种没有数字的情况则视为识别失败
+        const slashIndex = progressText.indexOf("/");
+        const numberMatched = slashIndex >= 0
+            ? progressText.slice(0, slashIndex).match(/(\d+)/)
+            : progressText.match(/(\d+)/);
+
+        if (!numberMatched) {
+            return { ok: false, reason: `未能识别到“完成进度：X/8”（当前识别结果：“${progressText}”）` };
+        }
+
+        return remember({ ok: true, progressCount: Number(numberMatched[1]) });
+    }
+
+    // 记录指定路线 CD 到下周五 4 点
+    async function recordLixingCD(routeName) {
+        const records = await readCDRecords();
+        records[routeName] = getNextFriday4AMISO();
+        await writeCDRecords(records);
+        log.info(`${routeName}：已记录冷却，下次可领取时间 ${records[routeName]}`);
+    }
+
+    // 领取砺行修远阶段奖励
+    async function claimLixingStageRewards() {
+        const routeName = "砺行修远";
+        // 奖励 1~7 的点击坐标与对应名称（名称只用于日志，便于对照排查）
+        const rewardPoints = [
+            { no: 1, name: "精锻用魔矿", x: 1074, y: 530 },
+            { no: 2, name: "智识之冕", x: 1161, y: 644 },
+            { no: 3, name: "大英雄的经验", x: 1289, y: 704 },
+            { no: 4, name: "祝圣之霜", x: 1424, y: 686 },
+            { no: 5, name: "摩拉", x: 1562, y: 602 },
+            { no: 6, name: "启圣之尘", x: 1603, y: 470 },
+            { no: 7, name: "祝圣精华", x: 1513, y: 343 }
+        ];
+        const CHECKMARK_IMG = "assets/RecognitionObject/打勾.png";
+
+        try {
+            // 读取CD记录（仅本任务自己的记录）
+            const cdRecords = await readCDRecords();
+            if (!isRouteAvailable(routeName, cdRecords)) {
+                log.info("砺行阶段奖励本周已领取，跳过本次执行");
+                return;
+            }
+
+            if (!isLixingClaimDay()) {
+                log.info("砺行阶段奖励仅在每周五、六、日可领取，今日跳过");
+                return;
+            }
+
+            const page = await openLixingClaimPage();
+            if (!page.ok) {
+                log.info(`砺行阶段奖励：${page.reason}，本次不领取`);
+                return;
+            }
+
+            const progressCount = page.progressCount;
+            log.info(`砺行修远完成进度：${progressCount}/8`);
+            notification.send(`砺行阶段奖励：完成进度 ${progressCount}/8，开始检查`);
+
+            if (progressCount <= 0) {
+                log.info("当前完成进度为 0，没有可领取的阶段奖励");
+                return;
+            }
+
+            // 匹配打勾图片，统计已领取的奖励（需要多匹配，这里直接内联识别）
+            const checkmarks = [];
+            let captureRegion = null;
+            try {
+                captureRegion = captureGameRegion();
+                if (captureRegion) {
+                    const resList = captureRegion.findMulti(RecognitionObject.TemplateMatch(file.ReadImageMatSync(CHECKMARK_IMG)));
+                    for (let i = 0; i < resList.count; i++) {
+                        const res = resList[i];
+                        checkmarks.push({
+                            x: res.x + Math.floor((res.width || 0) / 2),
+                            y: res.y + Math.floor((res.height || 0) / 2)
+                        });
+                    }
+                }
+            } finally {
+                if (captureRegion) {
+                    captureRegion.dispose();
+                    captureRegion = null;
+                }
+            }
+            log.info(`识别到 ${checkmarks.length} 个已领取标记`);
+
+            // 只有 7 个可点击的阶段奖励，进度超过 7 的部分（命座）不参与领取
+            const claimableCount = Math.min(progressCount, rewardPoints.length);
+            // 阶段奖励的打勾固定挂在奖励图标的左下方，实测偏移 dx∈[-51,-23]、dy∈[34,52]
+            // 命座的打勾虽然也可能落在某个奖励点的左下方，但偏移量远大于此（相对7号约 dx=-264、dy=183）
+            // 因此用“方向 + 范围”的矩形框判定，比单纯比较距离更稳
+            const MARK_OFFSET_X_MIN = -90;
+            const MARK_OFFSET_X_MAX = 0;
+            const MARK_OFFSET_Y_MIN = 15;
+            const MARK_OFFSET_Y_MAX = 85;
+
+            // 先为每个打勾找出偏移量落在矩形框内的奖励坐标，框外的直接忽略（命座）
+            const markPairs = [];
+            for (const mark of checkmarks) {
+                let nearestIndex = -1;
+                let nearestDistance = Number.MAX_VALUE;
+                let nearestDx = 0;
+                let nearestDy = 0;
+
+                for (let i = 0; i < rewardPoints.length; i++) {
+                    const dx = mark.x - rewardPoints[i].x;
+                    const dy = mark.y - rewardPoints[i].y;
+                    // 偏移量必须落在阶段奖励的实测范围内
+                    if (dx < MARK_OFFSET_X_MIN || dx > MARK_OFFSET_X_MAX) { continue; }
+                    if (dy < MARK_OFFSET_Y_MIN || dy > MARK_OFFSET_Y_MAX) { continue; }
+
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearestIndex = i;
+                        nearestDx = dx;
+                        nearestDy = dy;
+                    }
+                }
+
+                if (nearestIndex < 0) {
+                    log.info(`忽略非阶段奖励标记（${mark.x},${mark.y}，未落在任何奖励点左下方的偏移范围内，可能是命座）`);
+                    continue;
+                }
+
+                markPairs.push({ index: nearestIndex, distance: nearestDistance, dx: nearestDx, dy: nearestDy, mark });
+            }
+
+            // 按距离从近到远一一对应，避免靠得远的标记抢占坐标
+            markPairs.sort((a, b) => a.distance - b.distance);
+            const claimedIndexes = new Set();
+            for (const pair of markPairs) {
+                if (claimedIndexes.has(pair.index)) { continue; }
+                claimedIndexes.add(pair.index);
+                log.info(`奖励${pair.index + 1}（${rewardPoints[pair.index].name}）已领取（打勾位于 ${pair.mark.x},${pair.mark.y}，偏移 dx=${pair.dx} dy=${pair.dy}，距离 ${Math.round(pair.distance)}）`);
+            }
+
+            if (claimedIndexes.size >= claimableCount) {
+                // 可领取范围内的阶段奖励都已领取
+                const allNames = rewardPoints.slice(0, claimableCount).map(p => p.name).join("、");
+                log.info(`阶段奖励已全部领取（${allNames}）`);
+            } else {
+                // 点击编号在进度以内且尚未领取的奖励
+                let clicked = 0;
+                const clickedNames = [];
+                for (let i = 0; i < rewardPoints.length; i++) {
+                    const point = rewardPoints[i];
+                    if (point.no > claimableCount) { continue; }
+                    if (claimedIndexes.has(i)) { continue; }
+
+                    log.info(`领取奖励${point.no}（${point.name}）：点击 (${point.x},${point.y})`);
+                    click(point.x, point.y);
+                    clicked++;
+                    clickedNames.push(point.name);
+                    // 等“获得”窗口弹出后再发通知，通知截图才能拍到领到的东西；发完再关窗口
+                    await sleep(1200);
+                    notification.send(`已领取阶段奖励 ${point.no}/7：${point.name}`);
+                    // 领取后若弹出“获得”窗口，点掉后继续
+                    // 区域 (400,150,1120,800) 覆盖“获得”标题（约 962,297）与底部提示行
+                    // 用包含匹配（matchMode=0），标题两侧的星光装饰可能被一并识别，精确匹配会漏判
+                    await textOCREnhanced("获得", 2, 1, 0, 400, 150, 1120, 800);
+                }
+                log.info(`砺行修远：本次共领取 ${clicked} 个阶段奖励${clicked > 0 ? `（${clickedNames.join("、")}）` : ""}`);
+                notification.send(`砺行阶段奖励完成：共领取 ${clicked} 个（${clickedNames.join("、")}）`);
+            }
+
+            await recordLixingCD(routeName);
+        } catch (error) {
+            if (error.message === "A task was canceled." || error.message === "取消自动任务") { throw error; }
+            log.error("执行砺行阶段奖励领取过程中出现错误: {error}", error.message);
+        } finally {
+            // 复礼任务还启用时先不退出界面，让它复用同一个领取页（省掉第二次 F1）
+            if (!ifLixingFuli) {
+                lixingSession.page = null;
+                lixingSession.pageOpened = false;
+                await genshin.returnMainUi();
+            }
+        }
+    }
+
+    // 领取砺行复礼（完成进度 8/8 后每周可领）
+    async function claimLixingFuli() {
+        const routeName = "砺行复礼";
+        // 左下角“本周可领取”文字识别区域 (633,791) 到 (800,830)，领取点击坐标 (582,770)
+        const FULI_TEXT_X = 633;
+        const FULI_TEXT_Y = 791;
+        const FULI_TEXT_W = 167;
+        const FULI_TEXT_H = 39;
+        const FULI_CLICK_X = 582;
+        const FULI_CLICK_Y = 770;
+
+        try {
+            // 读取CD记录（仅本任务自己的记录）
+            const cdRecords = await readCDRecords();
+            if (!isRouteAvailable(routeName, cdRecords)) {
+                log.info("砺行复礼本周已领取，跳过本次执行");
+                return;
+            }
+
+            if (!isLixingClaimDay()) {
+                log.info("砺行复礼仅在每周五、六、日可领取，今日跳过");
+                return;
+            }
+
+            const page = await openLixingClaimPage();
+            if (!page.ok) {
+                log.info(`砺行复礼：${page.reason}，本次不领取`);
+                return;
+            }
+
+            const progressCount = page.progressCount;
+            log.info(`砺行修远完成进度：${progressCount}/8`);
+
+            // 复礼在完成进度达到 8/8 之后才解锁
+            if (progressCount < 8) {
+                // 进度没满不一定只是没到周数（也可能漏做了周常），因此仍然每周检查一次：
+                // 未解锁就把CD记到下周，避免同一天反复进页面
+                log.info(`完成进度未达 8/8（当前 ${progressCount}/8），砺行复礼尚未解锁，CD 记到下周`);
+                await recordLixingCD(routeName);
+                return;
+            }
+
+            // 左下角文字为“本周可领取”时才可领取
+            const fuliAvailable = await textOCREnhanced("本周可领取", 3, 0, 0, FULI_TEXT_X, FULI_TEXT_Y, FULI_TEXT_W, FULI_TEXT_H);
+            if (fuliAvailable.found) {
+                log.info(`检测到“本周可领取”，领取砺行复礼：点击 (${FULI_CLICK_X},${FULI_CLICK_Y})`);
+                click(FULI_CLICK_X, FULI_CLICK_Y);
+                await sleep(1500);
+
+                // 通知必须在“获得”窗口还在的时候发：通知渠道（Webhook/邮件等）会附带发送当刻的游戏截图，
+                // 先点掉窗口就只剩空页面了
+                notification.send("砺行复礼：已领取本周复礼");
+
+                // 关闭“获得”窗口
+                await textOCREnhanced("获得", 2, 1, 0, 400, 150, 1120, 800);
+                await recordLixingCD(routeName);
+                return;
+            }
+
+            // 读一下实际文字便于排查（可能是“已领取”或界面未就绪）
+            const fuliText = await textOCREnhanced("", 1, 0, 3, FULI_TEXT_X, FULI_TEXT_Y, FULI_TEXT_W, FULI_TEXT_H);
+            const fuliRaw = (fuliText.text || "").replace(/\s/g, "");
+            if (fuliRaw.indexOf("已领取") >= 0) {
+                // 已领取同样记录CD，避免重复进入界面
+                log.info(`砺行复礼本周已领取（识别结果：“${fuliRaw}”）`);
+                notification.send("砺行复礼：本周已领取过，仅记录冷却");
+                await recordLixingCD(routeName);
+            } else {
+                log.warn(`未识别到“本周可领取”（当前识别结果：“${fuliRaw}”），本次不领取砺行复礼，也不记录CD`);
+                notification.send(`砺行复礼：未识别到“本周可领取”（识别结果：${fuliRaw || "空"}），本次跳过`);
+            }
+        } catch (error) {
+            if (error.message === "A task was canceled." || error.message === "取消自动任务") { throw error; }
+            log.error("执行砺行复礼领取过程中出现错误: {error}", error.message);
+        } finally {
+            // 砺行任务是最后执行的，这里统一收尾退出领取界面
+            lixingSession.page = null;
+            lixingSession.pageOpened = false;
+            await genshin.returnMainUi();
         }
     }
 
