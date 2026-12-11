@@ -37,6 +37,13 @@ var PartyAuto = (function () {
     var NAME_REGION = { x: 120, y: 40, w: 1680, h: 680 };
     var TEAM_REGION = { x: 40, y: 900, w: 480, h: 160 };
 
+    // ESC（派蒙菜单）左侧竖排图标：从上往下依次是 角色/背包/任务/地图/活动/纪行/邮件。
+    // 不同版本会多出「幻想真境剧诗」之类，所以按 y 逐个往下试，不写死只点一个。
+    var MENU_ICON_X = 64;
+    var MENU_ICON_YS = [156, 249, 342, 435, 528];
+    // 角色页左侧卡片网格（名字在卡片底部，OCR 整块读再按词典过滤）
+    var CHAR_GRID_REGION = { x: 80, y: 100, w: 700, h: 880 };
+
     // 太泛的别名不参与路线匹配，避免“白萝卜”命中瑶瑶的“萝卜”、“鱼肉”命中心海的“鱼”
     var BAD_ALIAS = {
         "将军": 1, "天帝": 1, "叶天帝": 1, "书记": 1, "偶像": 1, "鱼": 1,
@@ -121,6 +128,8 @@ var PartyAuto = (function () {
         return out;
     }
     var partyDisabled = false;
+    // 本次运行是否已经试过识别角色：识别不出来时不要每条路线都重开一次角色页
+    var ownedScanTried = false;
     var materialPathRules = [];
     var baseName = "";
     var currentAvatars = [];
@@ -1049,6 +1058,53 @@ var PartyAuto = (function () {
         for (var i = 0; i < title.length; i++) {
             if (/队伍配置|队伍预设|编队/.test(String(title[i].text || ""))) return true;
         }
+        return false;
+    }
+
+    /**
+     * 是不是「角色」页（ESC → 角色），不是队伍配置里的角色选择弹层。
+     * 特征：左上角有「角色」标题；底部没有队伍配置 / 加入·更换·换下 这一套按钮。
+     */
+    function atCharacterScreen() {
+        var top = ocrRegion(0, 0, 900, 140);
+        var t = "";
+        for (var i = 0; i < top.length; i++) t += String(top[i].text || "");
+        if (!/角色/.test(t)) return false;
+        var bottom = ocrRegion(0, 880, 1920, 200);
+        var b = "";
+        for (var j = 0; j < bottom.length; j++) b += String(bottom[j].text || "");
+        if (/快速编队|队伍配置|队伍预设|出战/.test(b)) return false;
+        if (/加入|更换|换下|确认/.test(b)) return false;
+        return true;
+    }
+
+    /**
+     * 打开 ESC 菜单里的「角色」页。
+     * 这条路不依赖固定队伍，开局第一次识别角色走它；走不通再退回去用队伍配置那条老路。
+     */
+    async function openCharacterScreen() {
+        if (atCharacterScreen()) return true;
+        // 可能叠着队伍界面/背包：先统一回主界面，否则按 ESC 只会退一层
+        try { await genshin.returnMainUi(); } catch (e0) { }
+        await sleep(1200);
+        for (var attempt = 0; attempt < 2; attempt++) {
+            try { keyPress("VK_ESCAPE"); } catch (e1) { }
+            await sleep(1000);
+            for (var i = 0; i < MENU_ICON_YS.length; i++) {
+                try { click(MENU_ICON_X, MENU_ICON_YS[i]); } catch (e2) { }
+                await sleep(1100);
+                if (atCharacterScreen()) {
+                    dlog("已打开角色页（ESC 菜单里第 " + (i + 1) + " 个图标）");
+                    return true;
+                }
+                // 点到别的页了（背包/任务/地图…）：两下 ESC 退回主界面，重开菜单再试下一个
+                try { keyPress("VK_ESCAPE"); } catch (e3) { }
+                await sleep(600);
+                try { keyPress("VK_ESCAPE"); } catch (e4) { }
+                await sleep(900);
+            }
+        }
+        dlog("ESC 菜单里没打开「角色」页");
         return false;
     }
 
@@ -2067,9 +2123,12 @@ var PartyAuto = (function () {
             if (!(await openPartySetup())) return { ok: false, reason: "party-open", need: planLabels(plan) };
         }
 
-        // ---------- 阶段 2：按计划依次填人 ----------
-        // 先填 4/3/2，最后用「更换」处理 1 号位（它不会为空，只能覆盖）
-        var fillOrder = [3, 2, 1, 0];
+        // ---------- 阶段 2：按计划依次填人（1 → 2 → 3 → 4）----------
+        // 游戏补位规则：下人以后剩下的角色往前顶，新加入的角色进「最前面的空位」。
+        // 所以上人顺序必须和空位顺序一致，从 1 号位开始按槽位往下走；
+        // 反过来先填 4 号位，人会落在最前面的空位，后面的槽位全部错位。
+        // 1 号位不会为空（队伍至少留一人），第一个处理它正好是「更换」。
+        var fillOrder = [0, 1, 2, 3];
         var used = {};
         var failedHard = "";
         var failedStrict = false;
@@ -2261,25 +2320,73 @@ var PartyAuto = (function () {
         return out;
     }
 
-    /**
-     * 一次把角色列表翻完，结果写进缓存（按 UID）。
-     * 之后 probeRole 直接查缓存，不再反复开界面判断。
-     * force=true 时忽略已有缓存强制重扫（设置里的「重新识别角色」）。
-     */
-    async function scanOwnedAll(force) {
-        var uid = currentUid();
-        if (!force && ownedFull && (!ownedUid || !uid || ownedUid === uid) && Object.keys(ownedCache).length > 0) {
-            dlog("角色缓存已经完整（" + Object.keys(ownedCache).length + " 个），跳过识别");
-            return { ok: true, cached: true, count: Object.keys(ownedCache).length };
+    /** 读「角色」页左侧卡片网格里的名字（网格是多列，一次读整块再按词典过滤）。 */
+    function readCharacterGridNames() {
+        var out = [];
+        var arr = ocrRegion(CHAR_GRID_REGION.x, CHAR_GRID_REGION.y, CHAR_GRID_REGION.w, CHAR_GRID_REGION.h);
+        for (var i = 0; i < arr.length; i++) {
+            var t = String(arr[i].text || "").replace(/[\s\u3000:：·]/g, "");
+            if (!t || t.length < 2) continue;
+            var c = canonicalOf(t);
+            if (c && out.indexOf(c) < 0) out.push(c);
         }
-        if (partyDisabled) return { ok: false, reason: "party-disabled" };
-        dlog("第一次运行：完整识别一遍角色列表（以后直接读缓存）…");
-        if (!(await openPartySetup())) return { ok: false, reason: "no-party-ui" };
+        return out;
+    }
+
+    /** 角色页滚动：在卡片网格上按住往上拖。 */
+    async function scrollCharacterGrid() {
+        try {
+            moveMouseTo(360, 720);
+            await sleep(80);
+            leftButtonDown();
+            for (var i = 0; i < 10; i++) {
+                moveMouseBy(0, -72);
+                await sleep(25);
+            }
+            leftButtonUp();
+            await sleep(700);
+        } catch (e) {
+            wlog("角色页滚动失败：" + String(e));
+        }
+    }
+
+    /**
+     * 路径 A：ESC →「角色」页，把整本角色列表翻一遍。
+     * 这条路不依赖固定队伍，开局第一次识别走它。
+     */
+    async function scanOwnedFromCharacterScreen() {
+        var opened = false;
+        try { opened = await openCharacterScreen(); } catch (eOp) { opened = false; }
+        if (!opened) {
+            try { await genshin.returnMainUi(); } catch (e0) { }
+            return { ok: false, reason: "no-character-screen", found: null, count: 0 };
+        }
+        var found = {};
+        var idle = 0;
+        for (var page = 0; page < 24; page++) {
+            var before = Object.keys(found).length;
+            var names = readCharacterGridNames();
+            for (var i = 0; i < names.length; i++) found[names[i]] = true;
+            if (Object.keys(found).length === before) idle++; else idle = 0;
+            if (idle >= 2) break;
+            if (page < 23) await scrollCharacterGrid();
+        }
+        try { await genshin.returnMainUi(); } catch (e1) { }
+        await sleep(600);
+        return { ok: true, found: found, count: Object.keys(found).length };
+    }
+
+    /**
+     * 路径 B（兜底）：固定队伍 → 点 1 号位 → 角色选择弹层，单列翻完。
+     * 角色页打不开、或者只认出很少几个角色时才走这里。
+     */
+    async function scanOwnedFromRosterList() {
+        if (!(await openPartySetup())) return { ok: false, reason: "no-party-ui", found: null, count: 0 };
         var opened = false;
         try { opened = await openRosterAtSlot(0); } catch (e) { opened = false; }
         if (!opened) {
             await closePartySetup();
-            return { ok: false, reason: "no-roster" };
+            return { ok: false, reason: "no-roster", found: null, count: 0 };
         }
         var found = {};
         var idle = 0;
@@ -2293,19 +2400,86 @@ var PartyAuto = (function () {
         }
         await closeRoster();
         await closePartySetup();
-        var count = Object.keys(found).length;
-        if (count < 5) {
-            wlog("角色列表只识别到 " + count + " 个，这次不写入缓存（下次再试）");
-            return { ok: false, reason: "too-few", count: count };
+        return { ok: true, found: found, count: Object.keys(found).length };
+    }
+
+    /**
+     * 开局第一次识别角色：先走 ESC →「角色」页（不依赖队伍），
+     * 不行再退回「固定队伍 → 角色选择弹层」那条老路。
+     * 结果写进缓存（按 UID），之后 probeRole 直接查缓存，不再反复开界面判断。
+     * force=true 时忽略已有缓存强制重扫（设置里的「重新识别角色」）。
+     */
+    async function scanOwnedAll(force) {
+        var uid = currentUid();
+        if (!force && ownedFull && (!ownedUid || !uid || ownedUid === uid) && Object.keys(ownedCache).length > 0) {
+            dlog("角色缓存已经完整（" + Object.keys(ownedCache).length + " 个），跳过识别");
+            return { ok: true, cached: true, count: Object.keys(ownedCache).length };
         }
+        dlog("第一次运行：识别一遍角色列表（以后直接读缓存）…");
+
+        var found = null;
+        var src = "";
+
+        // 路径 A：ESC → 角色页。这条路跟队伍无关，队伍界面坏了也能用。
+        try {
+            var a = await scanOwnedFromCharacterScreen();
+            if (a.ok && a.count >= 5) {
+                found = a.found;
+                src = "角色页";
+            } else if (a.ok) {
+                wlog("角色页只识别到 " + a.count + " 个角色，改用队伍配置再试一次");
+            } else {
+                dlog("角色页没打开（" + a.reason + "），改用队伍配置");
+            }
+        } catch (eA) {
+            wlog("角色页识别失败：" + String(eA));
+        }
+
+        // 路径 B：队伍配置 → 角色选择弹层
+        if (!found && !partyDisabled) {
+            try {
+                var b = await scanOwnedFromRosterList();
+                if (b.ok && b.count >= 5) {
+                    found = b.found;
+                    src = "队伍配置";
+                } else if (b.ok) {
+                    wlog("队伍配置只识别到 " + b.count + " 个角色");
+                }
+            } catch (eB) {
+                wlog("队伍配置识别失败：" + String(eB));
+            }
+        }
+
+        if (!found) {
+            wlog("这次没能识别角色（角色页和队伍配置都没读出来），下次启动再试");
+            return { ok: false, reason: "no-screen" };
+        }
+
+        var count = Object.keys(found).length;
+
+        // 当前队伍里的角色是「确定拥有」的：扫描结果里少了它们，说明这一轮没读全
+        // （OCR 阈值不对、列表没滚动到、界面没加载完），这种半份名单不能写进缓存，
+        // 否则本来有的角色会被当成「没有」，整条路线白跳过。
+        var mustHave = [];
+        for (var qi = 0; qi < currentAvatars.length; qi++) if (currentAvatars[qi]) mustHave.push(currentAvatars[qi]);
+        for (var si = 0; si < slotCache.length; si++) if (slotCache[si]) mustHave.push(slotCache[si]);
+        var lost = [];
+        for (var li = 0; li < mustHave.length; li++) {
+            if (mustHave[li] && !found[mustHave[li]] && lost.indexOf(mustHave[li]) < 0) lost.push(mustHave[li]);
+        }
+        if (lost.length) {
+            wlog("角色识别结果里少了当前队伍的角色（" + lost.join("、") + "），这次不写入缓存，下次再试");
+            return { ok: false, reason: "incomplete", count: count, missingInScan: lost };
+        }
+
         ownedCache = found;
         ownedNo = {};
         ownedFull = true;
         ownedUid = uid || "";
         ownedAt = nowStamp();
         saveOwned();
-        elog("角色识别完成：" + count + " 个角色，已按 UID " + (ownedUid || "未知") + " 存到本地，之后不再重复识别");
-        return { ok: true, cached: false, count: count };
+        elog("角色识别完成：" + count + " 个角色（来源：" + src + "），已按 UID " + (ownedUid || "未知") + " 存到本地，之后不再重复识别");
+        return { ok: true, cached: false, count: count, source: src };
     }
 
     /**
@@ -2380,7 +2554,9 @@ var PartyAuto = (function () {
 
         // 第一次运行（或换了 UID、点了重新识别）：完整翻一遍角色列表，之后全部走缓存。
         // 以前是每次要用到才一个个判断，一个角色开一次队伍界面，路线一多就来回折腾。
-        if (!ownedFull && !partyDisabled) {
+        // 这里不再看 partyDisabled：角色页（ESC → 角色）跟队伍界面无关，队伍换不了也能识别。
+        if (!ownedFull && !ownedScanTried) {
+            ownedScanTried = true;
             try {
                 await scanOwnedAll(false);
             } catch (eScan) {
@@ -2820,6 +2996,7 @@ var PartyAuto = (function () {
         loadMaterialReqs();
         loadTeamPlans();
         loadOwned();
+        ownedScanTried = false;
         if (opts.refreshCharacters) {
             // 设置里勾了「重新识别角色」：清空旧名单，进游戏后重扫一次，并顺手把勾去掉
             resetOwned();

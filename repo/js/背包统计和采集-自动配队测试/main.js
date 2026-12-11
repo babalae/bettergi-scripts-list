@@ -30,7 +30,7 @@ var DROP_FILE = "assets/monster_drops.json";
 (async function () {
     var T0 = Date.now();
     var S = (typeof settings !== "undefined" && settings) ? settings : {};
-    log.info("背包统计和采集 v2.3.4 自动配队测试版 启动");
+    log.info("背包统计和采集 v2.3.5 自动配队测试版 启动");
 
     // ---------------- 配置 ----------------
     function txt(key, def) {
@@ -239,7 +239,16 @@ var DROP_FILE = "assets/monster_drops.json";
                 log.info("角色识别：已缓存 {0} 个角色（UID {1}，{2} 识别），本次不再重复识别",
                     ownedSum.count, ownedSum.uid || "未知", ownedSum.at || "上次");
             } else {
-                log.info("角色识别：还没有完整识别过，第一次需要配队时会自动识别一遍并记到本地");
+                // 开局就把账号角色认完（ESC → 角色），别等第一条路线再开界面。
+                // 这一步失败也不影响流程：第一次配队时还会再试一次。
+                log.info("角色识别：还没有完整识别过，现在打开 ESC → 角色识别一遍…");
+                var scanRes = null;
+                try { scanRes = await PartyAuto.scanOwnedAll(false); } catch (eScan0) { scanRes = null; }
+                if (scanRes && scanRes.ok) {
+                    log.info("角色识别：{0} 个角色{1}", scanRes.count, scanRes.cached ? "（读本地缓存）" : "，已存到本地");
+                } else {
+                    log.warn("角色识别：开局没识别成功（{0}），第一次配队时会再试一次", (scanRes && scanRes.reason) || "未知");
+                }
             }
         } catch (eOwn) { }
     }
