@@ -677,7 +677,7 @@ var PartyAuto = (function () {
 
     /**
      * 读取材料需求表 data/material_roles.json。
-     * materials: 材料名 → { element, optional, roles }
+     * materials: 材料名 → { element, optional, roles, pinFirst }
      * pathRules: 路径/文件名包含 match → { element, optional, roles }
      */
     function loadMaterialReqs() {
@@ -737,7 +737,7 @@ var PartyAuto = (function () {
 
     function normalizeReq(raw) {
         if (!raw) return null;
-        var out = { element: "", optional: !!raw.optional, roles: [] };
+        var out = { element: "", optional: !!raw.optional, roles: [], pinFirst: raw.pinFirst === true };
         var el = String(raw.element || "").trim();
         if (el && ELEMENT_SET[el]) out.element = el;
         var arr = raw.roles || [];
@@ -1682,27 +1682,49 @@ var PartyAuto = (function () {
     function teamPlanFor(relPath, item, name) {
         var mat = primaryMaterialOf(relPath, item, name);
         var spec = null;
-        if (!spec && mat && teamPlans.materials[mat]) spec = teamPlans.materials[mat];
-        if (!spec) {
-            for (var k = 0; k < teamPlans.keywords.length; k++) {
-                var kw = teamPlans.keywords[k];
-                if (!kw || !kw.match) continue;
-                if (String(relPath || "").indexOf(kw.match) >= 0 || String(name || "").indexOf(kw.match) >= 0) {
-                    spec = kw.slots;
-                    break;
-                }
+        var specPinFirst = false;
+        var kwHit = false;
+        var kwHard = false;
+        // 关键词比材料通用规则更具体，先匹配（禽肉砂糖、万叶少女或鹿、兽肉-丝柯克 这种点名版）
+        for (var k = 0; k < teamPlans.keywords.length; k++) {
+            var kw = teamPlans.keywords[k];
+            if (!kw || !kw.match) continue;
+            if (String(relPath || "").indexOf(kw.match) >= 0 || String(name || "").indexOf(kw.match) >= 0) {
+                spec = kw.slots;
+                specPinFirst = kw.pinFirst === true;
+                kwHit = true;
+                kwHard = kw.hard === true;
+                break;
             }
         }
+        if (!spec && mat && teamPlans.materials[mat]) spec = teamPlans.materials[mat];
         var out = [];
         var need = rolesOfRoute(relPath, item, name);
         // 路径名里点名的角色（兽肉-万叶少女…、[钟离版]）是硬性要求：
         // 只认他本人，账号没有就跳过这条路线，不再拿琴/砂糖顶替。
         // 材料表里的 roles（例如兽肉→丝柯克）不算点名，只作为 1 号位首选。
         var named = [];
-        var pathRoles = rolesOfPath(relPath);
-        for (var n0 = 0; n0 < pathRoles.length; n0++) {
-            var pn = canonicalOf(pathRoles[n0]);
-            if (pn && named.indexOf(pn) < 0) named.push(pn);
+        // 关键词规则已经点名了这套阵容（例如「万叶少女或鹿」里不是鹿野院平藏，
+        // 而是菈乌玛/哥伦比娅），就不再按目录名硬解析角色，免得认错人。
+        if (!kwHit) {
+            var pathRoles = rolesOfPath(relPath);
+            for (var n0 = 0; n0 < pathRoles.length; n0++) {
+                var pn = canonicalOf(pathRoles[n0]);
+                if (pn && named.indexOf(pn) < 0) named.push(pn);
+            }
+        }
+        // spec 里已经写到的人不用再单独占一个槽：
+        // 「冷鲜肉[迪希雅]」的迪希雅在方案里已经排在 1 号位，再塞一次就重复占两个槽。
+        if (named.length && spec) {
+            var keepNamed = [];
+            for (var kn = 0; kn < named.length; kn++) {
+                var inSpec = false;
+                for (var si2 = 0; si2 < spec.length; si2++) {
+                    if (expandSlotSpec(spec[si2]).indexOf(named[kn]) >= 0) { inSpec = true; break; }
+                }
+                if (!inSpec) keepNamed.push(named[kn]);
+            }
+            named = keepNamed;
         }
         // 路线名写「万叶少女或鹿」这种并列，是任一都行，不是三个都要：
         // 合成一个槽的候选链，有其中一个就能跑。
@@ -1737,7 +1759,10 @@ var PartyAuto = (function () {
                     chain: slotChain,
                     spec: spec[s],
                     specKey: specKey,
-                    fromSpec: true
+                    fromSpec: true,
+                    // 关键词写 hard:true 的（禽肉砂糖、兽肉-丝柯克、万叶少女或鹿），
+                    // 里面的具名角色槽算刚需，换不到就跳过这条路线
+                    forceHard: kwHit && kwHard && specKey.charAt(0) !== "@"
                 });
             }
         } else {
@@ -1792,6 +1817,11 @@ var PartyAuto = (function () {
                 out[h].hard = true;
                 continue;
             }
+            if (out[h].forceHard) {
+                // 关键词规则里点名的具名角色（禽肉砂糖→砂糖、兽肉-丝柯克→丝柯克）
+                out[h].hard = true;
+                continue;
+            }
             var isNeedSlot = false;
             // @风/@冲刺/@跑图 这种通用补位槽永远不算需求槽，
             // 哪怕链里正好有个雷泽也不能因此把「绯樱绣球」判成刚需雷。
@@ -1836,7 +1866,10 @@ var PartyAuto = (function () {
         }
         // 1 号位固定保命位：游戏底层 1 号位下不掉，干脆放血厚/能扛的角色常驻，
         // 材料需求顺延到 2~4 号位。跑图速度不靠 1 号位，靠后面的双风 + 跑图角色。
-        if (opts.walkFirst) {
+        // 例外：路线/材料点名「1 号位必须是某个人」时不动它——
+        // 魔晶块要靠莉奈娅自动破矿、禽肉砂糖版要求砂糖亲自跑，这些人不在 1 号位就没效果。
+        var pinFirst = specPinFirst || !!(materialReqs[mat] && materialReqs[mat].pinFirst);
+        if (opts.walkFirst && !pinFirst) {
             out = placeGuardSlot(out);
         }
         return out;

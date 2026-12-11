@@ -45,8 +45,11 @@
       "optional": true
     },
     "魔晶块": {
-      "element": "岩",
-      "optional": true
+      "roles": [
+        "莉奈娅"
+      ],
+      "optional": false,
+      "pinFirst": true
     },
     "石珀": {
       "element": "岩",
@@ -84,7 +87,10 @@
     },
     "琉璃袋": {
       "roles": [
-        "纳西妲"
+        "绮良良",
+        "早柚",
+        "凯亚",
+        "瑶瑶"
       ],
       "optional": true
     },
@@ -257,10 +263,10 @@
     "冷鲜肉": {
       "element": "火",
       "roles": [
-        "绮良良",
-        "埃洛伊"
+        "迪希雅"
       ],
-      "optional": false
+      "optional": false,
+      "pinFirst": true
     },
     "晶化骨髓": {
       "element": "岩",
@@ -357,6 +363,27 @@
     "小灯草": {
       "roles": [
         "纳西妲"
+      ],
+      "optional": true
+    },
+    "鳗肉": {
+      "roles": [
+        "早柚",
+        "瑶瑶",
+        "蓝砚"
+      ],
+      "optional": true
+    },
+    "堇瓜": {
+      "roles": [
+        "枫原万叶",
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "神秘的肉": {
+      "roles": [
+        "枫原万叶"
       ],
       "optional": true
     }

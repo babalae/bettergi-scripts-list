@@ -30,7 +30,7 @@ var DROP_FILE = "assets/monster_drops.json";
 (async function () {
     var T0 = Date.now();
     var S = (typeof settings !== "undefined" && settings) ? settings : {};
-    log.info("背包统计和采集 v2.3.3 自动配队测试版 启动");
+    log.info("背包统计和采集 v2.3.4 自动配队测试版 启动");
 
     // ---------------- 配置 ----------------
     function txt(key, def) {
