@@ -1514,11 +1514,15 @@
 
     // 打开「冒险之证 → 委托 → 查看详情」领取页，并读取本周完成进度
     // 成功返回 { ok: true, progressCount }，失败返回 { ok: false, reason }
-    // 本次运行内共享砺行领取页：阶段奖励与复礼只按一次 F1，后者直接复用同一个界面
+    // 本次运行内共享砺行领取页，两个字段职责分开：
+    //   pageOpened —— 页面是否已按 F1 打开过，只决定要不要重新导航
+    //   page       —— 已确认的页面结论（只有确定的结果才会写入）
+    // 识别失败（OCR 未命中、进度解析失败）不写入 page，这样后执行的砺行任务会在
+    // 同一个页面上重新识别，不会因为一次 OCR 失误被连带跳过，也不需要再次按 F1。
     const lixingSession = { pageOpened: false, page: null };
 
     async function openLixingClaimPage() {
-        // 本次运行已经拿到过页面状态：直接复用，不再进入
+        // 本次运行已经拿到过确定的页面结论：直接复用，不再进入
         if (lixingSession.page) {
             const cached = lixingSession.page;
             log.info(cached.ok
@@ -1540,7 +1544,8 @@
             lixingSession.pageOpened = true;
         }
 
-        const remember = (result) => {
+        // 只有确定的结果才写入共享状态，失败结果一律不缓存
+        const rememberConfirmed = (result) => {
             lixingSession.page = result;
             return result;
         };
@@ -1548,7 +1553,10 @@
         // 先识别本周砺行目标状态：没识别到“已完成”一律视为未完成
         const finished = await textOCREnhanced("已完成", 3, 0, 0, 532, 369, 211, 33);
         if (!finished.found) {
-            return remember({ ok: false, reason: "本周砺行目标未完成" });
+            // 这里分不出“本周确实未完成”和“OCR 没认出来”，属于不确定结果，不写缓存：
+            // 保留 pageOpened，后执行的砺行任务会在同一页面重新识别，不会被这一次失败连带跳过
+            log.warn("未识别到本周砺行目标状态（已完成），本次不领取；页面已打开，后续砺行任务会在同一页面重试识别");
+            return { ok: false, reason: "未识别到本周砺行目标状态（已完成）" };
         }
 
         // 读取“完成进度：X/8”，区域为 (1245,552) 到 (1409,581)
@@ -1569,10 +1577,12 @@
             : progressText.match(/(\d+)/);
 
         if (!numberMatched) {
+            // 同样属于识别失败：不写缓存，后执行的砺行任务在同一页面重新识别
+            log.warn(`未能识别到“完成进度：X/8”（当前识别结果：“${progressText}”），本次不领取；页面已打开，后续砺行任务会在同一页面重试识别`);
             return { ok: false, reason: `未能识别到“完成进度：X/8”（当前识别结果：“${progressText}”）` };
         }
 
-        return remember({ ok: true, progressCount: Number(numberMatched[1]) });
+        return rememberConfirmed({ ok: true, progressCount: Number(numberMatched[1]) });
     }
 
     // 记录指定路线 CD 到下周五 4 点
