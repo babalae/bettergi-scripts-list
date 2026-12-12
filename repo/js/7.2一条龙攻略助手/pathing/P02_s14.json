@@ -1,0 +1,55 @@
+{
+ "config": {
+  "realtime_triggers": {
+   "AutoPick": true
+  }
+ },
+ "farming_info": {
+  "allow_farming_count": false,
+  "duration_seconds": 0,
+  "elite_details": "",
+  "elite_mob_count": 0,
+  "normal_mob_count": 0,
+  "primary_target": "",
+  "total_mora": 0
+ },
+ "info": {
+  "name": "P02_s14",
+  "bgi_version": "0.67.0",
+  "type": "collect",
+  "order": 0,
+  "description": "P02 第14段（1点）",
+  "authors": [],
+  "enable_monster_loot_split": false,
+  "map_name": "Teyvat",
+  "map_match_method": "TemplateMatch",
+  "items": [],
+  "version": "0.4.0",
+  "tags": [
+   "7.2一条龙",
+   "P02"
+  ]
+ },
+ "positions": [
+  {
+   "action": "",
+   "action_params": "",
+   "id": 1,
+   "move_mode": "walk",
+   "point_ext_params": {
+    "misidentification": {
+     "type": [
+      "unrecognized"
+     ],
+     "handling_mode": "previousDetectedPoint",
+     "arrival_time": 0
+    },
+    "description": "",
+    "enable_monster_loot_split": false
+   },
+   "type": "target",
+   "x": 4507.5,
+   "y": 9910.1
+  }
+ ]
+}

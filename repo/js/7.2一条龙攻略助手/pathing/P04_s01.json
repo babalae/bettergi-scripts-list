@@ -1,0 +1,94 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第1段（按审核表切分，含3点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438063,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s01",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "force_tp",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【七天神像特普洛绿洲#130099】\n第一步段首传送",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "teleport",
+      "x": 3817.1875,
+      "y": 10093.5
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【笼酸浆#130964】\n拾取1颗【笼酸浆】\n",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3813.2344,
+      "y": 10101.4063
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【限时挑战#130172】\n在此处与【霜精】交互【我来挑战!】触发并【进入】【雪球发射器】完成限时挑战【在80秒内穿过20个冰环】【北侧】出现【奇馈宝箱#130322】。并在过程中拾取【冰神瞳#130171】。（注意：该限时挑战无容错，不能遗漏任何一个冰环） [P04-01]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3830.9375,
+      "y": 10108.1094
+    }
+  ]
+}
