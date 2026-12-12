@@ -36,7 +36,6 @@ let blacklistSet = new Set();
 const routeFailures = new Map();
 let state;
 let pathings;
-let localeTimeSupported;
 let lastBuffTime = 0;
 let currentFood = "";
 let monsterInfoObject;
@@ -50,7 +49,7 @@ const HTML_CONFIG_COUNTDOWN_MS = 10 * 1000;
 const HTML_RUNTIME_FIELDS = [
     "openHtmlConfig", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
     "sortMode", "pickup_Mode", "onlyRelatedItems", "disableSecondCheck", "activeDumperMode", "eatBuff",
-    "detectRevival", "detectHealthBar", "timeRule", "findFInterval", "pickupDelay", "rollingDelay", "timeMove",
+    "detectRevival", "detectHealthBar", "timeRule", "serverTimezone", "findFInterval", "pickupDelay", "rollingDelay", "timeMove",
     "enableCoordCheck", "useCrystalflyCatcher", "logMonsterCount"
 ];
 const HTML_ROUTE_FIELDS = [
@@ -59,11 +58,31 @@ const HTML_ROUTE_FIELDS = [
     "priorityTags", "excludeTags", "efficiencyIndex", "curiosityFactor", "ignoreRate",
     "targetMonsters"
 ];
+const SERVER_TIMEZONE_AUTO = "跟随 BetterGI 设置";
+const DEFAULT_SERVER_TZ_OFFSET_MS = 8 * 3600 * 1000;
+const MIN_TZ_OFFSET_MS = -12 * 3600 * 1000;
+const MAX_TZ_OFFSET_MS = 14 * 3600 * 1000;
+const DAILY_RESET_HOUR = 4;
+const NORMAL_MONSTER_CD_MS = 12 * 3600 * 1000;
+const DEFAULT_CD_TIME = "1970-01-01T00:00:00.000Z";
+const CD_EPOCH_SENTINEL_MS = 48 * 3600 * 1000;
+const SERVER_TIMEZONE_OPTIONS = Object.freeze([
+    SERVER_TIMEZONE_AUTO,
+    "UTC+8（国服/亚服/台港澳服）",
+    "UTC+1（欧服）",
+    "UTC-5（美服）"
+]);
+const SERVER_TIMEZONE_OFFSET_MAP = Object.freeze({
+    "UTC+8（国服/亚服/台港澳服）": 8 * 3600 * 1000,
+    "UTC+1（欧服）": 1 * 3600 * 1000,
+    "UTC-5（美服）": -5 * 3600 * 1000
+});
 const HTML_CONFIG_SELECTS = Object.freeze({
     operationMode: ["运行锄地路线", "调试路线分配", "启用仅指定怪物模式"],
     groupIndex: ["路径组一", "路径组二", "路径组三", "路径组四", "路径组五", "路径组六", "路径组七", "路径组八", "路径组九", "路径组十"],
     sortMode: ["原文件顺序", "效率降序", "高收益优先"],
-    pickupMode: ["模板匹配拾取，拾取狗粮和怪物材料", "模板匹配拾取，只拾取狗粮", "bgi原版拾取", "不拾取任何物品"]
+    pickupMode: ["模板匹配拾取，拾取狗粮和怪物材料", "模板匹配拾取，只拾取狗粮", "bgi原版拾取", "不拾取任何物品"],
+    serverTimezone: [...SERVER_TIMEZONE_OPTIONS]
 });
 
 // 基础识别区域（基于 1920×1080 分辨率）
@@ -186,7 +205,6 @@ const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(
     //通用预处理
     await loadConfig();
     loadRouteFailures();
-    localeTimeSupported = await checkLocaleTimeSupport();
     if (!await openHoeingHtmlConfigPanel()) return;
     // HTML 面板可能修改了当前配置；重新派生运行时变量。
     await loadConfig();
@@ -391,6 +409,206 @@ async function loadConfig() {
     groupTags = groupSettings.map(str =>
         str.split('，').map(tag => tag.trim()).filter(Boolean)
     );
+    const rawServerTimezone = String(settings.serverTimezone || "").trim();
+    if (!rawServerTimezone) {
+        settings.serverTimezone = SERVER_TIMEZONE_AUTO;
+    } else if (rawServerTimezone !== SERVER_TIMEZONE_AUTO && parseUtcOffsetSettingMs(rawServerTimezone) === null) {
+        log.warn(`未知游戏服务器时区配置「${rawServerTimezone}」，已回退为「${SERVER_TIMEZONE_AUTO}」`);
+        settings.serverTimezone = SERVER_TIMEZONE_AUTO;
+    }
+}
+
+/* ========================= 服务器时区与 CD 时间工具 ========================= */
+function formatUtcOffset(offsetMs, colon = false) {
+    const totalMinutes = Math.round(offsetMs / 60000);
+    const sign = totalMinutes >= 0 ? "+" : "-";
+    const absMinutes = Math.abs(totalMinutes);
+    const hours = Math.floor(absMinutes / 60);
+    const minutes = absMinutes % 60;
+    if (colon) {
+        return `${sign}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+    return minutes === 0
+        ? `UTC${sign}${hours}`
+        : `UTC${sign}${hours}:${String(minutes).padStart(2, "0")}`;
+}
+
+function readHostServerTimezoneOffsetMs() {
+    try {
+        if (typeof ServerTime !== "undefined" && ServerTime) {
+            let raw = null;
+            if (typeof ServerTime.getServerTimeZoneOffset === "function") {
+                raw = Number(ServerTime.getServerTimeZoneOffset());
+            } else if (typeof ServerTime.GetServerTimeZoneOffset === "function") {
+                raw = Number(ServerTime.GetServerTimeZoneOffset());
+            }
+            if (raw !== null && Number.isFinite(raw) && raw >= MIN_TZ_OFFSET_MS && raw <= MAX_TZ_OFFSET_MS) {
+                return raw === 0 ? 0 : raw;
+            }
+        }
+    } catch { /* 旧版宿主或非宿主环境可能不支持 ServerTime */ }
+    return null;
+}
+
+function parseUtcOffsetSettingMs(value) {
+    const text = String(value || "").trim();
+    if (!text) return null;
+    if (Object.prototype.hasOwnProperty.call(SERVER_TIMEZONE_OFFSET_MAP, text)) {
+        return SERVER_TIMEZONE_OFFSET_MAP[text];
+    }
+    const match = text.match(/UTC\s*([+-])\s*(\d{1,2})(?::(\d{2}))?/i);
+    if (!match) return null;
+    const sign = match[1] === "-" ? -1 : 1;
+    const hours = Number(match[2]);
+    const minutes = Number(match[3] || 0);
+    if (minutes >= 60) return null;
+    const offsetMs = sign * (hours * 60 + minutes) * 60 * 1000;
+    if (offsetMs < MIN_TZ_OFFSET_MS || offsetMs > MAX_TZ_OFFSET_MS) return null;
+    return offsetMs === 0 ? 0 : offsetMs;
+}
+
+function resolveServerTimezone(settingValue) {
+    const text = String(settingValue || "").trim();
+    if (!text || text === SERVER_TIMEZONE_AUTO) {
+        const hostOffsetMs = readHostServerTimezoneOffsetMs();
+        if (hostOffsetMs !== null) {
+            return {
+                setting: SERVER_TIMEZONE_AUTO,
+                offsetMs: hostOffsetMs,
+                label: formatUtcOffset(hostOffsetMs),
+                source: "host",
+                sourceText: "跟随 BetterGI 设置"
+            };
+        }
+        return {
+            setting: SERVER_TIMEZONE_AUTO,
+            offsetMs: DEFAULT_SERVER_TZ_OFFSET_MS,
+            label: formatUtcOffset(DEFAULT_SERVER_TZ_OFFSET_MS),
+            source: "fallback",
+            sourceText: "未获取到 BetterGI 服务器时区，默认 UTC+8"
+        };
+    }
+    const parsedOffsetMs = parseUtcOffsetSettingMs(text);
+    if (parsedOffsetMs !== null) {
+        return {
+            setting: text,
+            offsetMs: parsedOffsetMs,
+            label: formatUtcOffset(parsedOffsetMs),
+            source: "manual",
+            sourceText: "脚本手动指定"
+        };
+    }
+    const hostOffsetMs = readHostServerTimezoneOffsetMs();
+    const fallbackOffsetMs = hostOffsetMs !== null ? hostOffsetMs : DEFAULT_SERVER_TZ_OFFSET_MS;
+    return {
+        setting: SERVER_TIMEZONE_AUTO,
+        offsetMs: fallbackOffsetMs,
+        label: formatUtcOffset(fallbackOffsetMs),
+        source: hostOffsetMs !== null ? "host" : "fallback",
+        sourceText: hostOffsetMs !== null ? "配置无效，已回退跟随 BetterGI 设置" : "配置无效，已回退默认 UTC+8"
+    };
+}
+
+function parseCdTime(raw) {
+    if (raw instanceof Date) {
+        return Number.isNaN(raw.getTime()) ? new Date(0) : raw;
+    }
+    if (typeof raw === "number") {
+        const date = new Date(raw);
+        return Number.isNaN(date.getTime()) ? new Date(0) : date;
+    }
+    if (typeof raw !== "string") return new Date(0);
+    const trimmed = raw.trim();
+    if (!trimmed) return new Date(0);
+    let parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+    // 兼容旧版中文 12 小时制 toLocaleString()，如 "2026/12/9 上午4:00:00"
+    const zhMatch = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s*(上午|下午)\s*(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+    if (zhMatch) {
+        const year = Number(zhMatch[1]);
+        const month = Number(zhMatch[2]);
+        const day = Number(zhMatch[3]);
+        const meridiem = zhMatch[4];
+        const rawHour = Number(zhMatch[5]);
+        const minute = Number(zhMatch[6]);
+        const second = Number(zhMatch[7] || 0);
+        if (month < 1 || month > 12 || day < 1 || day > 31 || rawHour < 0 || rawHour > 12 || minute > 59 || second > 59) {
+            return new Date(0);
+        }
+        const hour = meridiem === "上午" ? (rawHour % 12) : ((rawHour % 12) + 12);
+        parsed = new Date(year, month - 1, day, hour, minute, second, 0);
+        if (
+            !Number.isNaN(parsed.getTime()) &&
+            parsed.getFullYear() === year &&
+            parsed.getMonth() === month - 1 &&
+            parsed.getDate() === day &&
+            parsed.getHours() === hour &&
+            parsed.getMinutes() === minute &&
+            parsed.getSeconds() === second
+        ) {
+            return parsed;
+        }
+    }
+    return new Date(0);
+}
+
+function formatIsoWithOffset(date, offsetMs) {
+    const parsed = parseCdTime(date);
+    if (parsed.getTime() <= CD_EPOCH_SENTINEL_MS) return DEFAULT_CD_TIME;
+    const shifted = new Date(parsed.getTime() + offsetMs);
+    const yyyy = shifted.getUTCFullYear();
+    const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(shifted.getUTCDate()).padStart(2, "0");
+    const hh = String(shifted.getUTCHours()).padStart(2, "0");
+    const mi = String(shifted.getUTCMinutes()).padStart(2, "0");
+    const ss = String(shifted.getUTCSeconds()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}${formatUtcOffset(offsetMs, true)}`;
+}
+
+function formatDateTimeWithOffset(date, offsetMs) {
+    const parsed = parseCdTime(date);
+    if (parsed.getTime() <= CD_EPOCH_SENTINEL_MS) return "";
+    const shifted = new Date(parsed.getTime() + offsetMs);
+    const yyyy = shifted.getUTCFullYear();
+    const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(shifted.getUTCDate()).padStart(2, "0");
+    const hh = String(shifted.getUTCHours()).padStart(2, "0");
+    const mi = String(shifted.getUTCMinutes()).padStart(2, "0");
+    const ss = String(shifted.getUTCSeconds()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss} (${formatUtcOffset(offsetMs)})`;
+}
+
+function formatDualTime(date, serverOffsetMs) {
+    const parsed = parseCdTime(date);
+    if (parsed.getTime() <= CD_EPOCH_SENTINEL_MS) return "";
+    const serverText = formatDateTimeWithOffset(parsed, serverOffsetMs);
+    const localOffsetMs = (-parsed.getTimezoneOffset() * 60000) || 0;
+    if (localOffsetMs === serverOffsetMs) return serverText;
+    return `${serverText} / 本地 ${formatDateTimeWithOffset(parsed, localOffsetMs)}`;
+}
+
+function calculateNextDailyReset(now, serverOffsetMs) {
+    const nowMs = now instanceof Date ? now.getTime() : Number(now);
+    const shiftedNowMs = nowMs + serverOffsetMs;
+    const serverReset = new Date(shiftedNowMs);
+    serverReset.setUTCHours(DAILY_RESET_HOUR, 0, 0, 0);
+    if (serverReset.getTime() <= shiftedNowMs) {
+        serverReset.setUTCDate(serverReset.getUTCDate() + 1);
+    }
+    return new Date(serverReset.getTime() - serverOffsetMs);
+}
+
+function calculateNextCdTime(now, pathing, serverOffsetMs) {
+    const nowMs = now instanceof Date ? now.getTime() : Number(now);
+    let nextCd = calculateNextDailyReset(nowMs, serverOffsetMs);
+    const tags = Array.isArray(pathing?.tags) ? pathing.tags : [];
+    if (pathing && pathing.m !== 0 && !tags.includes("传奇")) {
+        const nowPlus12h = new Date(nowMs + NORMAL_MONSTER_CD_MS);
+        if (nextCd < nowPlus12h) {
+            nextCd = nowPlus12h;
+        }
+    }
+    return nextCd;
 }
 
 /* ========================= HTML 配置面板 ========================= */
@@ -574,7 +792,7 @@ async function readHtmlRouteRecords(account) {
     }
 }
 
-function htmlRouteClone(route, record, routeConfig) {
+function htmlRouteClone(route, record, routeConfig, serverOffsetMs) {
     const clone = {
         ...route,
         tags: [...route.tags],
@@ -596,20 +814,28 @@ function htmlRouteClone(route, record, routeConfig) {
     const configuredGroups = Array.from({ length: 9 }, (_, index) => htmlStringList(routeConfig[`tagsForGroup${index + 2}`]));
     configuredGroups.forEach(tags => tags.forEach(tag => { if (text.includes(tag)) clone.tags.push(tag); }));
     clone.tags = [...new Set(clone.tags)];
-    const cd = record?.cdTime ? new Date(record.cdTime) : new Date(0);
-    clone.cdTime = Number.isNaN(cd.getTime()) ? "" : cd.toISOString();
+    const cd = record?.cdTime ? parseCdTime(record.cdTime) : new Date(0);
+    const hasActiveRecord = cd.getTime() > CD_EPOCH_SENTINEL_MS;
+    clone.cdTimestamp = hasActiveRecord ? cd.getTime() : 0;
+    clone.cdTime = hasActiveRecord ? formatIsoWithOffset(cd, serverOffsetMs) : "";
+    clone.cdDisplay = hasActiveRecord ? formatDualTime(cd, serverOffsetMs) : "可用";
     return clone;
 }
 
 async function buildHtmlRoutePreview(payload) {
     const source = payload && payload.settings ? payload.settings : settings;
     const account = String(source.accountName || accountName || "默认账户").trim() || "默认账户";
+    const tzInfo = resolveServerTimezone(source.serverTimezone);
     const records = await readHtmlRouteRecords(account);
-    const recordMap = new Map(records.map(record => [String(record.fileName || ""), record]));
+    const recordMap = new Map();
+    records.forEach(record => {
+        const key = String(record?.fileName || "");
+        if (key && !recordMap.has(key)) recordMap.set(key, record);
+    });
     const restoredPaths = new Set((payload?.removedRoutes || []).map(path => path.toLowerCase()));
     const routeConfig = source;
     const cached = await getHtmlRouteCache();
-    const routes = cached.map(route => htmlRouteClone(route, recordMap.get(route.fileName), routeConfig));
+    const routes = cached.map(route => htmlRouteClone(route, recordMap.get(route.fileName), routeConfig, tzInfo.offsetMs));
     const currentMode = HTML_CONFIG_SELECTS.operationMode.includes(String(source.operationMode)) ? String(source.operationMode) : "运行锄地路线";
     if (currentMode === "启用仅指定怪物模式") {
         const targets = htmlStringList(source.targetMonsters);
@@ -653,8 +879,22 @@ async function buildHtmlRoutePreview(payload) {
     }
     const selectedRoutes = routes.filter(route => route.selected);
     const currentGroup = HTML_CONFIG_SELECTS.groupIndex.indexOf(String(source.groupIndex || "路径组一")) + 1 || 1;
+    const previewNow = new Date();
+    const localOffsetMs = (-previewNow.getTimezoneOffset() * 60000) || 0;
+    const nextReset = calculateNextDailyReset(previewNow, tzInfo.offsetMs);
     return {
         currentGroup,
+        timezone: {
+            setting: tzInfo.setting,
+            offsetMs: tzInfo.offsetMs,
+            label: tzInfo.label,
+            source: tzInfo.source,
+            sourceText: tzInfo.sourceText,
+            localLabel: formatUtcOffset(localOffsetMs),
+            differsFromLocal: localOffsetMs !== tzInfo.offsetMs,
+            nextResetMs: nextReset.getTime(),
+            nextResetText: formatDualTime(nextReset, tzInfo.offsetMs)
+        },
         total: {
             routeCount: selectedRoutes.length,
             elites: selectedRoutes.reduce((sum, route) => sum + (route.e || 0), 0),
@@ -674,9 +914,10 @@ async function buildHtmlRoutePreview(payload) {
             selected: Boolean(route.selected),
             group: route.group || 0,
             cdTime: route.cdTime,
+            cdDisplay: route.cdDisplay,
             records: Array.isArray(route.records) ? route.records.slice() : [],
             items: Array.isArray(route.items) ? route.items.slice() : [],
-            available: !route.cdTime || Date.now() > new Date(route.cdTime).getTime()
+            available: !route.cdTimestamp || previewNow.getTime() >= route.cdTimestamp
         }))
     };
 }
@@ -686,6 +927,7 @@ function htmlSettingSnapshot() {
     [...HTML_RUNTIME_FIELDS, ...HTML_ROUTE_FIELDS].forEach(name => { result[name] = settings[name] ?? ""; });
     result.routeFailureLimit = parseNonNegativeIntegerSetting(settings.routeFailureLimit);
     if (!result.operationMode || result.operationMode === "强制刷新所有运行记录") result.operationMode = "运行锄地路线";
+    if (!result.serverTimezone || !HTML_CONFIG_SELECTS.serverTimezone.includes(String(result.serverTimezone))) result.serverTimezone = SERVER_TIMEZONE_AUTO;
     if (!result.openHtmlConfig && result.openHtmlConfig !== false) result.openHtmlConfig = true;
     return result;
 }
@@ -705,6 +947,7 @@ async function collectHoeingHtmlInformation(account, preview) {
         blacklist: blacklistValues,
         diagnostics: {
             account,
+            serverTimezone: preview?.timezone?.label || resolveServerTimezone(settings.serverTimezone).label,
             routeFiles: preview?.routes?.length || 0,
             routeRecords: records.length,
             staleRecords,
@@ -740,6 +983,7 @@ function validateHoeingHtmlConfig(payload, model) {
     if (!HTML_CONFIG_SELECTS.groupIndex.includes(String(data.groupIndex || ""))) errors.push("路径组选择无效");
     if (!HTML_CONFIG_SELECTS.sortMode.includes(String(data.sortMode || ""))) errors.push("路线排序方式无效");
     if (!HTML_CONFIG_SELECTS.pickupMode.includes(String(data.pickup_Mode || ""))) errors.push("拾取模式无效");
+    if (!HTML_CONFIG_SELECTS.serverTimezone.includes(String(data.serverTimezone || ""))) errors.push("游戏服务器时区无效");
     ["targetEliteNum", "targetMonsterNum", "efficiencyIndex", "curiosityFactor", "ignoreRate"].forEach(name => {
         if (data[name] !== "" && !Number.isFinite(Number(data[name]))) errors.push(`${name} 必须是数字`);
     });
@@ -779,8 +1023,7 @@ async function applyHoeingHtmlConfig(payload, model) {
 }
 
 function defaultHoeingCdTime() {
-    const date = new Date(0);
-    return localeTimeSupported === false ? date.toISOString() : date.toLocaleString();
+    return DEFAULT_CD_TIME;
 }
 
 async function refreshHoeingRecords(account, mode) {
@@ -882,24 +1125,6 @@ async function openHoeingHtmlConfigPanel() {
     } finally {
         htmlPanelWindowId = null;
     }
-}
-
-/**
- * 检测本机 toLocaleString() 是否能被 Date.parse 正确解析。
- * 若解析失败，会连续输出 3 条警告并阻塞 5 秒，最后返回 false。
- * @returns {boolean}  true  -> 本地时间可用
- *                     false -> 只能退而用 UTC 时间
- */
-async function checkLocaleTimeSupport() {
-    const localStr = new Date().toLocaleString();
-    const ok = !isNaN(Date.parse(localStr));
-    if (!ok) {
-        ['当前设备本地时间格式无法解析',
-            '建议不要使用12小时时间制',
-            '已将记录改为使用 utc 时间'].forEach(t => log.warn(`${t}`));
-        await sleep(WARNING_DISPLAY_DELAY_MS);
-    }
-    return ok;
 }
 
 /**
@@ -2492,6 +2717,9 @@ async function processPathingsByGroup(pathings, accountName) {
     log.info(`预计用时: ${hours} 时 ${minutes} 分 ${seconds.toFixed(0)} 秒`);
 
     const groupStartTime = new Date();
+    const tzInfo = resolveServerTimezone(settings.serverTimezone);
+    const nextResetPreview = calculateNextDailyReset(groupStartTime, tzInfo.offsetMs);
+    log.info(`CD 刷新时区: ${tzInfo.label}（${tzInfo.sourceText}），下次每日刷新: ${formatDualTime(nextResetPreview, tzInfo.offsetMs)}`);
     let remainingEstimatedTime = totalEstimatedTime;
     let skippedTime = 0;
 
@@ -2513,9 +2741,9 @@ async function processPathingsByGroup(pathings, accountName) {
             const now = new Date();
 
             // 检查 cdTime 是否晚于当前时间
-            const cdTime = new Date(pathing.cdTime);
-            if (cdTime > now) {
-                log.info(`该路线未刷新，跳过。`);
+            const cdTime = parseCdTime(pathing.cdTime);
+            if (cdTime.getTime() > now.getTime()) {
+                log.info(`该路线未刷新（刷新时间：${formatDualTime(cdTime, tzInfo.offsetMs)}），跳过。`);
                 skippedTime += pathing.t;
                 remainingEstimatedTime -= pathing.t;
                 continue;
@@ -2625,22 +2853,10 @@ async function processPathingsByGroup(pathings, accountName) {
             // 所有成功条件通过后，才将本次运行时长写入历史记录
             pathing.records = [...pathing.records, pathTime / 1000].slice(-RUN_RECORD_LIMIT);
 
-            // 计算下一个 UTC 时间的晚上 8 点（即北京时间凌晨四点）
-            let newCDTime = new Date(now);
-            newCDTime.setUTCHours(20, 0, 0, 0); // 设置为 UTC 时间的 20:00
-            if (newCDTime <= now) {
-                // 如果设置的时间小于等于当前时间，说明需要取下一个晚上 8 点
-                newCDTime.setUTCHours(20 + 24, 0, 0, 0); // 设置为下一个 UTC 时间的 20:00
-            }
-            if (pathing.m !== 0 && !pathing.tags.includes("传奇")) {
-                const nowPlus12h = new Date(now.getTime() + 12 * 3600 * 1000); // now + 12h
-                if (newCDTime < nowPlus12h) {
-                    newCDTime = nowPlus12h;
-                }
-            }
-            // 更新路径的 cdTime
-            pathing.cdTime = newCDTime.toLocaleString();
-            if (!localeTimeSupported) pathing.cdTime = newCDTime.toISOString();
+            // 按游戏服务器时区计算下一个凌晨 4:00 刷新时间（含小怪的非传奇路线至少冷却 12 小时）
+            const newCDTime = calculateNextCdTime(now, pathing, tzInfo.offsetMs);
+            // 统一以带明确时区偏移的 ISO 8601 格式保存，避免本机时区、夏令时或系统时间格式影响
+            pathing.cdTime = formatIsoWithOffset(newCDTime, tzInfo.offsetMs);
 
             await updateRecords(pathings, accountName);
         }
@@ -2650,38 +2866,36 @@ async function processPathingsByGroup(pathings, accountName) {
 /**
  * 初始化或更新路线CD与运行记录
  * 读取 records/{accountName}.json：
- *   - 为每条路线赋予 cdTime（本地或UTC）与最近7次运行时长
+ *   - 为每条路线赋予带服务器时区偏移的 ISO 8601 cdTime 与最近7次运行时长
  *   - 拾取历史仅保留最后20个不重复项
  * 若记录文件缺失则初始化为7条-1
- * 依赖：file、accountName、localeTimeSupported
+ * 依赖：file、accountName、settings
  */
 async function initializeCdTime(pathings, accountName) {
+    const serverOffsetMs = resolveServerTimezone(settings.serverTimezone).offsetMs;
     try {
         const filePath = `records/${accountName}.json`;
         const fileContent = await file.readText(filePath);
         const cdTimeData = JSON.parse(fileContent);
-
-        pathings.forEach(pathing => {
-            let entry = null;
-            for (let i = 0; i < cdTimeData.length; i++) {
-                if (cdTimeData[i].fileName === pathing.fileName) {
-                    entry = cdTimeData[i];
-                    break;
+        const recordMap = new Map();
+        if (Array.isArray(cdTimeData)) {
+            for (const item of cdTimeData) {
+                if (item && item.fileName && !recordMap.has(item.fileName)) {
+                    recordMap.set(item.fileName, item);
                 }
             }
-            // 读取 cdTime
-            pathing.cdTime = entry
-                ? new Date(entry.cdTime).toLocaleString()
-                : new Date(0).toLocaleString();
+        }
 
-            if (!localeTimeSupported) pathing.cdTime = entry
-                ? new Date(entry.cdTime).toISOString()
-                : new Date(0).toISOString();
+        pathings.forEach(pathing => {
+            const entry = recordMap.get(pathing.fileName) || null;
+            // 安全解析 cdTime（兼容旧版 toLocaleString / UTC ISO 与新版带偏移 ISO），避免单条坏记录清空全量历史
+            const parsedCd = entry ? parseCdTime(entry.cdTime) : new Date(0);
+            pathing.cdTime = formatIsoWithOffset(parsedCd, serverOffsetMs);
             // 确保当前 records 是数组
             const current = Array.isArray(pathing.records) ? pathing.records : new Array(RUN_RECORD_LIMIT).fill(-1);
 
             // 读取文件中的 records（若缺失则为空数组）
-            const loaded = (entry && Array.isArray(entry.records)) ? entry.records : [];
+            const loaded = (entry && Array.isArray(entry.records)) ? entry.records.slice() : [];
 
             // 合并：文件中的 records（倒序最新在前）→ 追加到当前数组末尾
             // 再整体倒序恢复正确顺序，截取最新 7 项
@@ -2693,12 +2907,7 @@ async function initializeCdTime(pathings, accountName) {
     } catch (error) {
         // 文件不存在或解析错误，初始化运行记录与拾取历史
         pathings.forEach(pathing => {
-            pathing.cdTime = new Date(0).toLocaleString();
-            pathing.records = new Array(RUN_RECORD_LIMIT).fill(-1);
-            pathing.items = [];
-        });
-        if (!localeTimeSupported) pathings.forEach(pathing => {
-            pathing.cdTime = new Date(0).toISOString();
+            pathing.cdTime = DEFAULT_CD_TIME;
             pathing.records = new Array(RUN_RECORD_LIMIT).fill(-1);
             pathing.items = [];
         });

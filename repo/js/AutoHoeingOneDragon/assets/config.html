@@ -601,10 +601,19 @@
                                     </div>
                                 </div>
                                 <div class="field full">
+                                    <label for="server-timezone">游戏服务器时区（用于路线 CD 刷新）</label>
+                                    <select id="server-timezone" data-field="serverTimezone"></select>
+                                    <div class="help">
+                                        决定路线每日凌晨 4:00 刷新 CD 所依据的游戏服务器时区；默认跟随
+                                        BetterGI 全局「服务器时区设置」（未获取到时按 UTC+8 处理）。
+                                    </div>
+                                    <div id="timezone-status" class="help"></div>
+                                </div>
+                                <div class="field full">
                                     <label>本地时间不运行时段</label>
                                     <input data-field="timeRule" />
                                     <div class="help">
-                                        支持小时、时分、跨天范围和中文逗号；留空表示全天运行，例如
+                                        按电脑本地时间判断；支持小时、时分、跨天范围和中文逗号，留空表示全天运行，例如
                                         8、8-11、23:11-23:55。
                                     </div>
                                 </div>
@@ -789,6 +798,11 @@
                 preview = null,
                 selectedRoute = null,
                 previewTimer = null,
+                previewRequestSeq = 0,
+                resetRefreshTimer = null,
+                pendingResetRefreshMs = 0,
+                lastAutoRefreshedResetMs = 0,
+                autoRefreshRetriedResetMs = 0,
                 idleTimer = null,
                 countdownTimer = null,
                 countdownDeadline = 0,
@@ -876,6 +890,7 @@
                 renderSelect('groupIndex', model.selects.groupIndex);
                 renderSelect('sortMode', model.selects.sortMode);
                 renderSelect('pickup_Mode', model.selects.pickupMode);
+                renderSelect('serverTimezone', model.selects.serverTimezone);
                 document
                     .querySelectorAll('[data-field]')
                     .forEach((el) => setField(el, model.settings[el.dataset.field]));
@@ -918,8 +933,49 @@
                 const n = Number(value) || 0;
                 return `${Math.floor(n / 3600)}时${Math.floor((n % 3600) / 60)}分${Math.round(n % 60)}秒`;
             }
+            function clearResetRefreshTimer() {
+                if (resetRefreshTimer) {
+                    clearTimeout(resetRefreshTimer);
+                    resetRefreshTimer = null;
+                }
+            }
+            function scheduleResetRefresh(minExpiredDelayMs = 1000) {
+                clearResetRefreshTimer();
+                if (autoSaving || !model) return;
+                const nextResetMs = Number(preview?.timezone?.nextResetMs);
+                if (!Number.isFinite(nextResetMs) || nextResetMs <= 0) return;
+                const remaining = nextResetMs - Date.now();
+                if (
+                    remaining <= 0 &&
+                    (lastAutoRefreshedResetMs === nextResetMs ||
+                        pendingResetRefreshMs === nextResetMs)
+                ) {
+                    return;
+                }
+                const delay = Math.min(
+                    2147483647,
+                    Math.max(remaining <= 0 ? minExpiredDelayMs : remaining + 250, 250)
+                );
+                resetRefreshTimer = setTimeout(() => {
+                    resetRefreshTimer = null;
+                    if (autoSaving || !model) return;
+                    if (Date.now() < nextResetMs) {
+                        scheduleResetRefresh();
+                        return;
+                    }
+                    requestPreview(nextResetMs);
+                }, delay);
+            }
+            function renderTimezoneStatus() {
+                const el = $('timezone-status');
+                const tz = preview?.timezone;
+                if (!el || !tz) return;
+                el.textContent = `当前生效：${tz.label}（${tz.sourceText}）｜电脑本地：${tz.localLabel}｜下次每日刷新：${tz.nextResetText}`;
+            }
             function renderData() {
                 preview = preview || model.preview || { total: {}, groups: [], routes: [] };
+                renderTimezoneStatus();
+                scheduleResetRefresh();
                 const t = preview.total || {};
                 $('summary').innerHTML = [
                     ['选中路线', t.routeCount || 0],
@@ -1023,12 +1079,13 @@
                         .join('、') || '无历史用时';
                 const items = (r.items || []).join('、') || '无拾取记录';
                 $('route-detail').innerHTML =
-                    `<dl class="kv"><dt>路线</dt><dd>${esc(r.name || r.fileName)}</dd><dt>路径</dt><dd>${esc(r.path)}</dd><dt>分组</dt><dd>路径组${r.group || '未分组'}</dd><dt>状态</dt><dd class="${r.selected ? 'status-ok' : 'status-wait'}">${r.selected ? '已选中' : '未选中'}，${r.available ? '已 CD' : 'CD 中'}</dd><dt>CD</dt><dd>${esc(r.cdTime || '可用')}</dd><dt>怪物</dt><dd>${r.e || 0} 只精英，${r.m || 0} 只小怪</dd><dt>预计用时</dt><dd>${formatSeconds(r.t)}</dd><dt>历史用时</dt><dd>${esc(history)}</dd><dt>拾取记录</dt><dd>${esc(items)}</dd><dt>标签</dt><dd>${esc((r.tags || []).join('、') || '无')}</dd><dt>description</dt><dd>${esc(r.description || '无描述')}</dd></dl>`;
+                    `<dl class="kv"><dt>路线</dt><dd>${esc(r.name || r.fileName)}</dd><dt>路径</dt><dd>${esc(r.path)}</dd><dt>分组</dt><dd>路径组${r.group || '未分组'}</dd><dt>状态</dt><dd class="${r.selected ? 'status-ok' : 'status-wait'}">${r.selected ? '已选中' : '未选中'}，${r.available ? '已 CD' : 'CD 中'}</dd><dt>CD</dt><dd>${esc(r.cdDisplay || r.cdTime || '可用')}</dd><dt>怪物</dt><dd>${r.e || 0} 只精英，${r.m || 0} 只小怪</dd><dt>预计用时</dt><dd>${formatSeconds(r.t)}</dd><dt>历史用时</dt><dd>${esc(history)}</dd><dt>拾取记录</dt><dd>${esc(items)}</dd><dt>标签</dt><dd>${esc((r.tags || []).join('、') || '无')}</dd><dt>description</dt><dd>${esc(r.description || '无描述')}</dd></dl>`;
             }
             function renderInformation() {
                 const d = model.information?.diagnostics || {};
                 $('diagnostics').innerHTML = [
                     ['账户', d.account],
+                    ['服务器时区', d.serverTimezone || preview?.timezone?.label || 'UTC+8'],
                     ['路线文件', d.routeFiles],
                     ['路线记录', d.routeRecords],
                     ['失效记录', d.staleRecords],
@@ -1138,23 +1195,51 @@
                 lastActivity = Date.now();
                 scheduleIdle();
             }
-            function requestPreview() {
+            function requestPreview(autoRefreshResetMs = 0) {
+                if (autoRefreshResetMs) pendingResetRefreshMs = autoRefreshResetMs;
                 clearTimeout(previewTimer);
+                const seq = ++previewRequestSeq;
                 previewTimer = setTimeout(async () => {
+                    previewTimer = null;
+                    const targetResetMs = pendingResetRefreshMs;
+                    if (autoSaving) {
+                        if (seq === previewRequestSeq) pendingResetRefreshMs = 0;
+                        return;
+                    }
                     try {
                         const result = await request('/preview', {
                             settings: fieldValues(),
                             removedRoutes: [...removedRoutes]
                         });
+                        if (seq !== previewRequestSeq) return;
+                        pendingResetRefreshMs = 0;
                         if (result?.ok === false) {
                             showErrors(result.errors);
                             return;
                         }
-                        preview = result.preview || preview;
+                        const nextPreview = result.preview || preview;
+                        const returnedResetMs = Number(nextPreview?.timezone?.nextResetMs);
+                        if (
+                            targetResetMs &&
+                            returnedResetMs === targetResetMs &&
+                            returnedResetMs <= Date.now()
+                        ) {
+                            lastAutoRefreshedResetMs = targetResetMs;
+                        } else {
+                            lastAutoRefreshedResetMs = 0;
+                        }
+                        autoRefreshRetriedResetMs = 0;
+                        preview = nextPreview;
                         if (result.information) model.information = result.information;
                         renderData();
                     } catch (error) {
+                        if (seq !== previewRequestSeq) return;
+                        pendingResetRefreshMs = 0;
                         showErrors([error.message || '路线预览失败']);
+                        if (targetResetMs && autoRefreshRetriedResetMs !== targetResetMs) {
+                            autoRefreshRetriedResetMs = targetResetMs;
+                            scheduleResetRefresh(5000);
+                        }
                     }
                 }, 250);
             }
@@ -1164,7 +1249,10 @@
                 clearErrors();
                 clearNotice();
                 autoSaving = !!auto;
-                if (auto) clearTimers();
+                if (auto) {
+                    clearTimers();
+                    clearResetRefreshTimer();
+                }
                 const values = fieldValues();
                 try {
                     const result = await request('/save', {
@@ -1175,12 +1263,19 @@
                     if (!result?.ok) {
                         showErrors(result?.errors || ['保存失败']);
                         autoSaving = false;
+                        scheduleResetRefresh();
                         return;
                     }
+                    clearResetRefreshTimer();
+                    clearTimeout(previewTimer);
+                    previewTimer = null;
+                    pendingResetRefreshMs = 0;
+                    previewRequestSeq++;
                     if (!auto) activity();
                 } catch (error) {
                     showErrors([error.message || '保存失败']);
                     autoSaving = false;
+                    scheduleResetRefresh();
                 }
             }
             async function refreshRecords(mode) {
@@ -1216,6 +1311,12 @@
                         showErrors(result?.errors || ['操作失败']);
                         return;
                     }
+                    clearTimeout(previewTimer);
+                    previewTimer = null;
+                    pendingResetRefreshMs = 0;
+                    previewRequestSeq++;
+                    lastAutoRefreshedResetMs = 0;
+                    autoRefreshRetriedResetMs = 0;
                     preview = result.preview || preview;
                     model.information = result.information || model.information;
                     renderData();
@@ -1249,7 +1350,14 @@
                 activity();
             };
             $('save').onclick = () => save(false);
-            $('cancel').onclick = () => window.htmlMask.request('/cancel', {});
+            $('cancel').onclick = () => {
+                clearResetRefreshTimer();
+                clearTimeout(previewTimer);
+                previewTimer = null;
+                pendingResetRefreshMs = 0;
+                previewRequestSeq++;
+                window.htmlMask.request('/cancel', {});
+            };
             $('keep-editing').onclick = () => {
                 clearTimers();
                 scheduleIdle();
