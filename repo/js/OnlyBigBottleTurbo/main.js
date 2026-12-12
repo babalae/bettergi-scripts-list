@@ -15,6 +15,7 @@ const ROW_BANDS = Array.from({ length: GRID_ROWS }, (_, row) => ({
     x: ROW_X, y: CELL_FIRST_ROW_Y + row * CELL_STEP_Y - SLOT_TOLERANCE_Y - 22,
     w: ROW_RIGHT - ROW_X, h: 2 * (SLOT_TOLERANCE_Y + 22)
 }));
+const FIRST_CELL_BAND = { ...ROW_BANDS[0], w: 2 * (CELL_FIRST_X - ROW_X) };
 
 const SCREEN_W = 1920;
 const SCREEN_H = 1080;
@@ -59,13 +60,13 @@ const ownedRos = new Set();
 
 function buildStarRowTemplates(meta, threshold) {
     const mat = loadMat(meta.path);
-    const rowRos = ROW_BANDS.map(band => {
+    function build(band) {
         const ro = RecognitionObject.TemplateMatch(mat, band.x, band.y, band.w, band.h);
         ro.Use3Channels = true;
         ro.Threshold = threshold;
         return prepareTemplate(ro);
-    });
-    return { level: meta.level, exp: meta.exp, rowRos };
+    }
+    return { level: meta.level, exp: meta.exp, rowRos: ROW_BANDS.map(build), firstRo: build(FIRST_CELL_BAND) };
 }
 
 const ALLOWED_STARS = [];
@@ -404,6 +405,8 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
     let selectedCount = 0;
     let dropped = 0;
     const clickedSlotSet = new Set();
+    // 本轮任一帧出现过保护命中或星级冲突的格，后续重扫也不放行。
+    const blockedSlots = new Uint8Array(GRID_ROWS * GRID_COLS);
     let candidates;
     let cursor = 0;
     let roundMinExp = 0;
@@ -419,45 +422,40 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
             storedExpKnown = true;
         }
         const burstTargetExp = Math.max(1, targetExp - (storedExpKnown ? storedExpEstimate : MAX_STORED_EXP));
-        candidates = scanSafeCandidatesProgressive(frame, scanBudgetExp);
+        candidates = scanSafeCandidatesProgressive(frame, scanBudgetExp, blockedSlots);
         if (!candidates.length) return { status: "done" };
 
-        // 1. 计算脉冲前缀（所有候选均已通过 3 通道星级+保护正向核验；
-        //    若第 0 格因默认聚焦高亮未在批首直接命中，绝不盲点，等脉冲点完后续格使第 0 格失焦后再正向核验）
-        const needDeferredCell0Check = candidates[0].slotKey !== 0;
-        let burstCount = 0;
-        let plannedExp = 0;
-        // 若准备在脉冲后顺带核验失焦的第 0 格，预算中先为第 0 格预留 1 件最低可能经验，避免脉冲直接超标
-        const deferredReserve = needDeferredCell0Check ? STAR_EXP[1] : 0;
-        const burstGoal = Math.max(1, burstTargetExp - deferredReserve);
-        while (burstCount < candidates.length && plannedExp < burstGoal) {
-            plannedExp += candidates[burstCount].exp;
-            burstCount++;
-        }
-        if (plannedExp < burstGoal && candidates.length < GRID_ROWS * GRID_COLS) {
-            candidates = scanSafeCandidatesProgressive(frame, Infinity);
-            burstCount = 0;
-            plannedExp = 0;
-            while (burstCount < candidates.length && plannedExp < burstGoal) {
-                plannedExp += candidates[burstCount].exp;
-                burstCount++;
-            }
-        }
-        if (burstCount === 0) return { status: "done" };
-
-        // 释放批首帧后一次性脉冲连点（中间 0 截屏、0 OCR、0 模板匹配）
+        // 1. 首次安全点击移走焦点。按实际星级累加经验，首格与其余格共用一次批末件数核验。
         frame.dispose();
         frame = null;
-        for (let i = 0; i < burstCount; i++) {
-            const item = candidates[i];
+        let firstChecksLeft = 3;
+        while (cursor < candidates.length && roundMinExp < burstTargetExp) {
+            const item = candidates[cursor++];
             if (clickedSlotSet.has(item.slotKey)) throw new Error("同轮重复槽位，已停止");
             await fastClickAt(item.x, item.y);
             clickedSlotSet.add(item.slotKey);
             history.push(item);
             roundMinExp += item.minExp;
             roundMaxExp += item.maxExp;
+
+            // fastClickAt 已含稳定等待。若动画未结束或首击漏点，借下一次安全点击再试。
+            while (firstChecksLeft > 0 && !clickedSlotSet.has(0) && !blockedSlots[0]) {
+                firstChecksLeft--;
+                frame = captureFrame();
+                if (!onSalvagePage(frame)) throw new Error("首格复核时无法确认分解页，已停止");
+                const [first] = scanSafeCandidatesProgressive(frame, Infinity, blockedSlots, true);
+                frame.dispose();
+                frame = null;
+                if (first) {
+                    candidates.splice(cursor, 0, first);
+                    break;
+                }
+                // 下一格就会凑满时，先用完剩余的首格复查机会，避免排队后却没有点击。
+                if (cursor < candidates.length && roundMinExp + candidates[cursor].exp < burstTargetExp) break;
+                if (firstChecksLeft > 0 && !blockedSlots[0]) await sleep(30);
+            }
         }
-        cursor = burstCount;
+        const burstCount = cursor;
 
         // 2. 仅批末允许稳定的小幅漏点。点过的格仍全部保留在 clickedSlotSet 中。
         await sleep(30);
@@ -477,25 +475,7 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
         }
         reward = detectBottleReward(frame);
 
-        // 2B. 此时脉冲点击已将焦点移离第 0 格，第 0 格恢复正常大小；
-        //     对第 0 格做 100% 正向 3 通道星级+保护核验（无需任何倒序假设或首格推定），确认安全后优先补点
-        if (needDeferredCell0Check && !clickedSlotSet.has(0) && (!reward || (isBigMode && !reward.big))) {
-            const row0Fresh = scanSafeCandidatesProgressive(frame, Infinity, 0);
-            const verifiedCell0 = row0Fresh.find(c => c.slotKey === 0);
-            if (verifiedCell0) {
-                await fastClickAt(verifiedCell0.x, verifiedCell0.y);
-                frame.dispose();
-                frame = null;
-                ({ frame, actual: selectedCount } = await selectionFrame(selectedCount + 1));
-                clickedSlotSet.add(0);
-                history.push(verifiedCell0);
-                roundMinExp += verifiedCell0.minExp;
-                roundMaxExp += verifiedCell0.maxExp;
-                reward = detectBottleReward(frame);
-            }
-        }
-
-        // 3. 若因储备余量未知或首格实际星级低于第二格而尚未达标，再逐格微调补点直到命中目标
+        // 3. 储备余量未知或脉冲漏点时，逐格微调补点直到命中目标
         while (!reward || (isBigMode && !reward.big)) {
             if (roundMinExp >= targetExp) {
                 // 件数可能先于产物文字刷新，只重读界面，不再加料。
@@ -509,7 +489,7 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
             }
 
             if (cursor === candidates.length) {
-                candidates = scanSafeCandidatesProgressive(frame, Infinity).filter(c => !clickedSlotSet.has(c.slotKey));
+                candidates = scanSafeCandidatesProgressive(frame, Infinity, blockedSlots).filter(c => !clickedSlotSet.has(c.slotKey));
                 cursor = 0;
                 if (!candidates.length) {
                     if (dropped) throw new Error("脉冲漏点后没有可安全补点的新格，未达标，已保留现场");
@@ -822,21 +802,20 @@ function toSlot(x, y) {
     return { row, col, key: row * GRID_COLS + col };
 }
 
-function scanSafeCandidatesProgressive(frame, targetBudgetExp, onlyRow = null) {
+function scanSafeCandidatesProgressive(frame, targetBudgetExp, blockedSlots, firstOnly = false) {
     const safeBySlot = new Array(GRID_ROWS * GRID_COLS).fill(null);
-    const blockedSlots = new Uint8Array(GRID_ROWS * GRID_COLS); // 1=protected, 2=conflict
     let accumulatedExp = 0;
 
-    for (let r = onlyRow === null ? 0 : onlyRow; r < (onlyRow === null ? ROW_BANDS.length : onlyRow + 1); r++) {
-        stats.rowScans++;
+    for (let r = 0; r < (firstOnly ? 1 : ROW_BANDS.length); r++) {
+        if (!firstOnly) stats.rowScans++;
 
         // A. 先扫本行所有受保护星级（含五星），直接标记 blockedSlots
         for (const pStar of PROTECTED_STARS) {
-            for (const box of findBoxes(frame, pStar.rowRos[r])) {
+            for (const box of findBoxes(frame, firstOnly ? pStar.firstRo : pStar.rowRos[r])) {
                 const cx = Math.round(box.x + box.width / 2);
                 const cy = Math.round(box.y + box.height / 2);
                 const slot = toSlot(cx, cy);
-                if (!slot || slot.row !== r) throw new Error("保护星级命中偏离网格，已停止");
+                if (!slot || slot.row !== r || (firstOnly && slot.key !== 0)) throw new Error("保护星级命中偏离网格，已停止");
                 if (blockedSlots[slot.key] === 0) {
                     blockedSlots[slot.key] = 1;
                     stats.protectedSkipped++;
@@ -844,14 +823,16 @@ function scanSafeCandidatesProgressive(frame, targetBudgetExp, onlyRow = null) {
             }
         }
 
+        if (firstOnly && blockedSlots[0]) return [];
+
         // B. 再扫本行允许星级，O(1) 槽位写入与冲突检测
         for (const aStar of ALLOWED_STARS) {
-            for (const box of findBoxes(frame, aStar.rowRos[r])) {
+            for (const box of findBoxes(frame, firstOnly ? aStar.firstRo : aStar.rowRos[r])) {
                 const cx = Math.round(box.x + box.width / 2);
                 const cy = Math.round(box.y + box.height / 2);
                 const slot = toSlot(cx, cy);
 
-                if (!slot || slot.row !== r || blockedSlots[slot.key] !== 0) {
+                if (!slot || slot.row !== r || (firstOnly && slot.key !== 0) || blockedSlots[slot.key] !== 0) {
                     continue;
                 }
 
