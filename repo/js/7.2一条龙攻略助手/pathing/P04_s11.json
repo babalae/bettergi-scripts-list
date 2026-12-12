@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第11段（按审核表切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438150,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s11",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "force_tp",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【散失的冰神瞳#130175】\n在此处视角正对着的【房顶的烟囱顶部】收集1个【散失的冰神瞳】、【冒险阅历+60】。\n注:由【前方】进入【臻冰凝造模式】，先凝造并借助【发射台】跳上一层屋顶，继续往前走，在【极星辉域】范围内凝造并借助【发射台】跃起获取。 [P04-11]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "teleport",
+      "x": 3923,
+      "y": 10210
+    }
+  ]
+}

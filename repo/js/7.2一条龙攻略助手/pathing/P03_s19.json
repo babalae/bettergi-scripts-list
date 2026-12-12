@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.66.2",
+    "description": "P03 第19段（自整P路线切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634128,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P03_s19",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "fly",
+      "point_ext_params": {
+        "description": "【精致的宝箱#130169】\n在此处与【酒桶出库操纵台】交互完成【清点运送的酒桶数量】，答案选择【一共11桶】。解锁【精致的宝箱】内有【原石x5、冰之印x2】、【冒险阅历+30】。 [P03-19]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3863.315,
+      "y": 10066.8346
+    }
+  ]
+}
