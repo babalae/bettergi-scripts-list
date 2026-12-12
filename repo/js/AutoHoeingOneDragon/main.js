@@ -2546,7 +2546,10 @@ async function processPathingsByGroup(pathings, accountName) {
             const hasHostResult = typeof pathRes?.success === "boolean";
             const skippedByHost = hasHostResult && !pathRes.success &&
                 /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
-            const trackOutcome = attempt?.returned && (pathRes == null || hasHostResult) && !skippedByHost;
+            // 宿主没有给出布尔 success 时（undefined、null，或 BGI 0.67.0 实测的不带 success 的对象），
+            // 成败交给下面的坐标校验 / 主界面检查判定，同样计入连续失败次数。
+            // 之前只认 undefined/null，0.67.0 下 trackOutcome 恒为 false，routeFailureLimit 不生效。
+            const trackOutcome = attempt?.returned && !skippedByHost;
             try {
                 await sleep(1);
             } catch (error) {
