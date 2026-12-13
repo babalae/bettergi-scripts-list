@@ -1,4 +1,4 @@
-﻿{
+{
   "config": {
     "realtime_triggers": {
       "AutoPick": true
@@ -24,8 +24,8 @@
     "description": "初始化霍普金斯",
     "enable_monster_loot_split": false,
     "items": [],
-    "last_modified_time": 1755960262200,
-    "map_match_method": "",
+    "last_modified_time": 1796384704014,
+    "map_match_method": "SIFT",
     "map_name": "Teyvat",
     "name": "霍普金斯",
     "order": 0,
@@ -50,8 +50,8 @@
         }
       },
       "type": "teleport",
-      "x": -1120.64453125,
-      "y": 2190.83203125
+      "x": -1120.6445,
+      "y": 2190.832
     },
     {
       "action": "set_time",
@@ -70,8 +70,8 @@
         }
       },
       "type": "orientation",
-      "x": -874.138671875,
-      "y": 1974.3095703125
+      "x": -874.1387,
+      "y": 1974.3096
     }
   ]
 }

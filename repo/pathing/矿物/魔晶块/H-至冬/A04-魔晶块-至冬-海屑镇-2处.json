@@ -1,0 +1,169 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "烤鱼"
+      }
+    ],
+    "bgi_version": "0.52.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796303514411,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "A04-魔晶块-至冬-海屑镇-2处",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "locked": false,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 7648.0557,
+      "y": 9477.2402
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7657.4346,
+      "y": 9453.8701
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7652.4258,
+      "y": 9433.168
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 4,
+      "locked": false,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7649.6885,
+      "y": 9420.7578
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 5,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7661.1406,
+      "y": 9415.9736
+    },
+    {
+      "action": "mining",
+      "action_params": "",
+      "id": 6,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7656.1543,
+      "y": 9398.2305
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 7,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7649.3545,
+      "y": 9408.4014
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 8,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7574.2539,
+      "y": 9434.0352
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 9,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7541.375,
+      "y": 9406.6831
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 10,
+      "locked": false,
+      "move_mode": "run",
+      "type": "path",
+      "x": 7509.1621,
+      "y": 9404.542
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 11,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7503.9707,
+      "y": 9401.0176
+    },
+    {
+      "action": "combat_script",
+      "action_params": "w(10)",
+      "id": 12,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7502.9355,
+      "y": 9401.0469
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 13,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7460.9063,
+      "y": 9393.9336
+    },
+    {
+      "action": "mining",
+      "action_params": "",
+      "id": 14,
+      "locked": true,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7447.5479,
+      "y": 9393.0742
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(2)",
+      "id": 15,
+      "locked": false,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7447.5479,
+      "y": 9393.0742
+    }
+  ]
+}

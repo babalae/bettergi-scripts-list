@@ -82,21 +82,17 @@
     function logRemainingItems() {
         let target = woodCountToStr(woodNumberMap);
         if (target === '') {
-            const woodNumberMapCopyObj = Object.fromEntries(woodNumberMapCopy);
-            const differenceMap = new Map([...woodNumberMap].map(([key, value]) => {
-                return [key, woodNumberMapCopyObj[key] - value];
-            }));
-            log.info(`自动伐木运行结束, 总共获得${woodCountToStr(differenceMap)}`);
+            log.info(`自动伐木运行结束, 本次估算获得${woodCountToStr(woodCollectedThisRun) || ' 0'}`);
         } else {
             log.info(`剩余${target}`);
         }
     }
 
-    function woodCountToStr(woodCount, runTimes = 1) {
+    function woodCountToStr(woodCount) {
         let result = '';
         for (let [key, value] of woodCount) {
             if (value > 0) {
-                result += ` ${key}:${Math.min(value * runTimes, 2000)}`;
+                result += ` ${key}:${Math.min(value, 2000)}`;
             }
         }
         return result;
@@ -104,8 +100,19 @@
 
     // ===== 每日伐木进度持久化 =====
     const DAILY_WOOD_LIMIT = 2000;
+    const WOOD_INVENTORY_LIMIT = 9999;
+    const MIN_WOOD_PER_CYCLE = 36;
     const WOOD_PROGRESS_FILE = `records/${settings.username}.json`;
+    const FULL_WOOD_DIRECTORY = 'blacklists';
+    const FULL_WOOD_FILENAME = `${settings.username || 'default'}.json`;
+    const FULL_WOOD_FILE = `${FULL_WOOD_DIRECTORY}/${FULL_WOOD_FILENAME}`;
     let dailyWoodProgress = null;
+    const fullWoodBlacklist = new Set();
+    let fullWoodBlacklistWritable = true;
+    let fullWoodTemplate = null;
+    let fullWoodOcr = null;
+    let fullWoodScanWarned = false;
+    let woodRouteRunning = false;
 
     function getGameDayKey() {
         // 原神每日 04:00 刷新。优先使用服务器时区，旧版环境则退回本机时间。
@@ -141,6 +148,111 @@
             return file.WriteTextSync(path, content, false);
         }
         throw new Error('当前 BetterGI 版本不支持同步文本写入');
+    }
+
+    function loadFullWoodBlacklist() {
+        try {
+            if (!file.IsFolder(FULL_WOOD_DIRECTORY)) return;
+            const exists = Array.from(file.ReadPathSync(FULL_WOOD_DIRECTORY)).some(path =>
+                String(path).split(/[\\/]/).pop() === FULL_WOOD_FILENAME
+            );
+            if (!exists) return;
+
+            const stored = JSON.parse(readTextCompat(FULL_WOOD_FILE));
+            if (!Array.isArray(stored)) throw new Error('文件根节点不是数组');
+            for (const wood of stored) {
+                if (woodType.includes(wood)) fullWoodBlacklist.add(wood);
+            }
+        } catch (error) {
+            fullWoodBlacklistWritable = false;
+            log.warn(`读取木材满仓黑名单失败：${error.message}`);
+        }
+    }
+
+    function saveFullWoodBlacklist() {
+        if (!fullWoodBlacklistWritable) return;
+        try {
+            if (!file.IsFolder(FULL_WOOD_DIRECTORY)) file.CreateDirectory(FULL_WOOD_DIRECTORY);
+            const content = JSON.stringify([...fullWoodBlacklist], null, 2);
+            if (writeTextCompat(FULL_WOOD_FILE, content) === false) throw new Error('写入失败');
+        } catch (error) {
+            log.warn(`保存木材满仓黑名单失败：${error.message}`);
+        }
+    }
+
+    function initializeFullWoodRecognition() {
+        try {
+            fullWoodOcr = RecognitionObject.ocr(560, 450, 800, 170);
+            fullWoodTemplate = RecognitionObject.TemplateMatch(
+                file.ReadImageMatSync('assets/RecognitionObject/itemFull.png'), 0, 0, 1920, 1080
+            );
+        } catch (error) {
+            log.warn(`实时满仓识别初始化失败：${error.message}`);
+        }
+    }
+
+    function matchFullWood(text) {
+        const exactMatch = woodNamesByLength.find(wood => text.includes(wood));
+        if (exactMatch) return exactMatch;
+
+        let bestWood = null;
+        let bestRatio = 0.75;
+        for (const wood of woodType) {
+            let maxMatches = 0;
+            for (let start = 0; start <= text.length - wood.length; start++) {
+                let matches = 0;
+                for (let i = 0; i < wood.length; i++) {
+                    if (text[start + i] === wood[i]) matches++;
+                }
+                maxMatches = Math.max(maxMatches, matches);
+            }
+            const ratio = maxMatches / wood.length;
+            if (ratio > bestRatio) {
+                bestWood = wood;
+                bestRatio = ratio;
+            } else if (ratio === bestRatio) {
+                bestWood = null;
+            }
+        }
+        return bestWood;
+    }
+
+    function checkFullWood() {
+        if (!fullWoodTemplate) return;
+
+        try {
+            const region = captureGameRegion();
+            try {
+                if (!region.find(fullWoodTemplate).isExist()) return;
+                const results = region.findMulti(fullWoodOcr);
+                let text = '';
+                for (let i = 0; i < results.count; i++) {
+                    const candidate = results[i].text.replace(/[^\u4e00-\u9fa5]/g, '');
+                    if (candidate.length > text.length) text = candidate;
+                }
+                const wood = matchFullWood(text);
+                if (!wood || fullWoodBlacklist.has(wood)) return;
+
+                fullWoodBlacklist.add(wood);
+                woodNumberMap.set(wood, 0);
+                log.warn(`背包已满：${wood}已加入黑名单，将跳过后续仅为该木材安排的路线`);
+                saveFullWoodBlacklist();
+            } finally {
+                region.dispose();
+            }
+        } catch (error) {
+            if (!fullWoodScanWarned) {
+                fullWoodScanWarned = true;
+                log.warn(`实时满仓检测异常：${error.message}`);
+            }
+        }
+    }
+
+    async function monitorFullWood(state) {
+        while (state.running) {
+            await sleep(500);
+            if (state.running && woodRouteRunning) checkFullWood();
+        }
     }
 
     function createEmptyDailyProgress() {
@@ -204,6 +316,7 @@
                 return dailyWoodProgress;
             }
         } catch (_) {
+            log.warn(`运行记录文件异常，正在新建。`)
             // 文件不存在、为空或损坏时，直接新建当天记录。
         }
 
@@ -218,7 +331,8 @@
             const count = Number(countRaw) || 0;
             if (count <= 0) continue;
 
-            if (woodNumberMap.has(wood)) {
+            woodCollectedThisRun.set(wood, (woodCollectedThisRun.get(wood) ?? 0) + count);
+            if (woodNumberMap.has(wood) && !fullWoodBlacklist.has(wood)) {
                 woodNumberMap.set(wood, woodNumberMap.get(wood) - count);
             }
 
@@ -268,81 +382,120 @@
             }
         }
 
-        // 这里重新保存副本，保证“本次获得”统计按恢复后的剩余目标计算。
-        woodNumberMapCopy = new Map([...woodNumberMap]);
-
         if (resumed.size > 0) {
             log.info(`检测到今日伐木进度:${woodCountToStr(resumed)}`);
         }
     }
 
-    async function runPathingNTimes(pathingName, wood, runTimes = null) {
+    async function runWoodRoute(filePath, name, woodCount, progress = '') {
+        const logName = progress ? `${name}（${progress}）` : name;
+        await fakeLog(logName, false, true, 0);
+        woodRouteRunning = true;
+        try {
+            await pathingScript.runFile(filePath);
+        } finally {
+            woodRouteRunning = false;
+            checkFullWood();
+        }
+        await fakeLog(logName, false, false, 0);
+        await sleep(1);
+        // 满仓提示无法确认该段实际拾取量，其他木材仍按路线的标称产量记账。
+        return new Map([...woodCount].filter(([wood]) => !fullWoodBlacklist.has(wood)));
+    }
+
+    async function runPathingNTimes(pathingName, wood, runTimes = null, plannedWoods = [wood]) {
         if ((runTimes === null && woodNumberMap.get(wood) <= 0) || (runTimes !== null && runTimes <= 0)) {
             return;
         }
-        let filePathPre = 'assets/AutoPath/';
-        let filePathSuf = '.json';
-        let pathing = pathingMap[pathingName];
-        if ('folderName' in pathing) {
-            filePathPre += pathing.folderName + '/';
+
+        const pathing = pathingMap[pathingName];
+        const directory = pathing.folderName ? `assets/AutoPath/${pathing.folderName}` : 'assets/AutoPath';
+        const hasIntro = pathing.fileName.length > 1 && pathing.fileName[0].includes('大循环');
+        const loopFiles = pathing.fileName.slice(hasIntro ? 1 : 0);
+        const loopRoutes = loopFiles.map(name => ({ name, woodCount: filenameToWoodCountMap(name) }));
+        const usePlannedRuns = runTimes !== null;
+        const plannedOutputs = plannedWoods.filter(name => loopRoutes.some(route => route.woodCount.has(name)));
+
+        function getStopReason() {
+            const targetsAreFull = usePlannedRuns
+                ? plannedOutputs.some(name => fullWoodBlacklist.has(name))
+                && !plannedOutputs.some(name => woodNumberMap.get(name) > 0)
+                : fullWoodBlacklist.has(wood);
+            if (targetsAreFull) return '没有剩余可采目标';
+
+            let hasFullWood = false;
+            let availableWood = 0;
+            for (const route of loopRoutes) {
+                for (const [name, count] of route.woodCount) {
+                    if (fullWoodBlacklist.has(name)) {
+                        hasFullWood = true;
+                    } else {
+                        availableWood += count;
+                    }
+                }
+            }
+            if (hasFullWood && availableWood < MIN_WOOD_PER_CYCLE) {
+                return `满仓后每轮仅可采 ${availableWood} 个，低于刷新所需的 ${MIN_WOOD_PER_CYCLE} 个`;
+            }
+            return '';
+        }
+
+        const stopReason = getStopReason();
+        if (stopReason) {
+            log.info(`跳过 ${pathingName}：${stopReason}`);
+            return;
         }
         log.info(`砍伐 ${pathingName}`);
-        let filePath = filePathPre + pathing.fileName[0] + filePathSuf;
-        let woodCount = filenameToWoodCountMap(pathing.fileName[0]);
-        let j = 0;
-        if (pathing.fileName.length > 1 && pathing.fileName[0].includes('大循环')) {
+        if (hasIntro) {
             try {
+                const intro = pathing.fileName[0];
                 log.info(`正在执行 ${pathingName} 大循环路径`);
-                await fakeLog(`${pathing.fileName[0]}`, false, true, 0);
-                await pathingScript.runFile(filePath);
-                await fakeLog(`${pathing.fileName[0]}`, false, false, 0);
-                await sleep(1);
-                log.info(`完成 ${pathingName} 大循环路径, 获得${woodCountToStr(woodCount)}`);
-                commitWoodProgress(woodCount, `${pathingName}::大循环`);
+                const collected = await runWoodRoute(`${directory}/${intro}.json`, intro, filenameToWoodCountMap(intro));
+                log.info(`完成 ${pathingName} 大循环路径, 估算获得${woodCountToStr(collected) || ' 0'}`);
+                commitWoodProgress(collected, `${pathingName}::大循环`);
             } catch (error) {
                 log.error(`在砍伐 ${pathingName} 时发生错误: ${error}`);
             }
-            woodCount = pathing.fileName.slice(-pathing.fileName.length + 1).reduce((accumulator, currentValue) => {
-                return filenameToWoodCountMap(currentValue, accumulator);
-            }, new Map());
-            j = 1;
-        } else if (pathing.fileName.length > 1) {
-            woodCount = pathing.fileName.slice(-pathing.fileName.length + 1).reduce((accumulator, currentValue) => {
-                return filenameToWoodCountMap(currentValue, accumulator);
-            }, woodCount);
         }
         if (runTimes === null) {
-            if (!woodCount.has(wood) || woodCount.get(wood) === 0) {
+            const countPerLoop = loopRoutes.reduce((sum, route) => sum + (route.woodCount.get(wood) ?? 0), 0);
+            if (!countPerLoop) {
                 log.info(`${wood} 路线设置或命名错误`);
                 return;
-            } else {
-                runTimes = Math.ceil(woodNumberMap.get(wood) / woodCount.get(wood));
             }
+            runTimes = Math.ceil(woodNumberMap.get(wood) / countPerLoop);
         }
         await sleep(1);
         try {
             const currentWoodStartTime = Date.now();
-            for (let i = 0; i < runTimes; i++) {
-                log.info(`正在执行 ${pathingName} 第 ${i + 1}/${runTimes} 次循环`);
-                for (let k = j; k < pathing.fileName.length; k++) {
-                    filePath = filePathPre + pathing.fileName[k] + filePathSuf;
-                    await fakeLog(`${pathing.fileName}`, false, true, 0);
-                    await pathingScript.runFile(filePath);
-                    await fakeLog(`${pathing.fileName}`, false, false, 0);
-                    await sleep(1);
+            const totalCollected = new Map();
+            for (let i = 0; i < runTimes && !getStopReason(); i++) {
+                const progress = `第 ${i + 1}/${runTimes} 次循环`;
+                log.info(`正在执行 ${pathingName} ${progress}`);
+                const loopCollected = new Map();
+                let executedFiles = 0;
+                for (const { name, woodCount } of loopRoutes) {
+                    if (getStopReason()) break;
+                    const collected = await runWoodRoute(`${directory}/${name}.json`, name, woodCount, progress);
+                    executedFiles++;
+                    for (const [collectedWood, count] of collected) {
+                        loopCollected.set(collectedWood, (loopCollected.get(collectedWood) ?? 0) + count);
+                        totalCollected.set(collectedWood, (totalCollected.get(collectedWood) ?? 0) + count);
+                    }
                 }
-                // 每完成一轮就立刻扣减本次剩余需求并写入当天断点。
-                // 脚本此后即使中断，下一次启动也不会从 2000 重新开始。
-                commitWoodProgress(woodCount, pathingName);
+                const completedLoop = executedFiles === loopRoutes.length;
+                commitWoodProgress(loopCollected, completedLoop ? pathingName : null);
+                if (!completedLoop || getStopReason()) break;
 
                 const jsTimeTaken = logTimeTaken(startTime);
                 const estimatedCompletion = calculateEstimatedCompletion(currentWoodStartTime, i + 1, runTimes);
-                log.info(`${pathingName} 第 ${i + 1}/${runTimes} 次循环执行完成`);
+                log.info(`${pathingName} ${progress}执行完成`);
                 log.info(`${pathingName} 预计完成时间: ${estimatedCompletion}, ${jsTimeTaken}`)
             }
             const jsTimeTaken = logTimeTaken(startTime);
-            log.info(`完成 ${pathingName} 循环路径, 获得${woodCountToStr(woodCount, runTimes)}, ${jsTimeTaken}`);
-            log.info(`${pathingName} 伐木完成, 将执行下一个`);
+            const reason = getStopReason();
+            const status = reason ? `停止（${reason}）` : '完成';
+            log.info(`${pathingName} 循环路径${status}, 估算获得${woodCountToStr(totalCollected) || ' 0'}, ${jsTimeTaken}`);
             logRemainingItems();
         } catch (error) {
             log.error(`在砍伐 ${pathingName} 时发生错误: ${error}`);
@@ -353,11 +506,12 @@
         logRemainingItems();
         await sleep(1000);
         if (woodNumberMap.get('萃华木') > 0 && woodNumberMap.get('香柏木') > 0) {
+            const plannedWoods = ['垂香木', '萃华木', '香柏木'];
             let [x1, x2, x3, x4] = lpsolve1(woodNumberMap.get('垂香木'), woodNumberMap.get('萃华木'), woodNumberMap.get('香柏木'));
-            await runPathingNTimes('垂香木', '垂香木', x1);
-            await runPathingNTimes('萃华木', '萃华木', x2);
-            await runPathingNTimes('香柏木-萃华木', '香柏木', x3);
-            await runPathingNTimes('香柏木', '香柏木', x4);
+            await runPathingNTimes('垂香木', '垂香木', x1, plannedWoods);
+            await runPathingNTimes('萃华木', '萃华木', x2, plannedWoods);
+            await runPathingNTimes('香柏木-萃华木', '香柏木', x3, plannedWoods);
+            await runPathingNTimes('香柏木', '香柏木', fullWoodBlacklist.has('萃华木') ? null : x4);
         } else {
             for (let wood of ['垂香木', '香柏木']) {
                 await runPathingNTimes(wood, wood);
@@ -366,16 +520,25 @@
 
         // 椴木需要悬铃木凑数量，用||
         if (woodNumberMap.get('悬铃木') > 0 || woodNumberMap.get('椴木') > 0) {
-            await runPathingNTimes('悬铃木-椴木-大循环', '', 1);
-            let [x1, x2] = lpsolve2(woodNumberMap.get('悬铃木'), woodNumberMap.get('椴木'));
-            await runPathingNTimes('悬铃木', '悬铃木', x1);
-            await runPathingNTimes('椴木', '椴木', x2);
+            const plannedWoods = ['悬铃木', '椴木'];
+            const fullRoute = '悬铃木-椴木-大循环';
+            await runPathingNTimes(fullRoute, '', 1, plannedWoods);
+            if (!plannedWoods.some(wood => fullWoodBlacklist.has(wood))) {
+                const [x1, x2] = lpsolve2(woodNumberMap.get('悬铃木'), woodNumberMap.get('椴木'));
+                await runPathingNTimes('悬铃木', '悬铃木', x1, plannedWoods);
+                await runPathingNTimes('椴木', '椴木', x2, plannedWoods);
+            }
+            if (fullWoodBlacklist.has('悬铃木')) {
+                await runPathingNTimes(fullRoute, '椴木');
+            } else if (fullWoodBlacklist.has('椴木')) {
+                await runPathingNTimes('悬铃木', '悬铃木');
+            }
         }
 
         if (woodNumberMap.get('燃爆木') > 0 && woodNumberMap.get('白栗栎木') > 0) {
             let result = lpsolve3(woodNumberMap.get('燃爆木'), woodNumberMap.get('白栗栎木'));
             await runPathingNTimes('燃爆木', '燃爆木', result.x1);
-            await runPathingNTimes('燃爆木-白栗栎木', '', result.x2);
+            await runPathingNTimes('燃爆木-白栗栎木', '', result.x2, ['燃爆木', '白栗栎木']);
             await runPathingNTimes('白栗栎木', '白栗栎木', result.x3);
         }
 
@@ -426,16 +589,16 @@
             if (unsupportedWoods.length !== 0) {
                 log.warn(`${unsupportedWoods.join(", ")} 暂不支持`);
             }
-            woodNumberMapCopy = new Map([...woodNumberMap]);
         }
     }
 
     // 从路径名称中获取单次伐木数量
-    function filenameToWoodCountMap(str, woodCount = new Map()) {
+    function filenameToWoodCountMap(str) {
+        const woodCount = new Map();
         let strArray = str.split("-").filter(str => str.trim() !== "");
         for (let i = 0; i < strArray.length - 1; i++) {
             if (woodType.includes(strArray[i])) {
-                count = Number(strArray[i + 1].replace(/[^\d]/g, ''));
+                const count = Number(strArray[i + 1].replace(/[^\d]/g, ''));
                 if (count !== 0) {
                     if (woodCount.has(strArray[i])) {
                         woodCount.set(strArray[i], count + woodCount.get(strArray[i]));
@@ -489,16 +652,32 @@
             // 处理返回结果，计算还需砍伐的数量
             const keys = [];
             const values = [];
+            let blacklistChanged = false;
             for (const name of itemNames) {
-
                 // 背包中没有该木材时，BGI可能不会返回该key
                 // 此时直接按库存0计算
-                const numValue = Number(resultDict?.[name] ?? 0);
+                const reported = resultDict?.[name];
+                const numValue = Number(reported ?? 0);
                 if (isNaN(numValue)) continue;
-                const result = Math.min(Math.max(woodInventoryNumber, 0), 2000, Math.max(Math.min(targetInventoryNumber, 9999) - numValue, 0));
+                // 只有明确识别到库存数量时才更新满仓标记。
+                if (reported != null && String(reported).trim() !== ''
+                    && Number.isInteger(numValue) && numValue >= 0) {
+                    if (numValue >= WOOD_INVENTORY_LIMIT) {
+                        if (!fullWoodBlacklist.has(name)) {
+                            fullWoodBlacklist.add(name);
+                            blacklistChanged = true;
+                            log.info(`背包库存已达上限：${name}检测到 ${numValue} 个，已加入满仓黑名单`);
+                        }
+                    } else if (fullWoodBlacklist.delete(name)) {
+                        blacklistChanged = true;
+                        log.info(`背包库存已低于上限：${name}检测到 ${numValue} 个，已移出满仓黑名单`);
+                    }
+                }
+                const result = Math.min(Math.max(woodInventoryNumber, 0), 2000, Math.max(Math.min(targetInventoryNumber, WOOD_INVENTORY_LIMIT) - numValue, 0));
                 keys.push(name);
                 values.push(result);
             }
+            if (blacklistChanged) saveFullWoodBlacklist();
             return [keys, values];
 
         } catch (err) {
@@ -606,8 +785,9 @@
     const woodType = ["桦木", "萃华木", "松木", "却砂木", "竹节", "垂香木", "杉木", "梦见木", "枫木", "孔雀木", "御伽木", "辉木", "业果木", "证悟木", "刺葵木", "柽木", "悬铃木", "椴木", "白梣木", "香柏木", "炬木", "白栗栎木", "灰灰楼林木", "燃爆木", "桃椰子木", "银冷杉木", "榛木", "夏栎木", "桤木", "雪杨木", "白桦木", "青榉木", "落叶松木"];
     const singleWoodType = ["桦木", "萃华木", "松木", "杉木", "竹节", "却砂木", "梦见木", "枫木", "孔雀木", "御伽木", "证悟木", "业果木", "辉木", "刺葵木", "柽木", "白梣木", "炬木", "白栗栎木", "燃爆木", "灰灰楼林木", "桃椰子木", "银冷杉木", "榛木", "夏栎木", "桤木", "雪杨木", "白桦木", "青榉木", "落叶松木"];
 
+    const woodNamesByLength = [...woodType].sort((a, b) => b.length - a.length);
     const woodNumberMap = new Map(woodType.map(key => [key, 0]));
-    let woodNumberMapCopy = new Map();
+    const woodCollectedThisRun = new Map();
 
     // 修改路线：除了 垂香木-萃华木-香柏木，悬铃木-椴木 以外，其他木材基本都是单独路线，可以替换 \assets\AutoPath 中的路径追踪脚本，然后修改 pathingMap 中的文件名即可。
     // pathingMap 为木材路径追踪文件路径列表, 键名可以随意命名, 值的 fileName 属性为路线包含路径追踪文件名列表, 文件夹为'assets/AutoPath/', 如果还有子文件夹请添加 folderName 属性. 如果 fileName 数组中有两项以上, 并且第一个文件名包含 '大循环', 则会先执行一次大循环, 剩余的文件名视为循环路径, 将在每次循环中依次执行.
@@ -671,11 +851,13 @@
     let woodsArray = settings.woodsMultiCheckbox ? Array.from(settings.woodsMultiCheckbox) : [];
     let numbersArray = settings.numbers ? settings.numbers.split(/\s+/).map(Number).map(num => isNaN(num) ? 0 : num) : [];
     let woodInventoryNumber = settings.woodInventoryNumber ? (isNaN(settings.woodInventoryNumber) ? 2000 : settings.woodInventoryNumber) : 2000;
-    let targetInventoryNumber = settings.targetInventoryNumber ? (isNaN(settings.targetInventoryNumber) ? 9999 : settings.targetInventoryNumber) : 9999;
+    let targetInventoryNumber = settings.targetInventoryNumber && !isNaN(settings.targetInventoryNumber)
+        ? settings.targetInventoryNumber : WOOD_INVENTORY_LIMIT;
     let hasItto = settings.hasItto ? settings.hasItto : false;
     let theBoonOfTheElderTreeStatus = settings.theBoonOfTheElderTree ? await theElderTree() : true;
     // 判断是否装备王树瑞佑，如果未装备则跳过伐木
     if (theBoonOfTheElderTreeStatus) {
+        loadFullWoodBlacklist();
         // 判断是否开启背包检测，如果未开启或识别失败，则使用设置填入的数据或默认数据
         let [woodsInventory, woodCountInventory] = settings.woodInventory ? await woodInventory(woodsArray, numbersArray, woodInventoryNumber, targetInventoryNumber) : [woodsArray, numbersArray];
 
@@ -685,11 +867,24 @@
         // 读取当天断点，并把目标限制为“今日剩余可伐数量”。
         loadDailyProgress();
         applyDailyProgress(Boolean(settings.woodInventory));
+        if (fullWoodBlacklist.size > 0) {
+            for (const wood of fullWoodBlacklist) woodNumberMap.set(wood, 0);
+            log.info(`木材满仓黑名单：${[...fullWoodBlacklist].join('、')}`);
+        }
 
+        initializeFullWoodRecognition();
         log.info('自动伐木开始...');
-        await woodCutting();
+        const monitorState = { running: true };
+        const monitorTask = fullWoodTemplate ? monitorFullWood(monitorState).catch(error => {
+            log.warn(`实时满仓监控结束：${error.message}`);
+        }) : null;
+        try {
+            await woodCutting();
+        } finally {
+            monitorState.running = false;
+            await monitorTask;
+        }
     } else {
         log.error("未装备有王树瑞佑，伐木结束")
     }
-
 })();

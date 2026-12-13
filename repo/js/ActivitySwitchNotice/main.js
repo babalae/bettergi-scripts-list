@@ -1,3 +1,4 @@
+import {beginRecognitionRun, finishRecognitionRun, recordRecognition, runRecognitionStage} from "./utils/recognitionResult.js";
 import {checkHolyRelicsKey} from "./utils/HolyRelics";
 
 let manifest = {};
@@ -6,6 +7,7 @@ let configSettings = undefined
 import {mapMission} from "./utils/mapMission"
 import {dailyCommissionMain,campaignAreaMain} from "./utils/campaignArea"
 import {activityMain} from "./utils/activity"
+import {monthlyCardMain} from "./utils/monthlyCard.js"
 import {toMainUi,isInMainUI} from "./utils/tool"
 /**
  * 初始化设置函数
@@ -109,12 +111,24 @@ async function init() {
 }
 
 (async function () {
-    await init();
-    if (settings.toMainUi) {
+    // 在初始化和任何游戏操作之前覆盖上次运行结果。
+    await beginRecognitionRun();
+    try {
+        await init();
+        if (settings.toMainUi) {
+            await toMainUi();
+        }
+        await main();
         await toMainUi();
+        await finishRecognitionRun();
+    } catch (error) {
+        try {
+            await finishRecognitionRun(error);
+        } catch (saveError) {
+            log.error("保存失败状态异常: {error}", String(saveError.message || saveError));
+        }
+        throw error;
     }
-    await main();
-    await toMainUi();
 })();
 
 /**
@@ -127,10 +141,14 @@ async function main() {
     if (mapList.length > 0) {
         try {
             log.info(`开始识别地图任务`)
-            await mapMission(mapList)
+            await runRecognitionStage("mapMission", () => mapMission(mapList))
         } finally {
             await toMainUi()
         }
+    }
+
+    if (mapList.length === 0) {
+        await recordRecognition("mapMission", null, "skipped", "未选择地图任务");
     }
 
     const checkHolyRelic=settings.checkHolyRelic||false
@@ -149,16 +167,20 @@ async function main() {
             log.warn(`圣遗物剩余空间阈值解析异常，默认 ${DEFAULT_THRESHOLD}: ${e.message}`)
         }
         try {
-            await checkHolyRelicsKey(threshold)
+            await runRecognitionStage("holyRelics", () => checkHolyRelicsKey(threshold))
         }finally {
             await toMainUi()
         }
     }
 
+    if (!checkHolyRelic) {
+        await recordRecognition("holyRelics", null, "skipped", "未启用圣遗物检查");
+    }
+
     let openKey = true
 
     try {
-        await dailyCommissionMain(openKey)
+        await runRecognitionStage("dailyCommission", () => dailyCommissionMain(openKey))
         await sleep(ms * 2);
         // openKey = false
     } catch (e) {
@@ -166,8 +188,56 @@ async function main() {
         throw e
     }
     await toMainUi()
-    await campaignAreaMain(openKey)
+    await runRecognitionStage("campaignArea", () => campaignAreaMain(openKey))
     await sleep(ms * 2);
     await toMainUi()
-    await activityMain(settings.newActivityNotice)
+    await runRecognitionStage("activity", () => activityMain(settings.newActivityNotice))
+
+    const checkMonthlyCard = settings.checkMonthlyCard || false
+    if (!checkMonthlyCard) {
+        await recordRecognition("monthlyCard", null, "skipped", "未启用月卡剩余天数提醒")
+        return
+    }
+
+    // 月卡识别放在原有流程最后，且自身会吞掉识别异常，避免影响前面的业务阶段。
+    const warnDays = parseNonNegativeIntSetting(
+        settings.monthlyCardWarnDays,
+        3,
+        "月卡剩余天数阈值"
+    )
+    const ocrTimeoutSeconds = Math.max(parseNonNegativeIntSetting(
+        settings.monthlyCardOcrTimeout,
+        15,
+        "月卡 OCR 超时时间"
+    ), 3)
+
+    try {
+        await runRecognitionStage(
+            "monthlyCard",
+            () => monthlyCardMain(warnDays, ocrTimeoutSeconds)
+        )
+    } catch (error) {
+        // 结果文件写入异常仍需留下明确状态，但不要再次阻断已经完成的原有提醒。
+        log.warn(`月卡阶段执行异常：${String(error.message || error)}`)
+        await recordRecognition(
+            "monthlyCard",
+            {days: null, warnDays},
+            "failed",
+            `月卡阶段执行异常：${String(error.message || error)}`
+        )
+    } finally {
+        try {
+            await toMainUi()
+        } catch (error) {
+            log.warn(`月卡阶段结束返回主界面失败：${String(error.message || error)}`)
+        }
+    }
+}
+
+function parseNonNegativeIntSetting(raw, defaultValue, label) {
+    const digits = String(raw ?? "").replace(/[^0-9]/g, "")
+    const value = digits ? Number.parseInt(digits, 10) : NaN
+    if (Number.isInteger(value) && value >= 0) return value
+    log.warn(`${label}格式无效，使用默认值 ${defaultValue}`)
+    return defaultValue
 }

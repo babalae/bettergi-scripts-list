@@ -148,7 +148,7 @@ const travelerElements = {
 
 // ============================================================================
 //  2. 角色默认词条权重 (from artis-mark.js)
-//     121 个角色
+//     125 个角色
 // ============================================================================
 
 const usefulAttr = {
@@ -260,6 +260,18 @@ const usefulAttr = {
     "recharge": 0,
     "heal": 0
   },
+  "安娜丝塔夏": {
+    "hp": 0,
+    "atk": 85,
+    "def": 0,
+    "cpct": 100,
+    "cdmg": 100,
+    "mastery": 60,
+    "dmg": 0,
+    "phy": 0,
+    "recharge": 75,
+    "heal": 0
+  },
   "奥黛塔": {
     "hp": 0,
     "atk": 100,
@@ -269,7 +281,7 @@ const usefulAttr = {
     "mastery": 75,
     "dmg": 0,
     "phy": 0,
-    "recharge": 50,
+    "recharge": 20,
     "heal": 0
   },
   "八重神子": {
@@ -354,6 +366,18 @@ const usefulAttr = {
     "dmg": 100,
     "phy": 0,
     "recharge": 30,
+    "heal": 0
+  },
+  "达妮卡": {
+    "hp": 0,
+    "atk": 100,
+    "def": 0,
+    "cpct": 0,
+    "cdmg": 0,
+    "mastery": 0,
+    "dmg": 0,
+    "phy": 0,
+    "recharge": 100,
     "heal": 0
   },
   "迪奥娜": {
@@ -920,6 +944,18 @@ const usefulAttr = {
     "recharge": 100,
     "heal": 100
   },
+  "米提亚": {
+    "hp": 0,
+    "atk": 0,
+    "def": 0,
+    "cpct": 100,
+    "cdmg": 100,
+    "mastery": 100,
+    "dmg": 0,
+    "phy": 0,
+    "recharge": 50,
+    "heal": 0
+  },
   "莫娜": {
     "hp": 0,
     "atk": 75,
@@ -1001,7 +1037,7 @@ const usefulAttr = {
     "mastery": 0,
     "dmg": 0,
     "phy": 0,
-    "recharge": 50,
+    "recharge": 0,
     "heal": 0
   },
   "凝光": {
@@ -1266,6 +1302,18 @@ const usefulAttr = {
     "dmg": 100,
     "phy": 0,
     "recharge": 40,
+    "heal": 0
+  },
+  "瓦列里": {
+    "hp": 0,
+    "atk": 100,
+    "def": 0,
+    "cpct": 0,
+    "cdmg": 0,
+    "mastery": 0,
+    "dmg": 0,
+    "phy": 0,
+    "recharge": 100,
     "heal": 0
   },
   "薇斯纳": {
@@ -1656,6 +1704,11 @@ const baseAttrMap = {
     "atk": 279.92,
     "def": 642.16
   },
+  "安娜丝塔夏": {
+    "hp": 13640.94,
+    "atk": 436.56,
+    "def": 833.88
+  },
   "奥黛塔": {
     "hp": 13903.27,
     "atk": 410.19,
@@ -1695,6 +1748,11 @@ const baseAttrMap = {
     "hp": 14034.43,
     "atk": 369.17,
     "def": 872.57
+  },
+  "达妮卡": {
+    "hp": 13968.85,
+    "atk": 413.12,
+    "def": 831.41
   },
   "迪奥娜": {
     "hp": 10231.89,
@@ -1931,6 +1989,11 @@ const baseAttrMap = {
     "atk": 279.92,
     "def": 762.57
   },
+  "米提亚": {
+    "hp": 12460.48,
+    "atk": 322.29,
+    "def": 847.87
+  },
   "莫娜": {
     "hp": 11148.85,
     "atk": 351.59,
@@ -2075,6 +2138,11 @@ const baseAttrMap = {
     "hp": 13601.59,
     "atk": 436.56,
     "def": 837.17
+  },
+  "瓦列里": {
+    "hp": 10696.97,
+    "atk": 319.9,
+    "def": 751.62
   },
   "薇斯纳": {
     "hp": 14204.94,
@@ -2232,6 +2300,7 @@ const charElemMap = {
   "爱可菲": "cryo",
   "爱诺": "hydro",
   "安柏": "pyro",
+  "安娜丝塔夏": "cryo",
   "奥黛塔": "cryo",
   "八重神子": "electro",
   "芭芭拉": "hydro",
@@ -2240,6 +2309,7 @@ const charElemMap = {
   "北斗": "electro",
   "布伦妮": "anemo",
   "达达利亚": "hydro",
+  "达妮卡": "electro",
   "迪奥娜": "cryo",
   "迪卢克": "pyro",
   "迪希雅": "pyro",
@@ -2287,6 +2357,7 @@ const charElemMap = {
   "玛薇卡": "pyro",
   "梦见月瑞希": "anemo",
   "米卡": "cryo",
+  "米提亚": "electro",
   "莫娜": "hydro",
   "那维莱特": "hydro",
   "纳西妲": "dendro",
@@ -2316,6 +2387,7 @@ const charElemMap = {
   "提纳里": "dendro",
   "托马": "pyro",
   "瓦雷莎": "electro",
+  "瓦列里": "electro",
   "薇斯纳": "anemo",
   "温迪": "anemo",
   "沃雅妮莎": "hydro",
@@ -2462,6 +2534,18 @@ const charSpecialRules = {
       particularAttr.mastery = 75
       particularAttr.dmg = 100
       particularAttr.recharge = 40
+    }
+    if (title.length > 0) {
+      return null
+    }
+    return null
+  },
+  '奥黛塔': ({ cons }) => {
+    let title = []
+    let particularAttr = { ...usefulAttr['奥黛塔'] }
+    if (cons >= 4) {
+      title.push('高命')
+      particularAttr.recharge = 50
     }
     if (title.length > 0) {
       return null
@@ -3046,6 +3130,18 @@ const charSpecialRules = {
     }
     return null
   },
+  '米提亚': ({ cons }) => {
+    let title = []
+    let particularAttr = { ...usefulAttr['米提亚'] }
+    if (cons >= 1) {
+      title.push('高命')
+      particularAttr.recharge = 40
+    }
+    if (title.length > 0) {
+      return null
+    }
+    return null
+  },
   '莫娜': ({ weapon }) => {
     let title = []
     let particularAttr = { ...usefulAttr['莫娜'] }
@@ -3387,6 +3483,7 @@ const charSpecialRules = {
       title.push('战斗')
       particularAttr.cpct = 100
       particularAttr.cdmg = 100
+      particularAttr.dmg = 100
       particularAttr.recharge = 55
       particularAttr.heal = 70
     }

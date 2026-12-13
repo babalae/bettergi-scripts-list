@@ -1,4 +1,4 @@
-﻿{
+{
   "info": {
     "authors": [
       {
@@ -9,10 +9,10 @@
     "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1758462596352,
-    "map_match_method": "",
+    "last_modified_time": 1796385121305,
+    "map_match_method": "SIFT",
     "map_name": "Teyvat",
-    "name": "糖雕",
+    "name": "挪德卡莱那夏镇糖雕路线",
     "tags": [],
     "type": "collect",
     "version": "1.0"
@@ -24,8 +24,8 @@
       "id": 1,
       "move_mode": "walk",
       "type": "teleport",
-      "x": 9458.0341796875,
-      "y": 1660.66455078125
+      "x": 9458.0342,
+      "y": 1660.6646
     },
     {
       "action": "",
@@ -33,15 +33,16 @@
       "id": 2,
       "move_mode": "dash",
       "type": "path",
-      "x": 9478.1357421875,
-      "y": 1657.43359375
+      "x": 9478.1357,
+      "y": 1657.4336
     },
     {
+      "action": "",
       "id": 3,
       "move_mode": "dash",
       "type": "path",
-      "x": 9498.103393554688,
-      "y": 1613.3912353515625
+      "x": 9498.1034,
+      "y": 1613.3912
     },
     {
       "action": "",
@@ -49,8 +50,8 @@
       "id": 4,
       "move_mode": "jump",
       "type": "path",
-      "x": 9499.4345703125,
-      "y": 1610.455078125
+      "x": 9499.4346,
+      "y": 1610.4551
     }
   ]
 }
