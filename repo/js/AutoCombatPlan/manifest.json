@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "name": "自动战斗计划",
+  "version": "2.3.08",
+  "bgi_version": "0.68.0",
+  "description": "按 UID 取配置，依当日日型安排体力：移涌双倍 → 幽境危战 → 秘境补刷耗尽",
+  "authors": [{ "name": "风铃" }],
+  "settings_ui": "settings.json",
+  "main": "main.js",
+  "allow_js_notification": true,
+  "saved_files": ["config/*.json", "assets/options.json"]
+}
