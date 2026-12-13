@@ -39,8 +39,11 @@ const PROTECTED_THRESHOLD = 0.93;
 const MAX_ALLOWED_STAR = settings.maxStar == null ? 3 : Number(settings.maxStar);
 
 const FAST_CLICK_MOVE_DELAY_MS = readBoundedNumber(settings.fastClickMoveDelayMs, 2, 0, 100);
-const FAST_CLICK_HOLD_MS = readBoundedNumber(settings.fastClickHoldMs, 10, 10, 100);
-const FAST_CLICK_SETTLE_MS = readBoundedNumber(settings.fastClickSettleMs, 20, 15, 200);
+const FAST_CLICK_HOLD_MS = readBoundedNumber(settings.fastClickHoldMs, 16, 10, 100);
+const FAST_CLICK_SETTLE_MS = readBoundedNumber(settings.fastClickSettleMs, 24, 15, 200);
+// 运行时自适应点击节拍：正常保持配置极速，若遇游戏低帧/卡顿吞点击则自动微幅降速防连续漏点
+let runtimeClickHoldMs = FAST_CLICK_HOLD_MS;
+let runtimeClickSettleMs = FAST_CLICK_SETTLE_MS;
 const POST_SALVAGE_MIN_WAIT_MS = readBoundedNumber(settings.postSalvageMinWaitMs, 260, 150, 1500);
 const STRICT_PURE_BOTTLE = readCheckbox(settings.strictPureBottle, true);
 const DRY_RUN = readCheckbox(settings.dryRun);
@@ -471,7 +474,10 @@ async function executeOneSalvageRound(preverifiedStartFrame = null) {
             }
             stats.burstDropRounds++;
             stats.burstDrops += dropped;
-            log.warn(`脉冲点击 ${burstCount} 件，稳定选中 ${selectedCount} 件，漏 ${dropped} 件，按实选件数继续`);
+            // 游戏掉帧吞点击时自动微幅放慢本轮之后的点击节拍，避免后续轮次反复漏点
+            runtimeClickHoldMs = Math.min(45, runtimeClickHoldMs + 6);
+            runtimeClickSettleMs = Math.min(60, runtimeClickSettleMs + 10);
+            log.warn(`脉冲点击 ${burstCount} 件，稳定选中 ${selectedCount} 件，漏 ${dropped} 件，按实选件数继续（已自适应调整点击节拍至 ${runtimeClickHoldMs}/${runtimeClickSettleMs}ms）`);
         }
         reward = detectBottleReward(frame);
 
@@ -742,7 +748,8 @@ async function selectionFrame(expected, allowBurstDrops = false) {
                 return { frame, actual };
             }
             if (allowBurstDrops) {
-                if (actual > 0 && actual < expected && expected - actual <= 4) {
+                const maxAllowedDrops = Math.max(4, Math.floor(expected / 2));
+                if (actual > 0 && actual < expected && expected - actual <= maxAllowedDrops) {
                     // 防止件数尚在刷新：仅接受连续 3 帧一致的正数，读满则立即走上面的快路径。
                     stable = actual === previous ? stable + 1 : 1;
                     if (stable >= 3) {
@@ -899,12 +906,12 @@ async function fastClickAt(x, y) {
     }
     leftButtonDown();
     try {
-        await sleep(FAST_CLICK_HOLD_MS);
+        await sleep(runtimeClickHoldMs);
     } finally {
         leftButtonUp();
     }
-    if (FAST_CLICK_SETTLE_MS > 0) {
-        await sleep(FAST_CLICK_SETTLE_MS);
+    if (runtimeClickSettleMs > 0) {
+        await sleep(runtimeClickSettleMs);
     }
 }
 

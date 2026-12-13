@@ -59,14 +59,14 @@
     {
         "name": "fastClickHoldMs",
         "type": "input-text",
-        "label": "极速点击：鼠标按住时长（毫秒，10-100）",
-        "default": "10"
+        "label": "极速点击：鼠标按住时长（毫秒，10-100；推荐 16 以跨过单帧采样避免低帧吞点击）",
+        "default": "16"
     },
     {
         "name": "fastClickSettleMs",
         "type": "input-text",
-        "label": "极速点击：点击后稳定等待（毫秒，15-200；偶发漏点时优先调高）",
-        "default": "20"
+        "label": "极速点击：点击后稳定等待（毫秒，15-200；漏点时脚本也会自动微幅降速）",
+        "default": "24"
     },
     {
         "name": "postSalvageMinWaitMs",
