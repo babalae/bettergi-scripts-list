@@ -1,0 +1,72 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第5段（按审核表切分，含2点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438107,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s05",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3903.5547,
+      "y": 10131.0547,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【绿洲旁的美丽假日-监测装置2】\n于此处【攻击】监测装置2，并使指针保持在指定范围。\n（可以在指针指向正确时按下Esc召唤派蒙时停以固定指针并增长进度。） [P04-05]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3929.25,
+      "y": 10147.2969
+    }
+  ]
+}

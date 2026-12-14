@@ -1,0 +1,72 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.66.2",
+    "description": "P03 第16段（自整P路线切分，含2点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634123,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P03_s16",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3941.4775,
+      "y": 10130.1579,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【臻冰匣#130689】+【树上的霜精#130178】\n此处有1个【臻冰匣】调查后随机获得【摩拉x10000/15000/20000】、【臻冰计量x5】。\n并在此处【树顶】击碎【雪球】送回【1只】【树上的霜精】。 [P03-16]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3934.3405,
+      "y": 10142.0819
+    }
+  ]
+}

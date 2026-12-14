@@ -1,0 +1,159 @@
+[
+  {
+    "type": "select",
+    "name": "episode",
+    "label": "起始分P（跑完一集后按【继续】进入下一分P；默认 P02）",
+    "options": [
+      "P02",
+      "P03",
+      "P04"
+    ],
+    "default": "P02"
+  },
+  {
+    "type": "checkbox",
+    "name": "auto_pick",
+    "label": "自动拾取 / 开宝箱 / 调查（关闭则暂停提示手动做）",
+    "default": true
+  },
+  {
+    "type": "checkbox",
+    "name": "auto_skip",
+    "label": "自动跳过剧情对话 / 过场动画（这是总开关：不勾=脚本绝不自动跳；勾=自动跳，游戏内可按下方热键临时切换）",
+    "default": true
+  },
+  {
+    "type": "checkbox",
+    "name": "auto_fight",
+    "label": "遇战斗自动打（关闭则暂停提示手动打）",
+    "default": true
+  },
+  {
+    "type": "checkbox",
+    "name": "resume",
+    "label": "从上次中断的步骤继续（否则从头开始）",
+    "default": true
+  },
+  {
+    "type": "input-text",
+    "name": "start_step",
+    "label": "指定起始步骤序号（1 起；仅在关闭「从上次继续」时生效，留空=从头）",
+    "default": ""
+  },
+  {
+    "type": "separator"
+  },
+  {
+    "type": "select",
+    "name": "key_continue",
+    "label": "「继续」快捷键（仅暂停等待时生效。别选 F9：BGI 的终止脚本键默认就是 F9）",
+    "options": [
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "F12",
+      "G",
+      "H",
+      "J",
+      "K",
+      "L",
+      "X",
+      "C",
+      "V",
+      "B",
+      "N",
+      "M",
+      "Space",
+      "Tab"
+    ],
+    "default": "H"
+  },
+  {
+    "type": "select",
+    "name": "key_skip",
+    "label": "「重播本步」快捷键（仅暂停等待时生效；运行中用面板【重新执行此步】按钮。别选 F9）",
+    "options": [
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "F12",
+      "G",
+      "H",
+      "J",
+      "K",
+      "L",
+      "X",
+      "C",
+      "V",
+      "B",
+      "N",
+      "M",
+      "Space",
+      "Tab"
+    ],
+    "default": "N"
+  },
+  {
+    "type": "select",
+    "name": "key_foreground_only",
+    "label": "快捷键只响应「游戏在前台」：（通过截屏探针判断，每秒试截一次；失败 3 次即暂停响应，仍可用面板按钮）",
+    "options": [
+      "是",
+      "否"
+    ],
+    "default": "是"
+  },
+  {
+    "type": "select",
+    "name": "key_modifier",
+    "label": "快捷键修饰键（如 Alt+H / Alt+N）：防止在其他窗口打字时误触。左Alt=游戏里只临时显示鼠标（推荐）；Ctrl=会切换走/跑（不推荐）；无=单独按 H/N",
+    "options": [
+      "左Alt",
+      "Ctrl",
+      "无"
+    ],
+    "default": "左Alt"
+  },
+  {
+    "type": "input-text",
+    "name": "key_auto_skip_toggle",
+    "label": "游戏内临时切换自动剧情的热键（填你 BGI「自动剧情」开关的键名，如 Oem6 或 ]；留空=不用热键切换。脚本启动时自动剧情默认为开，按热键即关）",
+    "default": "Oem6"
+  },
+  {
+    "type": "separator"
+  },
+  {
+    "type": "select",
+    "name": "tp_mode",
+    "label": "步首传送方式：「路线」=路线里标了 force_tp 的点一律由 BGI 强制传送（推荐）；「API」=极端兜底用 genshin.tp",
+    "options": [
+      "自动",
+      "路线",
+      "API"
+    ],
+    "default": "路线"
+  },
+  {
+    "type": "select",
+    "name": "confirm_every_step",
+    "label": "每步结束后必须确认：「是」=跑完一步就停住等你点继续/按快捷键；「否」=自动步直接进入下一步",
+    "options": [
+      "是",
+      "否"
+    ],
+    "default": "是"
+  },
+  {
+    "type": "checkbox",
+    "name": "notify_on_manual",
+    "label": "每次暂停待手动操作时发送系统通知",
+    "default": false
+  }
+]
