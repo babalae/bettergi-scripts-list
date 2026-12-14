@@ -1,0 +1,99 @@
+[
+    {
+        "name": "claimMail",
+        "type": "checkbox",
+        "label": "↓↓↓勾选领取邮件↓↓↓"
+    },
+    {
+        "name": "craftResin",
+        "type": "checkbox",
+        "label": "↓↓↓勾选合成浓缩树脂↓↓↓"
+    },
+    {
+        "name": "claimCommission",
+        "type": "checkbox",
+        "label": "↓↓↓勾选领取每日委托奖励↓↓↓"
+    },
+    {
+        "name": "claimBattlePass",
+        "type": "checkbox",
+        "label": "↓↓↓勾选领取纪行奖励↓↓↓"
+    },
+    {
+        "name": "enterSereniteaPot",
+        "type": "checkbox",
+        "label": "↓↓↓勾选执行尘歌壶流程↓↓↓"
+    },
+    {
+        "name": "resinCountMode",
+        "type": "checkbox",
+        "label": "↓↓↓勾选在背包识别，不勾选在地图识别↓↓↓",
+        "default": true
+    },
+    {
+        "name": "route",
+        "type": "input-text",
+        "label": "进入尘歌壶后到阿圆的路径\n填写规则：方向键+空格+时间(单位：毫秒)\n多个路径用逗号隔开，示例：A 1200，D 1200"
+    },
+    {
+        "name": "itemsToBuy",
+        "type": "multi-checkbox",
+        "label": "勾选想要购买的物品名称",
+        "default": [
+            "须臾树脂"
+        ],
+        "options": [
+            "须臾树脂",
+            "大英雄的经验",
+            "流浪者的经验",
+            "精锻用魔矿",
+            "摩拉",
+            "祝圣精华",
+            "祝圣油膏"
+        ]
+    },
+    {
+        "name": "skipCharacterReward",
+        "type": "checkbox",
+        "label": "勾选不领取角色好感"
+    },
+    {
+        "name": "skipTreasureReward",
+        "type": "checkbox",
+        "label": "勾选不领取洞天宝钱"
+    },
+    {
+        "name": "execute_Week",
+        "type": "multi-checkbox",
+        "label": "指定星期几运行",
+        "default": [
+            "星期一"
+        ],
+        "options": [
+            "星期一",
+            "星期二",
+            "星期三",
+            "星期四",
+            "星期五",
+            "星期六",
+            "星期日"
+        ]
+    },
+    {
+        "name": "exchange_Week",
+        "type": "multi-checkbox",
+        "label": "指定在星期几购买物品",
+        "default": [
+            "星期一"
+        ],
+        "options": [
+            "星期一",
+            "星期二",
+            "星期三",
+            "星期四",
+            "星期五",
+            "星期六",
+            "星期日"
+        ]
+    }
+]
