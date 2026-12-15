@@ -1,4 +1,4 @@
-﻿(async function () { // 待新增功能：添加UI界面方便选歌
+(async function () { // 待新增功能：添加UI界面方便选歌
     const base_path = "assets/score_file/";
     const regex_name = /(?<=score_file\\)[\s\S]*?(?=.json)/;
     const PlayType = {
@@ -9,6 +9,8 @@
     };
     const lowest_latency = 30;
     let DEBUG;
+    /** 面板存档里记录的「这份设置基于哪份 BetterGI 配置改出来的」，用来判断该听谁的 */
+    let panelBaseSignature = null;
     let settings_msg = get_settings();
     // 面板里改过的设置优先于 BetterGI 配置里的旧值（否则每次启动/定时启动都被重置回默认）
     try {
@@ -165,12 +167,7 @@
             playbackPaused = true;
             maskUi.pauseDismissed = false;
             maskSetInteractive(true, "演奏暂停", true);
-            // 暂停时把「正在生效的配置」推回面板，避免面板显示与后端/存档不一致
-            try {
-                if (settings_msg && activePlaybackWindowId !== null && htmlMask.exists(activePlaybackWindowId)) {
-                    htmlMask.send(activePlaybackWindowId, "/config/settings", JSON.stringify(settings_msg));
-                }
-            } catch (error) { }
+            // 注意：不要在这里整份回显配置，否则会覆盖面板里尚未保存（700ms 防抖）的本地编辑
             log.info("演奏已暂停");
         } else {
             playbackPaused = false;
@@ -408,6 +405,12 @@
         // 交还游戏只认页面自己的判断（点到空白/游戏区域）；全局钩子坐标换算有误差，不用它来决定退出
         if (maskUi.interactive && down && down.source === "page" && down.onUi === false) {
             return { want: false, reason: "点击游戏区域" };
+        }
+
+        // 暂停时面板应保持可交互，直到用户主动收起（点击面板外/热键）：
+        // 即使用户暂停时 setClickThrough 失败（maskUi.interactive 仍为 false），轮询也会持续重试
+        if (playbackPaused && !maskUi.pauseDismissed) {
+            return { want: true, reason: "演奏暂停" };
         }
 
         const margin = maskUi.interactive ? maskUi.exitMargin : maskUi.enterMargin;
@@ -1289,18 +1292,31 @@
 
     function savePanelSettings(value) {
         try {
-            if (!value || typeof value !== "object") return;
+            if (!value || typeof value !== "object") return false;
             const payload = Object.assign({}, value);
             // 记录这份设置是基于哪份 BetterGI 配置改出来的，下次启动据此判断谁更新
             payload.panelMeta = { baseSignature: panelBaseSignature, savedAt: new Date().toISOString() };
-            file.writeTextSync("panel_settings.json", JSON.stringify(payload, null, 2));
+            const written = file.writeTextSync("panel_settings.json", JSON.stringify(payload, null, 2));
+            if (written === false) {
+                log.warn("[遮罩交互] 保存面板设置失败：文件写入返回 false");
+                return false;
+            }
+            return true;
         } catch (error) {
             log.warn(`[遮罩交互] 保存面板设置失败：${error}`);
+            return false;
         }
     }
 
-    /** 面板存档里记录的「这份设置基于哪份 BetterGI 配置改出来的」，用来判断该听谁的 */
-    let panelBaseSignature = null;
+    /** 把面板设置的保存结果反馈给页面：写入失败时页面会提示并保留面板供重试 */
+    function reportPanelSaveResult(winId, ok, message) {
+        try {
+            const target = (winId !== undefined && winId !== null) ? winId : activePlaybackWindowId;
+            if (target === null || target === undefined) return;
+            if (!htmlMask.exists(target)) return;
+            htmlMask.send(target, "/config/save/result", JSON.stringify({ ok: !!ok, message: message || "" }));
+        } catch (error) { }
+    }
 
     /** 只概括「这次跑什么」的字段，开关类面板设置不参与比较 */
     function panelSelectionSignature(value) {
@@ -2510,16 +2526,18 @@
                     }
                     keyPress("Escape");
                     log.info(`乐器更换完成(${instrument})，将在7s后开始演奏...`);
-                    await sleep(5000);
+                    await sleepUnlessCanceled(5000);
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     keyPress("Z");
-                    await sleep(2000);
+                    await sleepUnlessCanceled(2000);
                     return true;
                 } else if (ocrResult && ocrResult.text.includes(instrument)) {
                     keyPress("Escape");
                     log.info(`已经装备乐器(${instrument})，将在7s后开始演奏...`);
-                    await sleep(5000);
+                    await sleepUnlessCanceled(5000);
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     keyPress("Z");
-                    await sleep(2000);
+                    await sleepUnlessCanceled(2000);
                     return true;
                 }else {
                     log.error(`未找到乐器，请确保千星奇域支持该乐器：(${instrument})...`);
@@ -2742,7 +2760,9 @@
                             // 演奏时保持鼠标穿透，使用全局自定义热键暂停，不影响游戏操作。
                             maskSetInteractive(false, "开始演奏", true);
                             settings_msg = parsed.data;
-                            savePanelSettings(settings_msg);
+                            if (!savePanelSettings(settings_msg)) {
+                                reportPanelSaveResult(winId, false, "设置保存失败，请重试");
+                            }
                             resetPlaybackState();
                             htmlMask.send(winId, "/playback/state", JSON.stringify({ playing: true, paused: false, hotkey: getPauseHotkey() }));
                             playbackTask = (async () => {
@@ -2783,7 +2803,11 @@
                         case "/config/save":
                             // 面板改动即时落盘，重启/定时启动时按这份记录恢复
                             settings_msg = Object.assign({}, settings_msg, parsed.data || {});
-                            savePanelSettings(settings_msg);
+                            if (savePanelSettings(settings_msg)) {
+                                reportPanelSaveResult(winId, true);
+                            } else {
+                                reportPanelSaveResult(winId, false, "设置保存失败，请重试");
+                            }
                             break;
                         case "/debug":
                             log.info(`${parsed.data}`);

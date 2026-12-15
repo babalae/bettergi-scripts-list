@@ -898,18 +898,23 @@
     });
 
     btnClose.addEventListener('click', function() {
-        // 关闭前把 700ms 防抖里的改动立刻提交，避免刚改的设置丢失
-        try {
-            if (window.__panelSettingsSave__) window.__panelSettingsSave__.flush();
-        } catch (e) { }
-        if (window.chrome && window.chrome.webview) {
-            window.chrome.webview.postMessage(JSON.stringify({
-                url: "/window/close",
-                data: "close"
-            }));
-        } else {
-            minimizePanel();
-        }
+        // 关闭前把 700ms 防抖里的改动立刻提交，并等后端确认写入成功后再关闭面板
+        (async function() {
+            try {
+                if (window.__panelSettingsSave__) {
+                    const saved = await window.__panelSettingsSave__.flush();
+                    if (saved === false) return; // 保存失败：面板保持打开，已由后端提示用户重试
+                }
+            } catch (e) { }
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage(JSON.stringify({
+                    url: "/window/close",
+                    data: "close"
+                }));
+            } else {
+                minimizePanel();
+            }
+        })();
     });
 
     floatBall.addEventListener('click', function() {
@@ -956,36 +961,72 @@
     let musicQueueDirty = false;
     // 后端最近一次下发的曲目队列（原始 ID 数组）
     let backendMusicQueue = null;
+    // 本地是否有尚未保存成功的编辑（防抖计时中或已发出未确认）
+    let panelSettingsDirty = false;
+    // 关闭面板前等待保存结果的通知回调
+    let pendingSaveWaiters = [];
+    function notifyPanelSaveResult(ok) {
+        if (ok) panelSettingsDirty = false;
+        const waiters = pendingSaveWaiters.slice();
+        pendingSaveWaiters.length = 0;
+        waiters.forEach(function(fn) { try { fn(!!ok); } catch (e) { } });
+    }
 
     (function initPanelSettingsPersist() {
         let timer = null;
         function push() {
             try {
-                if (!window.chrome || !window.chrome.webview) return;
+                if (!window.chrome || !window.chrome.webview) return false;
                 window.chrome.webview.postMessage(JSON.stringify({ url: '/config/save', data: getUISettingsForBackend() }));
-            } catch (e) { }
+                return true;
+            } catch (e) { return false; }
         }
         function schedule() {
             if (autoSaveSuspended) return;
+            panelSettingsDirty = true;
             if (timer) clearTimeout(timer);
             timer = setTimeout(function() { timer = null; push(); }, 700);
         }
         function flush() {
-            if (autoSaveSuspended) return;
+            if (autoSaveSuspended) return Promise.resolve(true);
             if (timer) { clearTimeout(timer); timer = null; }
-            push();
+            if (!window.chrome || !window.chrome.webview) return Promise.resolve(true);
+            return new Promise(function(resolve) {
+                let settled = false;
+                function finish(ok) {
+                    if (settled) return;
+                    settled = true;
+                    const index = pendingSaveWaiters.indexOf(finish);
+                    if (index >= 0) pendingSaveWaiters.splice(index, 1);
+                    resolve(!!ok);
+                }
+                pendingSaveWaiters.push(finish);
+                let posted = false;
+                try {
+                    window.chrome.webview.postMessage(JSON.stringify({ url: '/config/save', data: getUISettingsForBackend() }));
+                    posted = true;
+                } catch (e) { posted = false; }
+                if (!posted) { finish(true); return; }
+                // 宿主没有返回保存结果时不阻塞关闭（兼容旧宿主）
+                setTimeout(function() { finish(true); }, 1500);
+            });
         }
         // 关闭面板/重置前需要立刻提交，交给外部处理器调用
-        window.__panelSettingsSave__ = { push: push, schedule: schedule, flush: flush };
+        window.__panelSettingsSave__ = { push: push, schedule: schedule, flush: flush, hasPending: function() { return panelSettingsDirty; } };
 
         document.addEventListener('change', schedule, true);
         document.addEventListener('input', schedule, true);
 
         // 只有用户真的编辑过队列输入框，才允许按文本重新解析曲目
-        const queueEl = document.getElementById('music_queue');
-        if (queueEl) {
-            queueEl.addEventListener('input', function() { musicQueueDirty = true; });
-        }
+        // 委托到 document：renderForm() 重建表单后监听仍然有效
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.id === 'music_queue') musicQueueDirty = true;
+        }, true);
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.id === 'music_queue') musicQueueDirty = true;
+            // 切换播放模式后以当前可见的队列内容为准，不再复用旧的回显缓存
+            if (e.target && e.target.id === 'type_select') musicQueueDirty = true;
+        }, true);
     })();
 
     // ================================================================
@@ -1116,7 +1157,26 @@
                 }
             }
 
+            if (url === '/config/save/result') {
+                try {
+                    const parsedResult = typeof data === 'string' ? JSON.parse(data) : data;
+                    const ok = !!(parsedResult && parsedResult.ok);
+                    if (!ok) {
+                        showToast((parsedResult && parsedResult.message) || '设置保存失败，请重试', 3000);
+                    }
+                    notifyPanelSaveResult(ok);
+                    return JSON.stringify({ status: ok ? 'ok' : 'error' });
+                } catch (e) {
+                    notifyPanelSaveResult(false);
+                    return JSON.stringify({ status: 'error', message: e.message });
+                }
+            }
+
             if (url === '/config/settings') {
+                // 本地有尚未保存成功的编辑时跳过整份回显，避免旧值覆盖刚改的控件
+                if (panelSettingsDirty) {
+                    return JSON.stringify({ status: 'ok', message: '存在未保存的本地修改，跳过回显' });
+                }
                 // 回显期间禁止自动保存：下面会改 DOM，change/input 不能把回显结果当成用户编辑
                 autoSaveSuspended = true;
                 try {
@@ -1189,6 +1249,8 @@
                     });
 
                     // ★★★ 新增：处理 musicQueue，更新单曲选择或队列输入 ★★★
+                    backendMusicQueue = null;
+                    musicQueueDirty = false;
                     if (parsedData.musicQueue !== undefined && Array.isArray(parsedData.musicQueue)) {
                         const musicQueue = parsedData.musicQueue;
                         // 使用已更新的 playType（或直接从 parsedData 获取）
@@ -1225,13 +1287,11 @@
                             if (queueInput) {
                                 queueInput.value = queueStr;
                                 settings.music_queue = queueStr;
+                                // 只有真正填充了队列输入框才缓存队列 ID；单曲回显不算队列输入
+                                backendMusicQueue = musicQueue.slice();
                             }
                         }
                     }
-
-                    // 记住后端下发的曲目队列；用户没编辑队列时保存直接复用它
-                    backendMusicQueue = Array.isArray(parsedData.musicQueue) ? parsedData.musicQueue.slice() : null;
-                    musicQueueDirty = false;
                     showToast('本地设置已加载', 1500);
                     return JSON.stringify({ status: 'ok', message: '本地设置已加载' });
 
@@ -1343,8 +1403,8 @@
             const rects = collectRects();
             const sig = JSON.stringify(rects);
             if (!force && sig === rectSig) return;
-            rectSig = sig;
-            post("/mask/rects", { rects: rects, w: window.innerWidth, h: window.innerHeight });
+            const posted = post("/mask/rects", { rects: rects, w: window.innerWidth, h: window.innerHeight });
+            if (posted) rectSig = sig;
         }
 
         function publishAll() {
