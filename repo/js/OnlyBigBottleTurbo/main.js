@@ -142,10 +142,7 @@ async function run() {
     debugInfo(`启动配置：maxStar=${MAX_ALLOWED_STAR}, mode=${activeBottleType}, click=${FAST_CLICK_MOVE_DELAY_MS}/${FAST_CLICK_HOLD_MS}/${FAST_CLICK_SETTLE_MS}ms, strictPure=${STRICT_PURE_BOTTLE}`);
 
     captureFrame().dispose(); // 在发送任何输入前核验宿主的逻辑画面尺寸
-    await genshin.returnMainUi();
-    keyPress("B");
-
-    if (!await findAndClick(["Assets/RecognitionObject/狗粮界面1.png", "Assets/RecognitionObject/狗粮界面2.png"], 4000)) {
+    if (!await openArtifactBag()) {
         const reason = "未能进入圣遗物背包界面";
         log.error(`${reason}，脚本停止`);
         emitFinalReport(reason);
@@ -363,6 +360,19 @@ function initRewardTemplates() {
     bigRo = build("大瓶");
     mixedRo = build("大瓶和小瓶");
     threeSmallRo = build("三个小瓶");
+}
+
+async function openArtifactBag() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await genshin.returnMainUi();
+        // 避免刚从上一脚本退回主界面时立刻按 B 被界面切换动画吞掉
+        await sleep(attempt === 0 ? 250 : 500);
+        keyPress("B");
+        if (await findAndClick(["Assets/RecognitionObject/狗粮界面1.png", "Assets/RecognitionObject/狗粮界面2.png"], 3000)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 async function enterSalvageAndConfigure() {
