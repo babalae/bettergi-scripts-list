@@ -1,10 +1,7 @@
 (async function () {
     setGameMetrics(1920, 1080, 1);
 
-    const gadgetName = settings.gadgetName;
-    if (!gadgetName) {
-        throw new Error("请在「JS脚本自定义配置」中选择需要装备的小道具");
-    }
+    const gadgetName = settings.gadgetName || "化种匣";
     const gadgetRo = RecognitionObject.TemplateMatch(
         file.ReadImageMatSync(`assets/RecognitionObject/${gadgetName}.png`),
         106,
@@ -67,9 +64,12 @@
         await sleep(1000);
         let state = await waitPostClickState();
         if (state.stillInBag && (state.text.includes("替换") || state.text.includes("装备"))) {
-            log.warn(`小道具按钮仍为 ${state.text}，补点一次装备`);
-            click(1730, 1010);
-            await sleep(1000);
+            const latestText = readActionText();
+            if (latestText.includes("替换") || latestText.includes("装备")) {
+                log.warn(`小道具按钮仍为 ${latestText}，补点一次装备`);
+                click(1730, 1010);
+                await sleep(1000);
+            }
             state = await waitPostClickState();
         }
         if (!state.stillInBag && !state.text.includes("替换") && !state.text.includes("装备")) {
