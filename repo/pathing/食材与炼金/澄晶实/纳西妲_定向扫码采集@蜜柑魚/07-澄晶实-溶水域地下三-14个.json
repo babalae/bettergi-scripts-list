@@ -6,10 +6,10 @@
         "name": "蜜柑魚"
       }
     ],
-    "bgi_version": "0.52.0",
+    "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1797450275531,
+    "last_modified_time": 1797514523402,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "07-澄晶实-溶水域地下三-14个",
@@ -52,6 +52,7 @@
       "action": "",
       "action_params": "",
       "id": 4,
+      "locked": false,
       "move_mode": "jump",
       "type": "path",
       "x": 8653.9268,
@@ -138,29 +139,18 @@
       "y": -2729.8652
     },
     {
-      "action": "",
-      "action_params": "",
+      "action": "combat_script",
+      "action_params": "wait(0.75),click(middle),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T);",
       "id": 13,
-      "locked": false,
       "move_mode": "walk",
       "type": "path",
-      "x": 8602.1621,
-      "y": -2703.7021
-    },
-    {
-      "action": "combat_script",
-      "action_params": "keypress(T),wait(0.5)",
-      "id": 14,
-      "locked": false,
-      "move_mode": "walk",
-      "type": "orientation",
-      "x": 8594.833,
-      "y": -2703.3398
+      "x": 8597.2686,
+      "y": -2703.041
     },
     {
       "action": "",
       "action_params": "",
-      "id": 15,
+      "id": 14,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -170,7 +160,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 16,
+      "id": 15,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -180,7 +170,7 @@
     {
       "action": "combat_script",
       "action_params": "keydown(Q),wait(1),keyup(Q),wait(0.1),attack,wait(1)",
-      "id": 17,
+      "id": 16,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -190,7 +180,7 @@
     {
       "action": "combat_script",
       "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
-      "id": 18,
+      "id": 17,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -200,7 +190,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 w(0.3),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
-      "id": 19,
+      "id": 18,
       "locked": false,
       "move_mode": "walk",
       "type": "orientation",
@@ -210,7 +200,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 20,
+      "id": 19,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -220,7 +210,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 21,
+      "id": 20,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -230,7 +220,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 22,
+      "id": 21,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -240,7 +230,7 @@
     {
       "action": "stop_flying",
       "action_params": "",
-      "id": 23,
+      "id": 22,
       "locked": false,
       "move_mode": "fly",
       "type": "path",
@@ -250,7 +240,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 24,
+      "id": 23,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -260,7 +250,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
-      "id": 25,
+      "id": 24,
       "locked": false,
       "move_mode": "walk",
       "type": "orientation",
@@ -270,7 +260,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 26,
+      "id": 25,
       "locked": false,
       "move_mode": "jump",
       "type": "path",
@@ -280,7 +270,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 27,
+      "id": 26,
       "locked": false,
       "move_mode": "run",
       "type": "path",
@@ -290,7 +280,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 28,
+      "id": 27,
       "locked": false,
       "move_mode": "run",
       "type": "path",
@@ -300,7 +290,7 @@
     {
       "action": "stop_flying",
       "action_params": "",
-      "id": 29,
+      "id": 28,
       "locked": false,
       "move_mode": "fly",
       "type": "target",
@@ -310,7 +300,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 e;迪希雅 s(0.3);",
-      "id": 30,
+      "id": 29,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -320,7 +310,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 31,
+      "id": 30,
       "locked": false,
       "move_mode": "jump",
       "type": "path",
@@ -330,7 +320,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 32,
+      "id": 31,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -340,7 +330,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 33,
+      "id": 32,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -350,7 +340,7 @@
     {
       "action": "combat_script",
       "action_params": ";白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
-      "id": 34,
+      "id": 33,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -360,7 +350,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 35,
+      "id": 34,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -370,7 +360,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
-      "id": 36,
+      "id": 35,
       "locked": false,
       "move_mode": "dash",
       "type": "orientation",
@@ -380,7 +370,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 37,
+      "id": 36,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -390,7 +380,7 @@
     {
       "action": "combat_script",
       "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);蓝砚 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2),attack,wait(0.2);",
-      "id": 38,
+      "id": 37,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -400,7 +390,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 39,
+      "id": 38,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -410,7 +400,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1);",
-      "id": 40,
+      "id": 39,
       "locked": false,
       "move_mode": "dash",
       "type": "orientation",
