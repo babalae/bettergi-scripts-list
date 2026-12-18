@@ -1,0 +1,457 @@
+{
+  "说明": "材料/路线 → 采集需要的元素或角色。element 是必须带的元素（如绯樱绣球要雷）；optional=true 表示换不到也照跑，只是优先换；roles 是指定角色候选。脚本会把它和路径名里的角色要求合并。",
+  "materials": {
+    "绯樱绣球": {
+      "element": "雷"
+    },
+    "冰雾花花朵": {
+      "element": "火"
+    },
+    "烈焰花花蕊": {
+      "element": "水冰"
+    },
+    "电气水晶": {
+      "element": "火"
+    },
+    "蒲公英籽": {
+      "element": "风"
+    },
+    "铁块": {
+      "element": "岩",
+      "optional": true
+    },
+    "白铁块": {
+      "element": "岩",
+      "optional": true
+    },
+    "水晶块": {
+      "element": "岩",
+      "optional": true
+    },
+    "紫晶块": {
+      "element": "岩",
+      "optional": true
+    },
+    "星银矿石": {
+      "element": "岩",
+      "optional": true
+    },
+    "萃凝晶": {
+      "element": "岩",
+      "optional": true
+    },
+    "虹滴晶": {
+      "element": "岩",
+      "optional": true
+    },
+    "魔晶块": {
+      "roles": [
+        "莉奈娅"
+      ],
+      "optional": false,
+      "pinFirst": true
+    },
+    "石珀": {
+      "element": "岩",
+      "optional": true
+    },
+    "夜泊石": {
+      "element": "岩",
+      "optional": true
+    },
+    "清水玉": {
+      "element": "岩",
+      "optional": true
+    },
+    "万相石": {
+      "element": "岩",
+      "optional": true
+    },
+    "琉鳞石": {
+      "element": "岩",
+      "optional": true
+    },
+    "月落银": {
+      "element": "岩",
+      "optional": true
+    },
+    "烬芯花": {
+      "element": "火",
+      "optional": true
+    },
+    "清心": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "琉璃袋": {
+      "roles": [
+        "绮良良",
+        "早柚",
+        "凯亚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "琉璃百合": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "绝云椒椒": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "霓裳花": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "星螺": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "珊瑚真珠": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "海灵芝": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "天云草实": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "鬼兜虫": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "鸣草": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "血斛": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "幽灯蕈": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "禽肉": {
+      "roles": [
+        "绮良良",
+        "埃洛伊"
+      ],
+      "optional": false
+    },
+    "鸟蛋": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "晶蝶": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "发光髓": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "空羽蛾": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "青蛙": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "蜥蜴尾巴": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "螃蟹": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "鳅鳅宝玉": {
+      "roles": [
+        "早柚",
+        "瑶瑶"
+      ],
+      "optional": true
+    },
+    "树王圣体菇": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "劫波莲": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "兽肉": {
+      "roles": [
+        "绮良良",
+        "埃洛伊"
+      ],
+      "optional": false
+    },
+    "赤念果": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "樱花绣球": {
+      "element": "雷"
+    },
+    "冰雾花": {
+      "element": "火"
+    },
+    "烈焰花": {
+      "element": "水冰"
+    },
+    "海露花": {
+      "element": "水"
+    },
+    "冷鲜肉": {
+      "element": "火",
+      "roles": [
+        "迪希雅"
+      ],
+      "optional": false,
+      "pinFirst": true
+    },
+    "晶化骨髓": {
+      "element": "岩",
+      "optional": true
+    },
+    "白灵果": {
+      "element": "岩",
+      "optional": true
+    },
+    "月莲": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "沙脂蛹": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "帕蒂沙兰": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "悼灵花": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "虹彩蔷薇": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "柔灯铃": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "湖光铃兰": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "幽光星星": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "风车菊": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "塞西莉亚花": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "嘟嘟莲": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "慕风蘑菇": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "钩钩果": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "落落莓": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "小灯草": {
+      "roles": [
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "鳗肉": {
+      "roles": [
+        "早柚",
+        "瑶瑶",
+        "蓝砚"
+      ],
+      "optional": true
+    },
+    "堇瓜": {
+      "roles": [
+        "枫原万叶",
+        "纳西妲"
+      ],
+      "optional": true
+    },
+    "神秘的肉": {
+      "roles": [
+        "枫原万叶"
+      ],
+      "optional": true
+    }
+  },
+  "pathRules": [
+    {
+      "match": "绯樱绣球",
+      "element": "雷"
+    },
+    {
+      "match": "樱花绣球",
+      "element": "雷"
+    },
+    {
+      "match": "雷樱",
+      "element": "雷"
+    },
+    {
+      "match": "冰雾花",
+      "element": "火"
+    },
+    {
+      "match": "烈焰花",
+      "element": "水冰"
+    },
+    {
+      "match": "电气水晶",
+      "element": "火"
+    },
+    {
+      "match": "蒲公英籽",
+      "element": "风"
+    },
+    {
+      "match": "海露花",
+      "element": "水"
+    },
+    {
+      "match": "禽肉",
+      "roles": [
+        "绮良良",
+        "埃洛伊"
+      ]
+    },
+    {
+      "match": "兽肉",
+      "roles": [
+        "绮良良",
+        "埃洛伊"
+      ]
+    },
+    {
+      "match": "冷鲜肉",
+      "element": "火",
+      "roles": [
+        "绮良良",
+        "埃洛伊"
+      ]
+    },
+    {
+      "match": "木材",
+      "element": "岩",
+      "optional": true
+    },
+    {
+      "match": "矿物",
+      "element": "岩",
+      "optional": true
+    }
+  ]
+}
