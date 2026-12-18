@@ -142,6 +142,20 @@ const findBeyondHall = () => {
   );
   return drawingBoard.detect(iro);
 };
+/** 房间：查找物品过期对话框 */
+const itemExpiredDialogBounds = [480, 250, 960, 580];
+const findItemExpiredDialog = () => {
+  const txt = findTextWithinBounds("物品过期", ...itemExpiredDialogBounds, {
+    contains: true,
+    maxEditDistance: 1,
+  });
+  return drawingBoard.text(txt);
+};
+/** 房间：查找物品过期对话框确认按钮 */
+const findItemExpiredConfirmBtn = () => {
+  const txt = findTextWithinBounds("确认", ...itemExpiredDialogBounds, { contains: true });
+  return drawingBoard.text(txt);
+};
 /** 房间：查找搜索奇域按钮 */
 const findAllWonderlandsBtn = () => {
   const txt = findTextWithinBounds("搜索", 1320, 0, 600, 95, { contains: true });
@@ -240,8 +254,16 @@ const findEditStageSaveBtn = () => {
   const txt = findTextWithinBounds("管理", 1220, 980, 700, 100);
   return drawingBoard.text(txt);
 };
+const saveTableBounds = [52, 263, 1814, 696];
+const saveHeaderHeight = 50;
+const saveImageWidth = 158;
+const saveListViewBounds = [
+  saveTableBounds[0] + saveImageWidth,
+  saveTableBounds[1] + saveHeaderHeight,
+  saveTableBounds[2] - saveImageWidth,
+  saveTableBounds[3] - saveHeaderHeight,
+];
 /** 存档：查找存档时间占位符 */
-const saveListViewBounds = [210, 248, 1650, 670];
 const findSaveTimePlaceholder = () => {
   const [x, y, w, h] = saveListViewBounds;
   return findTextWithinBounds("1970年", x, y, w, h, {
@@ -267,15 +289,29 @@ const findSaveToDeletePos = (keyword) => {
 };
 /** 存档：查找局外存档列头 */
 const findExternalSaveColumnPos = () => {
-  const txt = findTextWithinBounds("局外", 55, 190, 1810, 50, { contains: true });
+  const txt = findTextWithinBounds(
+    "局外",
+    saveTableBounds[0],
+    saveTableBounds[1],
+    saveTableBounds[2],
+    saveHeaderHeight,
+    { contains: true },
+  );
   return drawingBoard.text(txt);
 };
 /** 存档：查找删除局外存档复选框已选中状态 */
 const findDeleteExternalSaveChecked = (colPos) => {
-  const iro = findImageWithinBounds("assets/Checkbox_Checked.png", colPos, 250, 290, 710, {
-    threshold: 0.8,
-    use3Channels: true,
-  });
+  const iro = findImageWithinBounds(
+    "assets/Checkbox_Checked.png",
+    colPos,
+    saveListViewBounds[1],
+    290,
+    saveListViewBounds[3],
+    {
+      threshold: 0.8,
+      use3Channels: true,
+    },
+  );
   return drawingBoard.img(iro);
 };
 /** 存档：查找删除关卡存档按钮 */
@@ -406,6 +442,8 @@ export {
   findGoToLobbyBtn,
   findGotTeyvatBtn,
   findHeaderTitle,
+  findItemExpiredConfirmBtn,
+  findItemExpiredDialog,
   findLeave,
   findLeaveRoomBtn,
   findLoading,
