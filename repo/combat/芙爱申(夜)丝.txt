@@ -1,0 +1,16 @@
+//芙爱申（夜）丝
+//此脚本适用于普攻流派
+//0命叶兰注释掉第二个叶兰
+
+
+芙宁娜 e,check,wait(0.3),keypress(Q),wait(0.2),keypress(Q),wait(0.2),keypress(Q),
+
+爱可菲 e,check,wait(0.3),keypress(Q),wait(0.2),keypress(Q),wait(0.2),keypress(Q), ready ,
+
+申鹤 e(hold),check,wait(0.3),keypress(Q),wait(0.2),keypress(Q),wait(0.2),keypress(Q),ready ,
+
+夜兰   wait(0.3),keydown(VK_W), wait(0.05), keydown(VK_E), wait(0.4), keyup(VK_E), wait(0.1), keydown(VK_D), keyup(VK_W), wait(0.4), keydown(VK_S), keyup(VK_D), wait(0.4), keydown(VK_A), keyup(VK_S), wait(0.4), keydown(VK_W), keyup(VK_A), wait(0.3),  keyup(VK_W), wait(0.1), keypress(e),  check, wait(0.1), keypress(Q), wait(0.1), keypress(Q), wait(0.1), keypress(Q), wait(0.1),check,
+
+夜兰  wait(0.3),  e,wait(0.3)
+
+丝柯克 wait(0.3),e, wait(0.1), attack(1.5), charge(0.3) ,wait(0.3), keypress(Q) ,wait(0.2),keypress(Q),wait(0.2) , attack(1.5) , charge(0.3), attack(1.5), charge(0.3) ,attack(1.5) , charge(0.3),attack(1.5) , charge(0.3),attack(1.5) , charge(0.3),check,wait(0.3)
