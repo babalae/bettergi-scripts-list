@@ -1,0 +1,174 @@
+{
+  "activeVersion": "7.2",
+  "versions": {
+    "7.2": {
+      "periods": [
+        {
+          "from": "2026-11-04",
+          "to": "2026-12-16"
+        }
+      ],
+      "doubles": {
+        "leyline": {
+          "enabled": true,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2026-12-07",
+              "to": "2026-12-14"
+            }
+          ]
+        },
+        "weapon": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2026-12-07",
+              "to": "2026-12-14"
+            }
+          ]
+        },
+        "talent": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2026-12-07",
+              "to": "2026-12-14"
+            }
+          ]
+        },
+        "artifact": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2026-12-07",
+              "to": "2026-12-14"
+            }
+          ]
+        }
+      },
+      "stygian": {
+        "enabled": true,
+        "daily": false,
+        "periods": [
+          {
+            "from": "2026-11-11",
+            "to": "2026-11-21"
+          }
+        ],
+        "bosses": {
+          "first": "浪涛锚定者",
+          "second": "铁甲熔火帝皇",
+          "third": "蕴光月守宫"
+        }
+      },
+      "open": {
+        "periods": [
+          {
+            "from": "2026-11-04",
+            "to": "2026-11-11",
+            "enabled": true
+          },
+          {
+            "from": "2026-11-24",
+            "to": "2026-12-01",
+            "enabled": true
+          }
+        ]
+      }
+    },
+    "7.3": {
+      "periods": [
+        {
+          "from": "2026-12-16",
+          "to": "2027-01-27"
+        }
+      ],
+      "doubles": {
+        "leyline": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2027-01-18",
+              "to": "2027-01-25"
+            }
+          ]
+        },
+        "weapon": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2027-01-18",
+              "to": "2027-01-25"
+            }
+          ]
+        },
+        "talent": {
+          "enabled": false,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2027-01-18",
+              "to": "2027-01-25"
+            }
+          ]
+        },
+        "artifact": {
+          "enabled": true,
+          "daily": false,
+          "rounds": 3,
+          "periods": [
+            {
+              "from": "2027-01-18",
+              "to": "2027-01-25"
+            }
+          ]
+        }
+      },
+      "stygian": {
+        "enabled": true,
+        "daily": false,
+        "periods": [
+          {
+            "from": "2026-12-23",
+            "to": "2027-01-02"
+          }
+        ],
+        "bosses": {
+          "first": "",
+          "second": "",
+          "third": ""
+        }
+      },
+      "open": {
+        "periods": [
+          {
+            "from": "2026-12-16",
+            "to": "2026-12-23",
+            "enabled": true
+          },
+          {
+            "from": "2027-01-05",
+            "to": "2027-01-12",
+            "enabled": true
+          }
+        ]
+      }
+    }
+  },
+  "ui": {
+    "theme": "dark"
+  }
+}
