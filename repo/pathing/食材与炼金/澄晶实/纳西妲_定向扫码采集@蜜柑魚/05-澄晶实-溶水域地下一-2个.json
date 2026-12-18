@@ -6,10 +6,10 @@
         "name": "蜜柑魚"
       }
     ],
-    "bgi_version": "0.52.0",
+    "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1797447333623,
+    "last_modified_time": 1797597725309,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "05-澄晶实-溶水域地下一-2个",
@@ -28,9 +28,19 @@
       "y": -2742.94
     },
     {
+      "action": "combat_script",
+      "action_params": "w(0.2)",
+      "id": 2,
+      "locked": false,
+      "move_mode": "run",
+      "type": "orientation",
+      "x": 8679.7676,
+      "y": -2744.2881
+    },
+    {
       "action": "",
       "action_params": "",
-      "id": 2,
+      "id": 3,
       "move_mode": "run",
       "type": "path",
       "x": 8679.7676,
@@ -39,7 +49,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 3,
+      "id": 4,
       "move_mode": "dash",
       "type": "path",
       "x": 8683.8135,
@@ -48,7 +58,7 @@
     {
       "action": "combat_script",
       "action_params": "纳西妲 e;迪希雅 s(0.1);",
-      "id": 4,
+      "id": 5,
       "move_mode": "dash",
       "type": "path",
       "x": 8682.7607,
