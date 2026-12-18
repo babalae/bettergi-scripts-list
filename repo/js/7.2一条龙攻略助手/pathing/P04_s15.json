@@ -1,0 +1,112 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第15段（按审核表切分，含4点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438175,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s15",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3842.0384,
+      "y": 10176.5318,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3866.1289,
+      "y": 10170.8377,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3896.9648,
+      "y": 10186.5184,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【奇馈宝箱#131456】+【臻冰匣#130661】+【调查#美味的雪色夜曲】\n依次拾取/交互【奇馈宝箱#131456】+【臻冰匣#130661】+【调查#美味的雪色夜曲】 [P04-15]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3889.1682,
+      "y": 10205.8784
+    }
+  ]
+}

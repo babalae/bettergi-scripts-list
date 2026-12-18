@@ -1,0 +1,81 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "古又"
+      }
+    ],
+    "bgi_version": "0.45.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1792869911458,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "挪德卡莱那夏镇美味的今日收获路线",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "locked": false,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 9458.0332,
+      "y": 1660.6641
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "locked": false,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 9476.9941,
+      "y": 1648.7515
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "locked": false,
+      "move_mode": "run",
+      "type": "path",
+      "x": 9481.5576,
+      "y": 1628.6045
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 9476.6318,
+      "y": 1626.8906
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 5,
+      "locked": false,
+      "move_mode": "run",
+      "type": "target",
+      "x": 9475.834,
+      "y": 1624.3145
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.5)",
+      "id": 6,
+      "locked": false,
+      "move_mode": "run",
+      "type": "target",
+      "x": 9477.5928,
+      "y": 1619.7617
+    }
+  ]
+}

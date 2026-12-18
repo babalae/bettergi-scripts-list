@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>7.2一条龙攻略助手</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    font-family: "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+  }
+  #panel {
+    position: absolute;
+    top: 60px; right: 24px;
+    width: 360px;
+    background: rgba(16, 20, 30, 0.88);
+    border: 1px solid rgba(120, 170, 255, 0.45);
+    border-radius: 12px;
+    color: #eaf2ff;
+    padding: 16px 18px 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    box-sizing: border-box;
+  }
+  #ep-title {
+    font-size: 13px;
+    color: #9db8e8;
+    margin-bottom: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #step-line {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  #step-num { font-size: 22px; font-weight: 700; color: #ffffff; }
+  #state-badge {
+    font-size: 12px; padding: 3px 10px; border-radius: 999px;
+    background: rgba(80, 140, 255, 0.25); color: #bcd6ff;
+    border: 1px solid rgba(110, 160, 255, 0.5);
+    white-space: nowrap;
+  }
+  #state-badge.manual {
+    background: rgba(255, 170, 60, 0.22); color: #ffd9a0;
+    border-color: rgba(255, 180, 80, 0.55);
+  }
+  #state-badge.done {
+    background: rgba(70, 200, 120, 0.22); color: #b6f0cd;
+    border-color: rgba(90, 210, 140, 0.55);
+  }
+  #progress-track {
+    height: 6px; border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    margin-bottom: 12px; overflow: hidden;
+  }
+  #progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #4f8cff, #6ee0ff);
+    transition: width .3s ease;
+  }
+  #desc {
+    font-size: 15px; font-weight: 600; line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  #hint {
+    font-size: 13px; line-height: 1.7;
+    color: #cfe0ff;
+    background: rgba(255, 255, 255, 0.06);
+    border-left: 3px solid rgba(110, 160, 255, 0.6);
+    padding: 8px 10px; border-radius: 0 6px 6px 0;
+    margin-bottom: 10px;
+    white-space: pre-wrap;
+  }
+  #hint:empty { display: none; }
+  #video-ref {
+    font-size: 12px; color: #8fb0e8; margin-bottom: 12px;
+  }
+  #video-ref:empty { display: none; }
+  #btn-continue {
+    display: none;
+    width: 100%;
+    padding: 14px 0;
+    font-size: 16px; font-weight: 700;
+    text-align: center;
+    color: #10203a;
+    background: linear-gradient(180deg, #7ec8ff, #4f9dff);
+    border: none; border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  #btn-continue:active { filter: brightness(0.92); }
+  #btn-skip {
+    display: none;
+    width: 100%;
+    margin-top: 8px;
+    padding: 16px 0;
+    font-size: 14px; font-weight: 700;
+    text-align: center;
+    color: #ffd9a0;
+    background: rgba(255, 170, 60, 0.14);
+    border: 1px solid rgba(255, 180, 80, 0.55);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  #btn-skip:active { filter: brightness(0.9); }
+  .footer-tip {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #6f86b0;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="ep-title">7.2一条龙攻略助手</div>
+  <div id="step-line">
+    <div id="step-num">-- / --</div>
+    <div id="state-badge">初始化…</div>
+  </div>
+  <div id="progress-track"><div id="progress-fill"></div></div>
+  <div id="desc">正在加载步骤…</div>
+  <div id="hint"></div>
+  <div id="video-ref"></div>
+  <div id="btn-continue">▶ 点此继续</div>
+  <div id="btn-skip">↻ 重新执行此步</div>
+  <div id="footer-tip" class="footer-tip">运行中可点【重新执行此步】立刻回到本步起点；终止脚本用 BGI 的【停止当前脚本/独立任务】快捷键</div>
+</div>
+
+<script>
+  function post(url, data) {
+    try {
+      const payload = JSON.stringify({ url: url, data: data || {} });
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(payload);
+      } else if (window.htmlMask && window.htmlMask.request) {
+        window.htmlMask.request(url, data || {});
+      }
+    } catch (e) { /* 面板端容错 */ }
+  }
+
+  function render(d) {
+    if (!d) return;
+    if (d.ep_title != null) document.getElementById("ep-title").textContent = d.ep_title;
+    if (d.step_num != null) document.getElementById("step-num").textContent = d.step_num;
+    if (d.desc != null) document.getElementById("desc").textContent = d.desc;
+    if (d.hint != null) document.getElementById("hint").textContent = d.hint;
+    if (d.video_ref != null) {
+      document.getElementById("video-ref").textContent =
+        d.video_ref ? ("▶ 视频参考：" + d.video_ref) : "";
+    }
+    if (d.progress != null) {
+      document.getElementById("progress-fill").style.width =
+        Math.max(0, Math.min(100, d.progress)) + "%";
+    }
+    if (d.state != null) {
+      const badge = document.getElementById("state-badge");
+      badge.textContent = d.state.text || "";
+      badge.className = d.state.cls || "";
+    }
+    const cont = document.getElementById("btn-continue");
+    const skip = document.getElementById("btn-skip");
+    if (d.footer_tip) document.getElementById("footer-tip").textContent = d.footer_tip;
+    cont.style.display = (d.can_continue === true) ? "block" : "none";
+    skip.style.display = (d.can_skip === true) ? "block" : "none";
+    reportRects();
+  }
+
+  // 把「继续/跳过」按钮的屏幕位置（按窗口比例）报给脚本端：
+  // 面板是点击穿透的，脚本用键鼠钩子的鼠标坐标命中这两个矩形来实现「点一下就继续」
+  function reportRects() {
+    try {
+      const vw = window.innerWidth || 0;
+      const vh = window.innerHeight || 0;
+      if (!vw || !vh) return;
+      function rectOf(el) {
+        if (!el || el.style.display === "none") return null;
+        const r = el.getBoundingClientRect();
+        if (!(r.width > 0) || !(r.height > 0)) return null;
+        return {
+          l: +(r.left / vw).toFixed(4),
+          t: +(r.top / vh).toFixed(4),
+          r: +(r.right / vw).toFixed(4),
+          b: +(r.bottom / vh).toFixed(4)
+        };
+      }
+      post("/guide/rect", {
+        vw: vw,
+        vh: vh,
+        cont: rectOf(document.getElementById("btn-continue")),
+        skip: rectOf(document.getElementById("btn-skip"))
+      });
+    } catch (e) { /* 上报失败不影响主流程 */ }
+  }
+
+  window.addEventListener("resize", function () { reportRects(); });
+
+  document.getElementById("btn-continue").addEventListener("click", function () {
+    post("/guide/continue", { action: "continue" });
+    render({ can_continue: false, can_skip: false, state: { text: "已确认，继续中…", cls: "" } });
+  });
+
+  let pendingTimer = null;
+  const btnSkipEl = document.getElementById("btn-skip");
+  btnSkipEl.addEventListener("click", function () {
+    post("/guide/continue", { action: "retry" });
+    // 立刻给可见反馈；按钮保持可点（脚本端在最近检查点重跑本步）
+    btnSkipEl.textContent = "⏳ 已收到：当前动作结束后重新执行本步";
+    render({ state: { text: "正在重新执行本步…", cls: "manual" } });
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(function () { btnSkipEl.textContent = "↻ 重新执行此步"; }, 2500);
+  });
+
+  window.htmlMask.onMessage = function (msg) {
+    if (msg && msg.url === "/guide/update") {
+      render(msg.data);
+      return { ok: true };
+    }
+    return null;
+  };
+
+  post("/guide/ready", { ready: true });
+</script>
+</body>
+</html>

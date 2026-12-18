@@ -1,0 +1,68 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "https://github.com/Annijang",
+        "name": "Annijang"
+      }
+    ],
+    "bgi_version": "0.67.0",
+    "description": "1大2小",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796872077282,
+    "map_match_method": "TemplateMatch",
+    "map_name": "Teyvat",
+    "name": "02-兽怪暴徒-至冬-海屑镇东-3只",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 7648.1836,
+      "y": 9477.0781
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7560.8125,
+      "y": 9447.332
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7433.4043,
+      "y": 9464.7695
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 4,
+      "locked": false,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7354.6924,
+      "y": 9516.6475
+    },
+    {
+      "action": "fight",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7354.6924,
+      "y": 9516.6475
+    }
+  ]
+}
