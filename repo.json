@@ -1,10 +1,10 @@
 {
-  "time": "20261218002216",
+  "time": "20261219000800",
   "url": "https://github.com/babalae/bettergi-scripts-list/archive/refs/heads/main.zip",
   "file": "repo.json",
   "build": {
     "version": 1,
-    "sourceCommit": "759e253da09b9cad961fb16b1dbe903daf153eff"
+    "sourceCommit": "67812d0863ca7a414d8ff943a4059f06e12fefbe"
   },
   "indexes": [
     {
@@ -64096,11 +64096,12 @@
                   ],
                   "description": "",
                   "tags": [
-                    "bgi≥0.42.3",
+                    "bgi≥0.52.0",
                     "其他",
-                    "木材伐木点"
+                    "木材伐木点",
+                    "小道具"
                   ],
-                  "lastUpdated": "2026-04-15 19:52:58"
+                  "lastUpdated": "2026-12-18 09:26:05"
                 },
                 {
                   "name": "[璃月] 却砂木x12.json",
@@ -113619,6 +113620,23 @@
           "lastUpdated": "2026-12-12 12:39:46"
         },
         {
+          "name": "AutoSereniteaPotAccelerate",
+          "type": "directory",
+          "version": "1.0.0",
+          "author": "蜜柑魚",
+          "authors": [
+            {
+              "name": "蜜柑魚",
+              "link": "https://github.com/this-Fish"
+            }
+          ],
+          "description": "协助好友尘歌壶加速~|~进入指定好友的尘歌壶，找阿圆帮忙加速家具制作，完成后返回自己的世界。",
+          "tags": [
+            "bgi≥0.53.1"
+          ],
+          "lastUpdated": "2026-12-18 11:10:35"
+        },
+        {
           "name": "AutoStoryLoader",
           "type": "directory",
           "version": "1.6",
@@ -114120,7 +114138,7 @@
         {
           "name": "GatheringGadgetSwitcher",
           "type": "directory",
-          "version": "1.0.0",
+          "version": "1.1.0",
           "author": "Kiki",
           "authors": [
             {
@@ -114128,16 +114146,17 @@
               "link": "https://github.com/taozhe6"
             }
           ],
-          "description": "采集小道具切换~|~从背包自动装备化种匣或王树瑞佑，便于在采种路线与伐木脚本之间编排。",
+          "description": "采集小道具切换~|~从背包小道具页自动查找并装备指定小道具（已内置化种匣、王树瑞佑、叁零式·便携营养袋），便于在配置组不同任务之间自动交接。",
           "tags": [
             "bgi≥0.64.0",
             "小道具",
             "化种匣",
             "王树瑞佑",
+            "便携营养袋",
             "采集",
             "伐木"
           ],
-          "lastUpdated": "2026-09-01 08:32:00"
+          "lastUpdated": "2026-12-18 13:37:00"
         },
         {
           "name": "HolyRelicsUp",
@@ -114249,7 +114268,7 @@
         {
           "name": "MiliastraExperiencePlayback",
           "type": "directory",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "author": "breadgrocery",
           "authors": [
             {
@@ -114266,7 +114285,7 @@
             "bgi≥0.67.0",
             "千星奇域"
           ],
-          "lastUpdated": "2026-12-04 07:19:47"
+          "lastUpdated": "2026-12-18 09:25:20"
         },
         {
           "name": "MinFriendshipJoinParty",
