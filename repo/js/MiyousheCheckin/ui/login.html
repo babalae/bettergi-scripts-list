@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6xVMGg5IDmDGRIpTfZl67U/WvRyYN6mFZbXOaKhwY6s='; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>米游社登录</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; color: #f2f6fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { background: #182231; border: 1px solid #56677c; border-radius: 12px; padding: 0 16px 14px; width: min(380px, 96vw); height: min(500px, 96vh); overflow: auto; }
+    header { display: flex; align-items: baseline; justify-content: space-between; position: sticky; top: 0; background: #182231; padding: 10px 0 6px; border-bottom: 1px solid #56677c; }
+    h1 { margin: 0; font-size: 1.2rem; }
+    #countdown { min-width: 5ch; text-align: right; white-space: nowrap; color: #99f2d6; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    p { margin: 6px 0; }
+    #consent { font-size: clamp(.875rem, 4.4vw, 1rem); }
+    #risk, .options { color: #c1ceda; font-size: .875rem; }
+    .options { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+    #qrSlot { width: min(224px, 100%); aspect-ratio: 1; margin: 10px auto 4px; }
+    #qr { display: block; width: 100%; height: 100%; padding: 10px; background: white; image-rendering: pixelated; }
+    #status { height: 2.9em; align-content: center; overflow: auto; text-align: center; }
+    [hidden] { display: none !important; }
+    footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+    .primary { display: grid; max-width: 100%; }
+    .primary button { grid-area: 1 / 1; }
+    .primary button[hidden] { display: block !important; visibility: hidden; }
+    button { border: 1px solid #8795a9; border-radius: 6px; background: #28374b; color: inherit; padding: 5px 12px; cursor: pointer; font: inherit; }
+    #start { background: #126450; } button:disabled { opacity: .55; cursor: default; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="heading">米游社登录</h1>
+    <span id="countdown" aria-label="剩余时间" role="timer" aria-live="off">--:--</span>
+  </header>
+  <p id="risk">HTTP 调试日志可能包含账号凭据，请勿分享。</p>
+  <p id="consent"></p>
+  <div class="options">
+    <span id="expected" hidden></span>
+    <label id="rememberChoice" hidden><input id="remember" type="checkbox" disabled>在本机记住这次登录（明文）</label>
+  </div>
+  <div id="qrSlot"><img id="qr" alt="登录二维码" hidden></div>
+  <p id="status" role="status" aria-live="polite">正在读取登录选项…</p>
+  <footer>
+    <div class="primary">
+      <button id="start" type="button" hidden disabled>生成二维码</button>
+      <button id="refresh" type="button" hidden disabled>刷新二维码</button>
+    </div>
+    <button id="cancel" type="button">取消</button>
+  </footer>
+</main>
+<script>
+(() => {
+    const byId = id => document.getElementById(id);
+    const start = byId('start'), refresh = byId('refresh'), cancel = byId('cancel'), remember = byId('remember');
+    const qr = byId('qr'), status = byId('status'), countdown = byId('countdown'), mask = window.htmlMask;
+    const text = { starting: '正在生成二维码…', waiting: '用米游社 App 扫码', scanned: '请在手机上确认' };
+    const pad = n => String(n).padStart(2, '0');
+    let purpose, phase = 'idle', remaining, closing = false;
+
+    function clearImage() {
+        qr.hidden = true; qr.removeAttribute('src');
+    }
+    if (!mask) { status.textContent = '请在 BetterGI 中运行脚本'; start.disabled = cancel.disabled = true; return; }
+    function showState(state, image) {
+        phase = state;
+        status.textContent = text[state];
+        const showing = state === 'waiting' || state === 'scanned';
+        start.hidden = start.disabled = true;
+        refresh.disabled = !showing;
+        refresh.hidden = false;
+        if (!showing) clearImage();
+        else if (image !== undefined) {
+            clearImage();
+            if (typeof image === 'string' && image.startsWith('data:image/svg+xml;charset=utf-8,')) qr.src = image;
+        }
+        if (state === 'waiting' && !qr.hasAttribute('src')) status.textContent = '未收到二维码，请刷新';
+    }
+    qr.onload = () => { if (!closing && (phase === 'waiting' || phase === 'scanned') && qr.naturalWidth) qr.hidden = false; };
+    qr.onerror = () => {
+        if (closing || (phase !== 'waiting' && phase !== 'scanned') || !qr.hasAttribute('src') || !qr.complete || qr.naturalWidth) return;
+        clearImage(); status.textContent = '未收到二维码，请刷新';
+    };
+    function act(route) {
+        mask.request(route, {}).catch(() => {
+            if (!closing || route === '/cancel') { clearImage(); status.textContent = '无法联系脚本，请关闭窗口'; }
+        });
+    }
+    function finishScan(message) {
+        closing = true; clearImage(); start.disabled = refresh.disabled = remember.disabled = cancel.disabled = true;
+        status.textContent = message;
+    }
+    function cancelScan(message) { finishScan(message); act('/cancel'); }
+    function describeConsent(data) {
+        if (data.purpose === 'add') return '点击生成二维码并在手机确认后，登录凭证将明文保存在本机。不会签到或打卡。';
+        const items = [data.game === true ? '原神福利' : '', data.community === true ? '原神社区打卡' : ''].filter(Boolean).join('、');
+        return `自动签到：${items}`;
+    }
+    mask.onMessage = message => {
+        if (closing || !message?.data) return;
+        const data = message.data;
+        if (message.url === '/countdown') {
+            const seconds = data.seconds;
+            // Only native frames set the time; a queued or replayed frame cannot extend this window.
+            if (!Number.isInteger(seconds) || seconds < 0 || seconds > (remaining ?? 120)) return;
+            remaining = seconds;
+            countdown.textContent = `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+            if (seconds === 0) finishScan('已超时或过期');
+            return;
+        }
+        if (message.url === '/consent') {
+            if (data.purpose !== 'add' && data.purpose !== 'daily') return;
+            purpose = data.purpose;
+            const daily = purpose === 'daily';
+            byId('consent').textContent = describeConsent(data);
+            byId('rememberChoice').hidden = remember.disabled = !daily;
+            remember.checked = daily && data.persist === true;
+            const expected = byId('expected');
+            expected.hidden = typeof data.expectedLabel !== 'string' || !data.expectedLabel;
+            expected.textContent = expected.hidden ? '' : data.expectedLabel;
+            start.hidden = start.disabled = daily || phase !== 'idle';
+            if (phase === 'idle') status.textContent = daily ? text.starting : '';
+            return;
+        }
+        if (message.url === '/state' && purpose && typeof data.state === 'string' && Object.hasOwn(text, data.state)) showState(data.state, data.image);
+    };
+    function requestCode(button, route) {
+        if (closing || button.disabled || button.hidden) return;
+        showState('starting'); act(route);
+    }
+    start.onclick = () => requestCode(start, '/start');
+    refresh.onclick = () => requestCode(refresh, '/refresh');
+    remember.onchange = () => {
+        if (closing || purpose !== 'daily' || remember.disabled) return;
+        mask.request('/remember', { persist: remember.checked }).catch(() => {
+            if (!closing) cancelScan('未能确认保存选项，正在取消…');
+        });
+    };
+    cancel.onclick = () => { if (!closing) cancelScan('正在取消…'); };
+    window.addEventListener('pagehide', () => { closing = true; clearImage(); });
+    act('/ready'); // Daily starts in the running script after ready. Adding an account requires /start.
+})();
+</script>
+</body>
+</html>
