@@ -3301,6 +3301,7 @@ async function checkDragonEggs(options = {}) {
         if (recordsTime.snacksTime) {
             await fakeLog("至东大枢纽茶点", false, true, 0);
             await genshin.returnMainUi();
+            await pathingScript.runFile("assets/runJson/调为白天.json");
             // 先传送至东堡，避免当前在聚所内部问题
             await genshin.tp(6752.0293, 9484.0586);
             await sleep(1000);
@@ -3326,19 +3327,29 @@ async function checkDragonEggs(options = {}) {
                 for (const rawLine of attrText.split("\n")) {
                     const line = rawLine.replace(/^\uFEFF/, "").trim();
                     if (!line || line.startsWith("#")) continue;
-                    const parts = line.split(/[，,]/).map(s => s.trim());
+                    const parts = line.split(/[，,]/).map((s) => s.trim());
                     const name = parts[0];
                     const element = parts[1];
                     if (!name) continue;
                     if (element === "风" || element === "風") windNames.add(name);
                 };
-                const teamAvatars = Array.from(getAvatars()) || [];
-                const windCount = teamAvatars.filter((n) => windNames.has(n)).length;
+
+                /** 取出队伍元素中的角色名，兼容字符串与 { name } 对象两种形态 */
+                const getName = (v) => (typeof v === "string" ? v : v?.name);
+
+                /** 触发短直走的特殊角色名单，后续要加人只需在此补名字 */
+                const SHORT_WALK_NAMES = new Set(["迪希雅", "千织"]);
+
+                const teamAvatars = Array.from(getAvatars() ?? []);
+                const windCount = teamAvatars.filter((v) => windNames.has(getName(v))).length;
+                const specialName = teamAvatars.map(getName).find((n) => SHORT_WALK_NAMES.has(n)) ?? "";
+
                 if (windCount >= 2) {
-                    walkMs = 1930;
-                    log.info(`队伍风系角色 ${windCount} 个，双风共鸣：直走 ${walkMs}ms`);
+                    walkMs = specialName ? 1650 : 1800;
+                    log.info(`队伍风系角色 ${windCount} 个，双风共鸣${specialName ? `，含${specialName}` : ""}：直走 ${walkMs}ms`);
                 } else {
-                    log.info(`队伍风系角色 ${windCount} 个，无双风：直走 ${walkMs}ms`);
+                    walkMs = specialName ? 1800 : 2150;
+                    log.info(`队伍风系角色 ${windCount} 个，无双风${specialName ? `，含${specialName}` : ""}：：直走 ${walkMs}ms`);
                 };
             } catch (e) {
                 log.warn(`读取队伍风系数失败，按无加成处理: ${e}`);
