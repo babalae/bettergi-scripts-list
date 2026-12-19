@@ -6,10 +6,10 @@
         "name": "蜜柑魚"
       }
     ],
-    "bgi_version": "0.52.0",
+    "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1797515311014,
+    "last_modified_time": 1797695489088,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "07-澄晶实-溶水域地下三-14个",
@@ -344,7 +344,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);蓝砚 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2),attack,wait(0.2);",
+      "action_params": ";白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);蓝砚 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2),attack,wait(0.2);",
       "id": 37,
       "move_mode": "dash",
       "type": "path",
@@ -353,7 +353,7 @@
     },
     {
       "action": "",
-      "action_params": "",
+      "action_params": ";迪希雅 w(0.01),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
       "id": 38,
       "move_mode": "dash",
       "type": "path",
@@ -362,12 +362,30 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1);",
+      "action_params": "纳西妲 e,wait(0.2),keypress(e);迪希雅 s(0.1);",
       "id": 39,
       "move_mode": "dash",
-      "type": "orientation",
+      "type": "path",
       "x": 8502.0381,
       "y": -2718.1191
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 40,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8503.86,
+      "y": -2723.41
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 41,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 8582.2803,
+      "y": -2674.959
     }
   ]
 }
