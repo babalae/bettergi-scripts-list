@@ -14,5 +14,6 @@ import { runFarm } from "./src/farm-manager.js";
 
     } catch (error) {
         log.error(`💥脚本执行出错: ${error}`);
+        await genshin.ReturnMainUi();
     }
 })();
