@@ -1,6 +1,6 @@
 // 作者：火山
 // 描述：（锄地+副本）请务必打开本文档仔细阅读说明设置！！！【此版本增加Check、ready两种新战斗策略语法的应用，实现自主动精准控制战斗结束检查时间点，有bug或者异常卡顿请及时向管理反馈】（内含少部分满命、进阶操作，默认已注释不开启。本策略作为示范教学，希望大家学习理解bgi战斗逻辑，如有更好的策略，欢迎提交）
-// 版本：v3.8
+// 版本：v3.9
 
 // 战斗配置设置流程
 // 该设置从调度器入口开始，按以下层级路径操作，核心为开启相关功能并配置关键参数。
@@ -13,7 +13,7 @@
 // 2. 战斗结束检测相关设置（——————没有的选项为茶包版本设置———————）
 // 自动检测战斗结束：开启
 // 更快检查结束战斗：开启
-// 更快触发战斗结束检查参数：0.3
+// 更快触发战斗结束检查参数：0.1
 // 切人后再执行战斗结束检查：用“JSON战斗策略”推荐开启
 
 // 敌人可见时跳过战斗结束检查：（与“旋转寻找敌人位置”互斥）
@@ -34,9 +34,9 @@
 
 // 4. 敌人定位与面向设置（——————没有的选项为茶包版本设置———————）
 // 用于自动调整角色朝向，优化战斗操作。
-// 旋转寻找敌人位置：关闭（旋转速度把条拉到最左）可以选择开启（旋转速度把条拉到最右边，再往左拉一格就好，过快会导致卡检测以及乱转）
-// Q 前检测：关闭
-// 尝试面向敌人：关闭（可以选择开启，如果开旋转寻找敌人位置）
+// 旋转寻找敌人位置：开启（旋转速度把条拉到最右边，再往左拉一格就好，过快会导致卡检测以及乱转）
+// Q 前检测：开启
+// 尝试面向敌人：开启
 // 单次接近敌人行走时间(毫秒）：500 （设置0则不接近敌人）
 // 不等待旋转结束：开启
 
@@ -83,6 +83,8 @@
 莉奈娅 attack(0.1), keypress(q), wait(0.1), keypress(q), wait(0.1), keypress(q), wait(0.1), ready, check, wait(0.4), keydown(E), wait(0.05), attack(0.82), keyup(E), wait(1), check
 
 // 盾（刚需）————强调一下，只需要带一个盾位就够了，盾量不够穿千岩
+达妮卡 e,wait(0.3)
+
 茜特菈莉 e, attack(0.3), check, wait(0.3), keypress(q), wait(0.1), keypress(q), wait(0.1), keypress(q), ready, check, wait(0.3), attack(0.3), check, wait(0.3)
 
 尼可 e, wait(0.1), check, wait(0.3), keypress(q), wait(0.1), keypress(q), wait(0.1), keypress(q), wait(0.1), ready, check, wait(0.3)
@@ -115,16 +117,26 @@
 
 阿罗夏 attack(0.01), keydown(e), wait(1), keyup(e), attack(0.2), keypress(q), wait(0.1), keypress(q), wait(0.2), keypress(q), check, wait(0.3)
 
-奥黛塔 wait(0.3),keydown(VK_E),wait(0.07),keyup(VK_E),wait(0.6),keydown(VK_E),wait(0.07),keyup(VK_E),wait(1),check, wait(0.3)
+奥黛塔 attack(0.1),check,e,wait(0.3),keypress(q),wait(0.1),keypress(q),wait(0.1),keypress(q),ready,wait(0.3),e, check,wait(0.3)
+
+达妮卡 attack(0.1),check,wait(0.3),keypress(q),wait(0.1),keypress(q),wait(0.1),keypress(q),ready,check,wait(0.3)
 
 七七 e, attack(0.2), check, wait(0.3), keypress(q), wait(0.1), keypress(q), wait(0.1), keypress(q), wait(0.1), ready, wait(0.3)
 
 八重神子 attack, click(middle), keydown(w), wait(0.1), keypress(e), wait(0.1), keyup(w), wait(0.7), keypress(e), wait(0.7), keydown(a), wait(0.1), keypress(e), wait(0.1), keyup(a), wait(0.3), attack(0.1), click(middle),check, wait(0.3)
 
-// 米提亚长E
-米提亚 wait(0.4),keydown(VK_E),wait(0.8),keyup(VK_E),wait(0.2),check
-// 米提亚-重击
-米提亚 wait(0.3),charge(2.6),keypress(VK_MBUTTON),wait(0.3),check,wait(0.3)
+
+// 米提亚后台
+米提亚 e,wait(0.3),check,wait(0.3)
+
+// 女皇站场开Q-传奇
+// 安娜丝塔夏 attack(0.1),check,keydown(E),wait(0.25),keyup(E),wait(0.6),keydown(s),attack(1.1),keyup(s),check,wait(0.1),keypress(q),wait(0.1),keypress(q),wait(0.1),keypress(q),ready,check,wait(0.3),keydown(w),attack(1.1),keyup(w),dash(0.1),wait(0.2),keydown(s),attack(1.1),keyup(s),dash(0.1),wait(0.2),keydown(w),attack(1.1),keyup(w),e,wait(0.65),keydown(s),attack(1.1),keyup(s),e,wait(0.8),keydown(w),attack(1.1),keyup(w),e,wait(0.5), check,wait(0.3)
+
+// 女皇站场不开Q-精英怪
+// 安娜丝塔夏 attack(0.1),check,keydown(E),wait(0.25),keyup(E),wait(0.6),keydown(s),attack(1.1),keyup(s),dash(0.1),wait(0.2),check,keydown(w),attack(1.1),keyup(w),dash(0.1),wait(0.2),check,keydown(s),attack(1.1),keyup(s),dash(0.1),wait(0.2),check,keydown(w),attack(1.1),keyup(w),dash(0.1),wait(0.2),check,keydown(s),attack(1.1),keyup(s),wait(0.3), check,wait(0.3)
+
+// 女皇后台
+安娜丝塔夏 e, check, wait(0.3), q, ready, check, wait(0.3)
 
 那维莱特 attack(0.05), click(middle), check, wait(0.3), e, wait(0.05), keydown(VK_LBUTTON), wait(0.27), keyup(VK_LBUTTON), wait(0.15), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), keydown(VK_LBUTTON), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -1100), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1200), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1300), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -1100), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1200), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1300), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -2100), wait(0.05), moveby(1800, -1100), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1200), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 1300), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), moveby(1800, 0), wait(0.05), click(middle), j, click(middle), wait(0.05), keyup(VK_LBUTTON), wait(0.15), check, wait(0.3)
 
@@ -234,3 +246,9 @@
 桑多涅 keypress(e), attack(0.1), charge(4.15), check, keypress(e), attack(0.1), charge(4.15), check, keypress(e), attack(0.1),check, q, wait(0.1), ready, check
 
 薇斯纳 attack(0.1), keypress(e), attack(0.35), charge(1.2), e, attack(0.35), charge(1.2), e, wait(1), attack(0.35), charge(1.2), attack(0.35), charge(1.2), q, wait(0.1), ready, wait(0.3), e, wait(1.2), e, wait(1.2), e, wait(1.2), check, wait(0.3)
+
+// 米提亚站场
+// 米提亚长E
+// 米提亚 wait(0.4),keydown(VK_E),wait(0.8),keyup(VK_E),wait(0.2),check
+// 米提亚-重击
+// 米提亚 wait(0.3),charge(2.6),keypress(VK_MBUTTON),wait(0.3),check,wait(0.3)
