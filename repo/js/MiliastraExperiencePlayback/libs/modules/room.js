@@ -9,6 +9,8 @@ import {
   findEnterRoomShortcut,
   findGoToLobbyBtn,
   findHeaderTitle,
+  findItemExpiredConfirmBtn,
+  findItemExpiredDialog,
   findLeaveRoomBtn,
   findSearchWonderlandBtn,
   findSearchWonderlandInput,
@@ -22,11 +24,19 @@ const isInRoom = () => findHeaderTitle("房间", { contains: true }) !== void 0;
 const goToRecommendedWonderlands = async () => {
   log.info("打开人气奇域界面...");
   await assertRegionAppearing(
-    () => findHeaderTitle("人气", { contains: true }),
+    () => {
+      /** 关闭可能弹出的“物品过期”对话框 */
+      if (findItemExpiredDialog()) {
+        findItemExpiredConfirmBtn()?.click();
+        return;
+      }
+      return findHeaderTitle("人气", { contains: true });
+    },
     "打开人气奇域界面超时",
     () => {
       keyPress("VK_F6");
     },
+    { maxAttempts: 10 },
   );
 };
 /** 创建并进入奇域房间 */
