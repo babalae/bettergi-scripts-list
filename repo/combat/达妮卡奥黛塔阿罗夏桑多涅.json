@@ -1,0 +1,59 @@
+{
+  "info": {
+    "name": "达妮卡奥黛塔阿罗夏桑多涅",
+    "author": "tianshan233（JSON 版整理）",
+    "description": "配队：达妮卡 / 奥黛塔 / 阿罗夏 / 桑多涅。严格顺序循环（按 index 从小到大依次执行，不判断技能是否就绪，空按无副作用）：开场达妮卡 E 一次 → 奥黛塔 E×2 → 阿罗夏 Q+E → 达妮卡 Q → 桑多涅连招，然后循环奥黛塔→阿罗夏→达妮卡→桑多涅。建议开启「战斗中持续索敌」。",
+    "config": {},
+    "preActions": []
+  },
+  "actions": [
+    {
+      "name": "达妮卡开场E",
+      "character": "达妮卡",
+      "action": "e",
+      "condition": { "expression": "count(5)<1" },
+      "ensureCast": false,
+      "index": 5
+    },
+    {
+      "name": "奥黛塔双E",
+      "character": "奥黛塔",
+      "action": "e,wait(0.5),keypress(E),wait(0.3)",
+      "condition": { "expression": "since>8" },
+      "ensureCast": false,
+      "index": 10
+    },
+    {
+      "name": "阿罗夏QE",
+      "character": "阿罗夏",
+      "action": "q,e",
+      "condition": { "expression": "since>8" },
+      "ensureCast": false,
+      "index": 20
+    },
+    {
+      "name": "达妮卡Q",
+      "character": "达妮卡",
+      "action": "wait(0.5),q,wait(0.1),ready",
+      "condition": { "expression": "since>8" },
+      "ensureCast": false,
+      "index": 30
+    },
+    {
+      "name": "桑多涅站场连招",
+      "character": "桑多涅",
+      "action": "e,attack,charge(6),e,charge(6),e,attack,charge(6),e,q,ready",
+      "condition": { "expression": "since>8" },
+      "ensureCast": false,
+      "index": 40
+    },
+    {
+      "name": "兜底等待",
+      "character": "",
+      "action": "wait(0.2)",
+      "condition": { "expression": "" },
+      "ensureCast": false,
+      "index": 999
+    }
+  ]
+}
