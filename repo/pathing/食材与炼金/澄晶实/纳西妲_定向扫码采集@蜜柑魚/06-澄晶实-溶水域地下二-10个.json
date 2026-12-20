@@ -6,7 +6,7 @@
         "name": "蜜柑魚"
       }
     ],
-    "bgi_version": "0.52.0",
+    "bgi_version": "0.45.0",
     "description": "",
     "enable_monster_loot_split": false,
     "last_modified_time": 1797695247692,
@@ -38,7 +38,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 e;迪希雅 s(0.1);",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 s(0.1);",
       "id": 3,
       "move_mode": "fly",
       "type": "path",
@@ -92,7 +92,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
       "id": 9,
       "move_mode": "walk",
       "type": "orientation",
@@ -110,7 +110,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 e;迪希雅 s(0.1);",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 s(0.1);",
       "id": 11,
       "move_mode": "run",
       "type": "path",
@@ -173,7 +173,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,300),wait(0.3),moveby(0,-350),wait(0.3),moveby(900,0),wait(0.3),moveby(0,150),wait(0.3),moveby(-300,0),wait(0.3),moveby(600,0),wait(0.3),keyup(e),click(middle);迪希雅 s(0.1);",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,300),wait(0.3),moveby(0,-350),wait(0.3),moveby(900,0),wait(0.3),moveby(0,150),wait(0.3),moveby(-300,0),wait(0.3),moveby(600,0),wait(0.3),keyup(e),click(middle);迪希雅 s(0.1);",
       "id": 18,
       "move_mode": "dash",
       "type": "orientation",

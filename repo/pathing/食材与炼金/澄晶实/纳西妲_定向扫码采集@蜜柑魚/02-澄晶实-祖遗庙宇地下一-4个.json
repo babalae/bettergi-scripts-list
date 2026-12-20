@@ -6,7 +6,7 @@
         "name": "蜜柑魚"
       }
     ],
-    "bgi_version": "0.52.0",
+    "bgi_version": "0.48.0",
     "description": "",
     "enable_monster_loot_split": false,
     "last_modified_time": 1797694742049,
@@ -38,7 +38,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 e;迪希雅 a(0.25);",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 a(0.25);",
       "id": 3,
       "move_mode": "fly",
       "type": "path",
@@ -56,7 +56,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "纳西妲 e;迪希雅 w(0.25);",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 w(0.25);",
       "id": 5,
       "move_mode": "dash",
       "type": "path",
