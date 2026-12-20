@@ -1,0 +1,76 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "https://github.com/this-Fish",
+        "name": "蜜柑魚"
+      }
+    ],
+    "bgi_version": "0.52.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797694742049,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "02-澄晶实-祖遗庙宇地下一-4个",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 7647.88,
+      "y": -2113.06
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7612.6699,
+      "y": -2126.6367
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 a(0.25);",
+      "id": 3,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7612.6699,
+      "y": -2126.6367
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 7611.166,
+      "y": -2132.9287
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 w(0.25);",
+      "id": 5,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7617.2119,
+      "y": -2174.2148
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7618.4922,
+      "y": -2175.0234
+    }
+  ]
+}
