@@ -1,7 +1,39 @@
 [
+  {
+    "name": "partyName",
+    "type": "input-text",
+    "label": "需要充能的队伍名称"
+  },
+  {
+    "name": "disableGoStatue",
+    "type": "checkbox",
+    "label": "关闭前往传送神像"
+  },
+  {
+    "name": "monsterName",
+    "type": "select",
+    "label": "预定地点",
+    "options": [
+      "副本门口",
+      "枫丹利亚姆/拳王",
+      "沉玉谷双龙蜥",
+      "纳塔莎孚",
+      "纳塔铜锁",
+      "最后的特诺奇兹托克人",
+      "诺德卡莱西格德",
+      "诺德卡莱曼陀草"
+    ],
+    "default": "副本门口"
+  },
     {
-        "name": "partyName",
-        "type": "input-text",
-        "label": "需要充能的队伍名称"
-    }
+    "name": "opensecretParty",
+    "type": "checkbox",
+    "label": "开启周本挑战前换队"
+  },
+    {
+    "name": "ChargeDelay",
+    "type": "input-text",
+    "label": "充能完成后传送延迟(ms)"
+  }
+
 ]
