@@ -658,7 +658,10 @@ async function reportEfficiencyIfEnabled(charName, strategyName, success, durati
         return;
     }
 
-    await reportEffiency(charName, strategyName, success, duration);
+    // 非阻塞上报：不等待网络请求与重试完成，利用后续角色行动时间发送，避免占用脚本时长
+    reportEffiency(charName, strategyName, success, duration).catch((err) => {
+        log.error("上报打牌结果发生意外错误: {0}", err.toString());
+    });
 }
 
 // 在桌子旁寻找牌手打牌
@@ -735,11 +738,7 @@ async function searchCharAndPlayCards() {
                     .filter((name) => name && (fallbackStrategyList.includes(name) || name === DEFAULT_STRATEGY));
             }
         } catch (err) {
-            if (err.message && err.message.includes("JS HTTP权限")) {
-                log.error("请在调度器通用设置中启用JS HTTP权限");
-            } else {
-                log.error("查询云端策略失败: {0}", err);
-            }
+            log.error("查询云端策略失败: {0}", err);
         }
 
         // 判断云端是否返回了有效策略
