@@ -484,6 +484,9 @@ const ChallengeRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("Asset
 			case "纳塔莎孚":
 				   await genshin.tp(7853.67,-1751.94);
 			  break;
+			case "纳塔莉莱":
+			  	   await genshin.tp(9800.04,-1700.98);
+			    break;
 			case "纳塔铜锁":
 				   await genshin.tp(9185.05,-31.10);
 			  break;
