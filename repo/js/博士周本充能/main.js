@@ -485,7 +485,7 @@ const ChallengeRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("Asset
 				   await genshin.tp(7853.67,-1751.94);
 			  break;
 			case "纳塔莉莱":
-			  	   await genshin.tp(9800.04,-1700.98);
+			  	   await genshin.tp(9783.04,-1766.64);
 			    break;
 			case "纳塔铜锁":
 				   await genshin.tp(9185.05,-31.10);
@@ -497,8 +497,11 @@ const ChallengeRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("Asset
 				   await genshin.tp(9222.55,1894.39);
 			  break;
 			case "诺德卡莱曼陀草":
-				   await genshin.tp(9666.83,5347.07);
+				   await genshin.tp(9724.21,5444.53);
 			  break;
+			case "旧日之海龙蜥":
+				   await genshin.tp(3542.16, 1377.17, "SeaOfBygoneEras", false)
+			  break;			  
 			default:
 			  break;
 		  }
