@@ -971,6 +971,7 @@
 
         result.debug = settings.debug_mode === '启用';
         result.pauseHotkey = settings.pause_hotkey || 'F8';
+        result.instrument = settings.instrument || '风物之诗琴';
 
         const isSingleMode = (result.playType === 0 || result.playType === 1);
         if (isSingleMode) {
