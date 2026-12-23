@@ -151,11 +151,9 @@ function plan(f, s, specialChallenge = false) {
     a = f.active;
   if (f.phase === "over") return { kind: "stop" };
   if (f.phase === "mulligan" && s.phase === "start") {
+    if (f.cards.length !== 5) return null;
     const hand = f.cards.map((c) => c.id);
-    const mask =
-      hand.length === 5
-        ? choose11({ round: 0, hand, legal: Array.from({ length: 32 }, (_, j) => 58 + j) }) - 58
-        : 0;
+    const mask = choose11({ round: 0, hand, legal: Array.from({ length: 32 }, (_, j) => 58 + j) }) - 58;
     return { kind: "mulligan", indices: hand.flatMap((id, j) => (mask & (1 << j) ? [j] : [])) };
   }
   if (f.phase === "pick") {

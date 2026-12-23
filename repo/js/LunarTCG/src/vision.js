@@ -728,14 +728,26 @@ function observe(mode = "scan", only = null) {
     }
     if (mode === "skillDialog") {
       const t = regionText(r, 49, 95, 360, 177);
-      const action = ["普通攻击", "元素战技", "元素爆发"].findIndex((n) => t.includes(n)) + 3;
-      if (action >= 3) return { phase: "skillDialog", action };
+      const actions = [
+        ["普通攻击", "西风剑术·宗室"],
+        ["元素战技", "冰潮的涡旋"],
+        ["元素爆发", "凝浪之光剑"],
+      ].flatMap((names, i) => (names.some((n) => t.includes(n)) ? [i + 3] : []));
+      if (actions.length > 1) return { phase: "unknown" };
+      if (actions.length === 1) return { phase: "skillDialog", action: actions[0] };
     }
     const tune = hit("tune", 0, 540, 1920, 540, 0.9);
     if (tune) return { phase: "tune", confirm: tune };
     const confirm = hit("confirm", 0, 650, 1920, 430, 0.87);
     if (confirm) {
-      if (mode === "mulligan" && mulliganTitle(r)) return { phase: "mulligan", cards: [], confirm };
+      if (mode === "mulligan")
+        return near(confirm, { x: 960, y: 948 }, 55) && mulliganTitle(r)
+          ? { phase: "mulligan", cards: [], confirm }
+          : { phase: "unknown" };
+      if (mode === "scan" && near(confirm, { x: 960, y: 948 }, 55) && mulliganTitle(r)) {
+        const cards = cardsAt(readPixels(m, "open"), "open");
+        return cards.length === 5 ? { phase: "mulligan", cards, confirm } : { phase: "unknown" };
+      }
       const dice = orderedDice(
         ["anemo", "cryo", "geo", "hydro", "dendro", "pyro", "electro", "omni"].flatMap((name) =>
           hit("roll_" + name, 80, 70, 1760, 855, 0.8, true).map((q) => ({ ...q, name })),
@@ -749,11 +761,6 @@ function observe(mode = "scan", only = null) {
       ) {
         const fallback = rollColors(readPixels(m, "mask"));
         return fallback ? { phase: "roll", dice: fallback, confirm } : { phase: "unknown" };
-      }
-      if (mode === "scan" || mode === "mulligan") {
-        const p = readPixels(m, "open"),
-          cards = cardsAt(p, "open");
-        if (cards.length === 5 || mulliganTitle(r)) return { phase: "mulligan", cards, confirm };
       }
       return { phase: "modal", confirm };
     }

@@ -281,14 +281,6 @@ async function pilot(io) {
     if (kind === "skill") {
       await press(f, p);
       await pause(1100);
-      const q = await look("skillDialog");
-      if (ack(f, p, q)) return;
-      await pause(190);
-      const z = await look("skillDialog");
-      if (q.phase === "skillDialog" && q.action === p.action && consistent(q, z)) {
-        await press(z, p);
-        return;
-      }
       const selected = (v) => {
         if (v.phase !== "turn" || v.active !== f.active || v.count !== f.count || !same(f.hp, v.hp))
           return false;
@@ -300,12 +292,24 @@ async function pilot(io) {
           dist(f.panel, v.panel) > 12
         );
       };
-      requireState(
-        consistent(q, z) && selected(q) && selected(z) && dist(q.panel, z.panel) < 9,
-        "未确认技能预览",
-      );
-      await press(z, p);
-      return;
+      let q = null;
+      for (let i = 0; i < 6; i++) {
+        if (i) await pause(240);
+        const z = await look("skillDialog", null, true);
+        if (z.phase === "over") return "over";
+        if (ack(f, p, z)) return;
+        if (z.phase === "skillDialog") requireState(z.action === p.action, "技能预览不符");
+        else requireState(["turn", "unknown"].includes(z.phase), "技能预览异常");
+        if (
+          consistent(q, z) &&
+          (z.phase === "skillDialog" || (selected(q) && selected(z) && dist(q.panel, z.panel) < 9))
+        ) {
+          await press(z, p);
+          return;
+        }
+        q = z;
+      }
+      throw Error("未确认技能预览，已停止");
     }
     requireState(kind === "tune" || kind === "card", "未知动作");
     await press(f, { x: 960, y: io.fan ? 995 : 1030 });
@@ -468,7 +472,10 @@ async function pilot(io) {
     }
     requireState(f.phase !== "blocked", "骰子不足");
     requireState(io.now() - last < (pending ? 85000 : 95000), "等待局面变化超时");
-    if (io.fan && f.phase === "unknown") continue;
+    if (io.fan && f.phase === "unknown") {
+      if (s.phase === "start") prev = null;
+      continue;
+    }
     if (!consistent(prev, f) || f.time - prev.time > 11500) {
       prev = f;
       continue;

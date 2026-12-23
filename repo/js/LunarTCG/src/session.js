@@ -173,7 +173,13 @@ async function finishNative() {
 
 // Based on gotoTavern in 打牌一条龙 3.0.1. Select only the tavern.
 async function gotoTavern14() {
-  const prince = async () => (await read14([1070, 458, 475, 156])).some((v) => v.t.includes("小王子"));
+  const prompt = async () => (await read14([1070, 458, 475, 156])).find((v) => v.t.includes("小王子"));
+  async function prince() {
+    const first = await prompt();
+    if (!first) return false;
+    await delay14(200);
+    return near(first, await prompt(), 15);
+  }
   if (await prince()) return;
   const party = [1690, 230, 75, 350];
   await expect14(party, /[一-鿿]{2}/, 4000);
@@ -192,12 +198,20 @@ async function gotoTavern14() {
       region.Dispose();
     }
   }
-  const a = locate();
-  await delay14(300);
-  const b = locate();
-  if (!near(a, b, 12)) throw Error("未确认猫尾酒馆图标");
+  let a = null,
+    b = null;
+  for (let i = 0; i < 10; i++) {
+    b = locate();
+    if (near(a, b, 12)) break;
+    a = b;
+    b = null;
+    await delay14(300);
+  }
+  if (!b) throw Error("未确认猫尾酒馆图标");
   await tap14(b.x, b.y, 850);
   const tp = await expect14([1490, 935, 411, 142], /^传送$/, 3500);
+  await delay14(250);
+  if (!near(tp, await expect14([1490, 935, 411, 142], /^传送$/, 1500), 12)) throw Error("传送按钮位置变化");
   status14("传送到猫尾酒馆");
   await tap14(tp.x, tp.y, 2600);
   await expect14(party, /[一-鿿]{2}/, 32000);
@@ -205,6 +219,7 @@ async function gotoTavern14() {
   status14("走近小王子 · 等待对话提示");
   for (let i = 0; i < 10; i++) {
     if (await prince()) return;
+    await expect14(party, /[一-鿿]{2}/, 1800);
     await pulse14();
     keyDown("w");
     try {
@@ -215,6 +230,7 @@ async function gotoTavern14() {
     await delay14(320);
   }
   await expect14([1070, 458, 475, 156], /小王子/, 2500);
+  if (!(await prince())) throw Error("小王子提示不稳定");
 }
 
 let hook = null,
@@ -240,7 +256,7 @@ async function delay14(ms) {
 }
 function config(opts) {
   const mode = String(opts.mode ?? "等待开局");
-  if (!["起手接管", "等待开局", "酒馆挑战"].includes(mode)) throw Error("启动方式无效");
+  if (!["起手接管", "等待开局", "仅前往猫尾酒馆", "酒馆挑战"].includes(mode)) throw Error("启动方式无效");
   function flag(k) {
     const x = opts[k];
     if (x == null || x === false || x === "false") return false;
@@ -276,6 +292,11 @@ async function waitOpening(timeout) {
   }
 }
 async function run() {
+  hook = null;
+  tokenSource = null;
+  stopped = false;
+  lastFrame = "";
+  currentStep = "启动";
   const { mode, protect, check, target } = config(typeof settings === "undefined" ? {} : settings || {});
   {
     setGameMetrics(1920, 1080);
@@ -286,15 +307,22 @@ async function run() {
       if (["F8", "Tab", "LWin", "RWin", "Menu", "LMenu", "RMenu"].includes(String(k))) stopped = true;
     }, true);
   }
-  status14(mode + " · " + (check ? "只读检查" : "单局") + " · 请保持原神在前台，按 F8 停止");
+  const travelOnly = mode === "仅前往猫尾酒馆";
+  status14(
+    mode + " · " + (check ? "只读检查" : travelOnly ? "导航" : "单局") + " · 请保持原神在前台，按 F8 停止",
+  );
   await delay14(1000);
-  if (target) {
+  if (target || travelOnly) {
     if (check) {
       await expect14([1070, 458, 475, 156], /小王子/, 5000);
       status14("检查通过，已识别小王子，未操作游戏");
       return;
     }
-    if (target.autoTavern) await gotoTavern14();
+    if (travelOnly || target.autoTavern) await gotoTavern14();
+    if (travelOnly) {
+      status14("已到猫尾酒馆，已识别小王子，导航结束");
+      return;
+    }
     await enter14(target);
   }
   status14(
@@ -302,11 +330,11 @@ async function run() {
   );
   await waitOpening(target ? 90000 : mode === "等待开局" ? 300000 : 0);
   if (check) {
-    status14("检查通过，已识别初始手牌，未操作游戏");
+    status14("检查通过，已识别初始手牌标题和确定按钮，未操作游戏");
     return;
   }
   let started = false;
-  status14("已确认起手画面，开始自动打牌");
+  status14("已确认起手画面，等待识别全部五张牌");
   await pilot({
     fan: true,
     specialChallenge: protect,
@@ -364,6 +392,7 @@ async function start() {
         ro.TemplateImageGreyMat.Dispose();
         img.Dispose();
       }
+      resources.clear();
     }
   }
 }
