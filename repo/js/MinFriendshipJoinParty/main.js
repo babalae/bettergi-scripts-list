@@ -127,17 +127,24 @@ async function openPartySetup() {
     }
 }
 
+// 找到按钮就点击，返回是否找到
+function clickButton(ro) {
+    const gameRegion = captureGameRegion();
+    const result = gameRegion.find(ro);
+    const found = result.isExist();
+    if (found) { result.click(); }
+    result.dispose();
+    gameRegion.dispose();
+    return found;
+}
+
 // 打开快速配置，并取消所有出战角色
 async function clickQuickSetup() {
     let gameRegion;
     let result;
     let exists;
 
-    gameRegion = captureGameRegion();
-    result = gameRegion.find(quickSutepRo);
-    gameRegion.dispose();
-    if (result.isExist()) { result.click(); result.dispose(); }
-    else { result.dispose(); return false; }
+    if (!clickButton(quickSutepRo)) { return false; }
 
     for (let index = 0; index < 10; index++) {
         gameRegion = captureGameRegion();
@@ -178,8 +185,13 @@ function readTexts(ro) {
     }
 }
 
-// 按好感度从低到高排序角色。checkIndex：用第几张卡片确认顺序（更换角色页面里当前队员固定排在最前，要跳过）
-async function sortByFriendship(checkIndex) {
+// 好感高低的粗略等级：无好感、1 级 < 2～9 级 < 满级
+function friendshipRank(card) {
+    return card.isMax ? 2 : (card.isLevelOne || !card.hasFriendship ? 0 : 1);
+}
+
+// 按好感度从低到高排序角色。firstFree：从第几张起一定不是固定在最前的当前队员（只有更换角色页面会固定）
+async function sortByFriendship(firstFree) {
     if (!readTexts(sortTextRo).some(t => t.text.includes("好感"))) {
         click(408, 48);
         await sleep(800);
@@ -193,21 +205,25 @@ async function sortByFriendship(checkIndex) {
     }
 
     // 至少点一次“排序”图标，让刚取消出战的角色回到自己的位置
-    for (let i = 0; i < 3; i++) {
-        const gameRegion = captureGameRegion();
-        const result = gameRegion.find(sortIconRo);
-        if (result.isExist()) { result.click(); }
-        result.dispose();
-        gameRegion.dispose();
+    let previous = null;
+    for (let i = 0; i < 4; i++) {
+        clickButton(sortIconRo);
         moveMouseTo(880, 540);
         await sleep(800);
 
-        // 从低到高时，最前面是好感为1或无好感（主角、奇偶）的角色
         const { region, cards } = readPage();
         region.dispose();
-        if (cards.length > 0 && cards.length <= checkIndex) { return true; } // 只有当前队员，不用排
-        const card = cards[checkIndex];
-        if (card && (card.isLevelOne || !card.hasFriendship)) { return true; }
+        const ranks = cards.map(friendshipRank);
+        if (ranks.length > 0 && ranks.length <= firstFree) { return true; } // 只有当前队员，不用排
+        // 通常最前面就是好感为1或无好感（主角、奇偶）的角色
+        if (ranks[firstFree] === 0) { return true; }
+        // 否则和上一次点击后比较：第一处不同的位置，好感更低的就是从低到高。
+        // 完全相同时，只要不是满级，哪种顺序都能翻到所有未满级的角色
+        if (previous) {
+            const diff = ranks.findIndex((rank, index) => rank !== previous[index]);
+            if (diff < 0 ? ranks[firstFree] === 1 : ranks[diff] < previous[diff]) { return true; }
+        }
+        previous = ranks;
     }
     log.error("未能按好感度从低到高排序");
     return false;
@@ -394,7 +410,7 @@ async function pickByReleaseDate() {
             candidates.push({ avatar, ...findCharacter(dates, name) });
             return false;
         });
-        // 同一天上线的保持原来的先后：当前队员在前，其次好感低的在前
+        // 同一天上线的保持原来的先后：当前队员在前（先练满再换人），其次好感低的在前
         candidates.sort((a, b) => a.date === b.date ? 0 : (a.date < b.date ? 1 : -1));
         log.info(`好感未满的${group.label}角色，从新到旧：${candidates.map(c => c.name).join("、") || "无"}`);
         picked = picked.concat(candidates);
@@ -427,9 +443,6 @@ async function chooseCharacters(rules) {
 }
 
 async function selectCharacter(picked) {
-    let gameRegion;
-    let result;
-
     // 选不满时，最后都会按好感从低到高补上，好感已满的也算
     const rules = [{ includeMax: true, match: () => true }];
     if (fiveStarFirst || newFirst) { rules.unshift({ includeMax: false, match: card => !card.isMax }); }
@@ -447,17 +460,10 @@ async function selectCharacter(picked) {
     }
 
     await sleep(1000);
-    gameRegion = captureGameRegion();
-    result = gameRegion.find(saveSettingsRo);
-    if (result.isExist()) { result.click(); }
-    else {
-        result.dispose();
-        gameRegion.dispose();
+    if (!clickButton(saveSettingsRo)) {
         log.error("未找到“保存配置”按钮，可能没有任何角色被选中");
         return false;
     }
-    result.dispose();
-    gameRegion.dispose();
 
     await genshin.returnMainUi();
     return true;
