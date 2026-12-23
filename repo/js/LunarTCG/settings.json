@@ -11,6 +11,12 @@
     "default": "等待开局"
   },
   {
+    "name": "replaceBuiltin",
+    "type": "checkbox",
+    "label": "替换内置七圣召唤（需适配版客户端，仅读取「打牌」组的此项，先选 AI11 牌组）",
+    "default": false
+  },
+  {
     "name": "checkOnly",
     "type": "checkbox",
     "label": "只检查起手画面或小王子，不操作游戏",
