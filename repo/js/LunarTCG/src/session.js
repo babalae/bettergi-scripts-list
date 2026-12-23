@@ -218,7 +218,6 @@ async function gotoTavern14() {
 }
 
 let hook = null,
-  hostToken = null,
   tokenSource = null,
   stopped = false,
   lastFrame = "",
@@ -230,8 +229,7 @@ function status14(s) {
   trace14(s);
 }
 function guard() {
-  if (stopped || hostToken?.IsCancellationRequested || tokenSource?.IsCancellationRequested)
-    throw Error("已请求停止");
+  if (stopped || tokenSource?.IsCancellationRequested) throw Error("已请求停止");
 }
 async function pulse14() {
   guard();
@@ -278,12 +276,7 @@ async function waitOpening(timeout) {
   }
 }
 async function run() {
-  const opts = typeof settings === "undefined" ? {} : settings || {};
-  const hosted = opts.lunarSingleDuel === true;
-  hostToken = hosted ? opts.parentToken : null;
-  const { mode, protect, check, target } = config(
-    hosted ? { mode: "等待开局", protect: opts.protect } : opts,
-  );
+  const { mode, protect, check, target } = config(typeof settings === "undefined" ? {} : settings || {});
   {
     setGameMetrics(1920, 1080);
     if (typeof dispatcher !== "undefined" && dispatcher.GetLinkedCancellationTokenSource != null)
@@ -305,13 +298,9 @@ async function run() {
     await enter14(target);
   }
   status14(
-    hosted
-      ? "LunarTCG 接管 · 等待初始手牌（90 秒）"
-      : mode === "等待开局"
-        ? "请在五分钟内手动进入单人对局，停在初始手牌"
-        : "检查初始手牌",
+    mode === "等待开局" ? "等待五张初始手牌（最多五分钟），识别后自动换牌和打牌，请勿点击" : "检查初始手牌",
   );
-  await waitOpening(hosted || target ? 90000 : mode === "等待开局" ? 300000 : 0);
+  await waitOpening(target ? 90000 : mode === "等待开局" ? 300000 : 0);
   if (check) {
     status14("检查通过，已识别初始手牌，未操作游戏");
     return;
@@ -356,7 +345,7 @@ async function run() {
     up: () => leftButtonUp(),
   });
   if (target) await finishNative();
-  else status14(hosted ? "对局结束，已交还调用方" : "对局结束，请自行查看结果和退出");
+  else status14("对局结束，请自行查看结果和退出");
 }
 async function start() {
   try {
