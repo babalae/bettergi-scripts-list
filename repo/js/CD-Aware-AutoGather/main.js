@@ -975,7 +975,12 @@ async function runPathTaskIfCooldownExpired(material, taskInfo) {
                 let cancel = await runPathScriptFile(jsonPath);
 
                 await genshin.returnMainUi();
-                let pathEndPos = await genshin.getPositionFromMap(currentMap);
+                const jsonData = JSON.parse(pathingScript.readTextSync(jsonPath));
+                const map_match_method = jsonData.info?.map_match_method || "";
+                let pathEndPos =
+                    map_match_method !== ""
+                        ? await genshin.getPositionFromMapWithMatchingMethod(currentMap, map_match_method)
+                        : await genshin.getPositionFromMap(currentMap);
                 let distance = calculateDistance(pathStartPos, pathEndPos);
                 if (distance === null) {
                     const timeDiff = (new Date() - pathStartTime) / 1000;
@@ -988,7 +993,6 @@ async function runPathTaskIfCooldownExpired(material, taskInfo) {
                     }
                 }
                 if (distance >= 5) {
-                    const jsonData = JSON.parse(pathingScript.readTextSync(jsonPath));
                     const jsonRegion = jsonData.info?.map_name || "Teyvat";
                     if (jsonRegion !== currentMap) {
                         log.info("当前地图区域: {0}", currentMap);
