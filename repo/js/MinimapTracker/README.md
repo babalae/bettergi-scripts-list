@@ -148,8 +148,6 @@ await runPathing("assets/我的路线.json", {
 
 ## 目录
 
-提交到脚本仓库时目录名为 `MinimapTracker`（英文大驼峰，无空格）；本地放到 `BetterGI\User\JsScript\` 下时目录名随意。
-
 ```
 ├── main.js           // 全部逻辑与入口
 ├── manifest.json
