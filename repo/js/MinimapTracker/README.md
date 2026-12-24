@@ -146,24 +146,6 @@ await runPathing("assets/我的路线.json", {
 - **`forceFixedFacing`**：跳过小地图朝向自动判定。⚠️ **它不会改游戏设置**，只有游戏内小地图方向本身就是固定方向时才正确；不确定请保持 `false`，让脚本自动判定（默认 `auto` 本来就能用）。
 - 也可以单独调用 `deleteAllCustomPins("说明文字")`。
 
-## 目录
-
-```
-├── main.js           // 全部逻辑与入口
-├── manifest.json
-├── settings.json
-├── README.md
-└── assets/
-    ├── task3.png     // 小地图自定义标记「!」模板
-    ├── mapPin.png    // 大地图自定义标记模板
-    ├── key_space.png / key_x.png // 右下角按键提示（fly/climb 状态检测）
-    ├── teleportAnchors.json // 提瓦特传送锚点 + 七天神像 + 秘境坐标表（819 点）
-    ├── teleportWaypoint.png / teleportStatue.png // 大地图传送锚点 / 七天神像图标模板
-    ├── teleportDomain.png / teleportDomain2.png  // 大地图秘境图标模板
-    └── mainUiPaimon.png // 主界面左上角派蒙图标（判断传送后已回主界面）
-```
-
-`assets/` 里不放路径追踪 JSON，需要自己放入。
 
 ### 主要日志前缀
 
@@ -187,7 +169,6 @@ await runPathing("assets/我的路线.json", {
 - [ ] **优化选择传送锚点**：改进地区/锚点选择与拖动流程，减少对固定 UI 坐标和 OCR 的依赖，提升自动传送的可靠性（含未解锁锚点的安全处理）。
 - [ ] **进一步优化定位精度**：链标间距/回归权重自适应、遮挡与漏识别下的平滑与重定位、转向与比例标定的持续校准。
 - [ ] **支持更多定位方式**：探索自定义标记链之外的小地图/大地图定位来源（地标、原生图标、视角+坐标组合等），以及 1920×1080 以外的分辨率适配。
-- [ ] 按脚本仓库规范拆分模块化目录（`src/modules`、`Assets/RecognitionObject`）。
 
 ## 心路历程
 
