@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1792442363285,
+    "last_modified_time": 1796981519659,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "D02-魔晶块-蒙德-铭记之谷-1处",
@@ -100,22 +100,22 @@
       "y": 1676.41
     },
     {
-      "action": "",
+      "action": "mining",
       "action_params": "",
       "id": 10,
-      "move_mode": "run",
+      "move_mode": "walk",
       "type": "path",
-      "x": -707.94,
-      "y": 1674.9
+      "x": -719.8516,
+      "y": 1666.4443
     },
     {
       "action": "",
       "action_params": "",
       "id": 11,
-      "move_mode": "run",
+      "move_mode": "walk",
       "type": "path",
-      "x": -710.8,
-      "y": 1675.26
+      "x": -713.8809,
+      "y": 1670.5586
     },
     {
       "action": "mining",
@@ -127,49 +127,32 @@
       "y": 1681.45
     },
     {
-      "action": "",
-      "action_params": "",
-      "id": 13,
-      "move_mode": "run",
-      "type": "path",
-      "x": -711.27,
-      "y": 1680.13
-    },
-    {
       "action": "mining",
       "action_params": "",
-      "id": 14,
+      "id": 13,
       "move_mode": "run",
       "type": "target",
       "x": -720.14,
       "y": 1675.06
     },
     {
-      "action": "",
-      "action_params": "",
-      "id": 15,
-      "move_mode": "walk",
-      "type": "target",
-      "x": -719.15,
-      "y": 1672.1
-    },
-    {
       "action": "mining",
       "action_params": "",
-      "id": 16,
+      "id": 14,
+      "locked": false,
       "move_mode": "walk",
       "type": "path",
-      "x": -719.8516,
-      "y": 1666.4443
+      "x": -707.9551,
+      "y": 1676.6436
     },
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 17,
+      "id": 15,
       "move_mode": "walk",
       "type": "path",
-      "x": -719.8516,
-      "y": 1666.4443
+      "x": -707.9551,
+      "y": 1676.6436
     }
   ]
 }
