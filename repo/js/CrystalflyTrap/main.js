@@ -322,33 +322,31 @@
             await sleep(1200);
             maxBtn = findText(MAX_BTN_REGION.x, MAX_BTN_REGION.y, MAX_BTN_REGION.w, MAX_BTN_REGION.h, "最大");
             if (maxBtn) {
-                log.warn("重新打开后仍带预选，直接使用「最大」");
+                log.error("重新打开后仍有预选矿石，无法确认选中的矿石，停止投放");
+                return false;
             }
         }
 
-        if (!maxBtn) {
-            const chosen = selectMaterialByRule(presetName);
-            if (!chosen) {
-                return false;
-            }
-            log.info(`点击材料：${chosen.name} (${Math.round(chosen.x)}, ${Math.round(chosen.y)})`);
-            click(Math.round(chosen.x), Math.round(chosen.y));
-            await sleep(800);
-            dumpFrame(`材料界面-已选-${chosen.name}`);
+        const chosen = selectMaterialByRule(presetName);
+        if (!chosen) {
+            return false;
+        }
+        log.info(`点击材料：${chosen.name} (${Math.round(chosen.x)}, ${Math.round(chosen.y)})`);
+        click(Math.round(chosen.x), Math.round(chosen.y));
+        await sleep(800);
+        dumpFrame(`材料界面-已选-${chosen.name}`);
 
-            // 正常情况点一次材料图标（无论数量多少）都会出现「最大」，最多尝试 5 次
-            for (let i = 0; i < 5; i++) {
-                maxBtn = findText(MAX_BTN_REGION.x, MAX_BTN_REGION.y, MAX_BTN_REGION.w, MAX_BTN_REGION.h, "最大");
-                if (maxBtn) {
-                    break;
-                }
-                await sleep(250);
+        for (let attempt = 0; attempt < 5; attempt++) {
+            maxBtn = findText(MAX_BTN_REGION.x, MAX_BTN_REGION.y, MAX_BTN_REGION.w, MAX_BTN_REGION.h, "最大");
+            if (maxBtn) {
+                break;
             }
-            if (!maxBtn) {
-                log.error("未识别到最大按钮");
-                dumpFrame("材料界面-未出现最大");
-                return false;
-            }
+            await sleep(250);
+        }
+        if (!maxBtn) {
+            log.error("未识别到最大按钮");
+            dumpFrame("材料界面-未出现最大");
+            return false;
         }
 
         log.info("点击“最大”");
@@ -571,7 +569,7 @@
 
         const started = await chooseMaterialAndStart(presetName);
         if (!started) {
-            throw new Error("未选择到数量足够的材料，装置未启动");
+            throw new Error("投放矿石失败，装置未启动");
         }
 
         log.info("放置完成");
