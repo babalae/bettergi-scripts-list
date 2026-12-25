@@ -432,12 +432,11 @@
     async function openBackpackAndSelectTrap() {
         keyPress("B");
         await sleep(1000);
-        for (const title of ocrTexts(130, 0, 200, 50)) {
-            if (!title.text.includes("小道")) {
-                log.info("点击小道具栏");
-                click(1060, 40);
-                await sleep(1000);
-            }
+        const titles = ocrTexts(130, 0, 200, 50);
+        if (!titles.some(title => title.text.includes("小道"))) {
+            log.info("点击小道具栏");
+            click(1060, 40);
+            await sleep(1000);
         }
 
         // 找并点击晶蝶诱捕装置
