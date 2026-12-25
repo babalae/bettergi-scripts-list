@@ -443,18 +443,12 @@
     async function openBackpackAndSelectTrap() {
         keyPress("B");
         await sleep(1000);
-        let foundGadgetTab = false;
-        for (let i = 0; i < 20; i++) {
-            const title = ocrTexts(0, 0, 400, 100).map((item) => item.text).join("");
-            if (title.includes("小道具") || title.includes("小道")) {
-                foundGadgetTab = true;
-                break;
+        for (const title of ocrTexts(130, 0, 200, 50)) {
+            if (!title.text.includes("小道")) {
+                log.info("点击小道具栏");
+                click(1060, 40);
+                await sleep(1000);
             }
-            keyPress("E");
-            await sleep(300);
-        }
-        if (!foundGadgetTab) {
-            throw new Error("背包内未找到“小道具”页签");
         }
 
         // 找并点击晶蝶诱捕装置
