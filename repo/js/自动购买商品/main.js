@@ -1177,7 +1177,7 @@ async function initRo() {
                 try {
                     const ro = RecognitionObject.TemplateMatch(file.ReadImageMatSync(imagePath));
                     // 特定商品自定义阈值：默认0.84
-                    const customThresholds = { "小麦": 0.75, "土豆": 0.9, "牛奶": 0.85 };
+                    const customThresholds = { "小麦": 0.75, "土豆": 0.9 };
                     ro.Threshold = customThresholds[foodName] || 0.84;
                     ro.Use3Channels = true;
                     foodROMap[roKey] = ro;
