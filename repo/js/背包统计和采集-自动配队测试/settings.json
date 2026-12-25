@@ -1,0 +1,385 @@
+[
+  {
+    "name": "mode",
+    "type": "select",
+    "label": "采集模式",
+    "options": [
+      "按背包上限采集",
+      "按指定物品采集",
+      "只执行关键词采集"
+    ],
+    "default": "按背包上限采集"
+  },
+  {
+    "type": "separator",
+    "label": "采集范围"
+  },
+  {
+    "label": "按指定物品采集：大类（选中后只跑该大类；不选=按下面的细分项，细分也不选=全部）",
+    "type": "multi-checkbox",
+    "name": "selectByCategory",
+    "options": [
+      "地方特产",
+      "矿物",
+      "食材与炼金",
+      "敌人与魔物"
+    ]
+  },
+  {
+    "label": "地方特产：地区（不选=全部地区）",
+    "type": "multi-checkbox",
+    "name": "selectLocalSpecialtyByCountry",
+    "options": [
+      "蒙德",
+      "璃月",
+      "稻妻",
+      "须弥",
+      "枫丹",
+      "纳塔",
+      "挪德卡莱",
+      "至冬"
+    ]
+  },
+  {
+    "label": "地方特产：具体材料（不选=当前地区全部）",
+    "type": "multi-checkbox",
+    "name": "selectLocalSpecialtyItem",
+    "options": [
+      "嘟嘟莲",
+      "风车菊",
+      "钩钩果",
+      "空羽蛾",
+      "落落莓",
+      "慕风蘑菇",
+      "蒲公英籽",
+      "塞西莉亚花",
+      "小灯草",
+      "绝云椒椒",
+      "琉璃百合",
+      "琉璃袋",
+      "霓裳花",
+      "清水玉",
+      "清心",
+      "石珀",
+      "星螺",
+      "夜泊石",
+      "绯樱绣球",
+      "鬼兜虫",
+      "海灵芝",
+      "晶化骨髓",
+      "鸣草",
+      "珊瑚真珠",
+      "天云草实",
+      "血斛",
+      "幽灯蕈",
+      "赤念果",
+      "悼灵花",
+      "劫波莲",
+      "帕蒂沙兰",
+      "沙脂蛹",
+      "圣金虫",
+      "树王圣体菇",
+      "万相石",
+      "月莲",
+      "苍晶螺",
+      "初露之源",
+      "海露花",
+      "虹彩蔷薇",
+      "湖光铃兰",
+      "柔灯铃",
+      "幽光星星",
+      "子探测单元",
+      "枯叶紫英",
+      "浪沫羽鳃",
+      "琉鳞石",
+      "青蜜莓",
+      "肉龙掌",
+      "微光角菌",
+      "云岩裂叶",
+      "灼灼彩菊",
+      "便携轴承",
+      "冬凌草",
+      "凝月泪滴",
+      "霜盏花",
+      "松珀香",
+      "月落银",
+      "金蕨",
+      "霜仙花",
+      "析晶褶伞",
+      "妖精绿艾",
+      "植绒草"
+    ]
+  },
+  {
+    "label": "矿物：具体材料（不选=全部矿物）",
+    "type": "multi-checkbox",
+    "name": "selectForgingOre",
+    "options": [
+      "铁块",
+      "白铁块",
+      "水晶块",
+      "星银矿石",
+      "紫晶块",
+      "萃凝晶",
+      "虹滴晶",
+      "莉奈娅一条龙"
+    ]
+  },
+  {
+    "label": "食材与炼金：特殊物品（不选=不运行；只跑勾选项）",
+    "type": "multi-checkbox",
+    "name": "selectMiscellaneous",
+    "options": [
+      "晶蝶",
+      "沉玉仙茗",
+      "瓦雷莎家的果园",
+      "纳塔食材一条龙",
+      "提瓦特食材一条龙"
+    ]
+  },
+  {
+    "label": "食材与炼金：具体材料（不选=全部普通食材）",
+    "type": "multi-checkbox",
+    "name": "selectFoodAndAlchemy",
+    "options": [
+      "「冷鲜肉」",
+      "白灵果",
+      "白萝卜",
+      "薄荷",
+      "冰醋栗",
+      "冰雾花花朵",
+      "冰星果",
+      "澄晶实",
+      "电气水晶",
+      "墩墩桃",
+      "发光髓",
+      "风息花",
+      "海草",
+      "寒涌石",
+      "红果果菇",
+      "红甜菜",
+      "胡萝卜",
+      "金鱼草",
+      "堇瓜",
+      "烬芯花",
+      "久雨莲",
+      "颗粒果",
+      "苦种",
+      "莲蓬",
+      "烈焰花花蕊",
+      "笼酸浆",
+      "马尾",
+      "鳗肉",
+      "蘑菇",
+      "茉洁草",
+      "鸟蛋",
+      "螃蟹",
+      "泡泡桔",
+      "毗波耶",
+      "苹果",
+      "奇异的「牙齿」",
+      "禽肉",
+      "青蛙",
+      "鳅鳅宝玉",
+      "日落果",
+      "神秘的肉",
+      "兽肉",
+      "树莓",
+      "松果",
+      "松茸",
+      "宿影花",
+      "甜甜花",
+      "汐藻",
+      "蜥蜴尾巴",
+      "夏槲果",
+      "香辛果",
+      "须弥蔷薇",
+      "雪球花",
+      "幽光萤石",
+      "鱼肉",
+      "枣椰",
+      "竹笋",
+      "烛伞蘑菇"
+    ]
+  },
+  {
+    "type": "separator",
+    "label": "数量上限"
+  },
+  {
+    "name": "collectCap",
+    "type": "input-text",
+    "label": "采集物统一上限（材料类共用一个数量）",
+    "default": "300"
+  },
+  {
+    "name": "star2Cap",
+    "type": "input-text",
+    "label": "二星怪物材料上限",
+    "default": "500"
+  },
+  {
+    "name": "star3Cap",
+    "type": "input-text",
+    "label": "三星怪物材料上限",
+    "default": "400"
+  },
+  {
+    "name": "star4Cap",
+    "type": "input-text",
+    "label": "四星怪物材料上限",
+    "default": "300"
+  },
+  {
+    "type": "separator",
+    "label": "合成台平衡（可选）"
+  },
+  {
+    "name": "alchemyBalance",
+    "type": "checkbox",
+    "label": "合成台平衡：开局扫描后去璃月合成台，把二星怪物材料按 3:1 转三星/四星（防二星 9999 溢出）",
+    "default": false
+  },
+  {
+    "name": "alchemyLowKeep",
+    "type": "input-text",
+    "label": "合成台：二星怪物材料保留数量（超过部分按 3:1 合成三星）",
+    "default": "3000"
+  },
+  {
+    "name": "alchemyMidKeep",
+    "type": "input-text",
+    "label": "合成台：三星怪物材料保留数量（补四星时至少留这么多）",
+    "default": "2000"
+  },
+  {
+    "name": "alchemyHighKeep",
+    "type": "input-text",
+    "label": "合成台：四星怪物材料目标数量（用三星富余补到这里）",
+    "default": "2000"
+  },
+  {
+    "type": "separator",
+    "label": "关键词 / 打怪"
+  },
+  {
+    "name": "keywords",
+    "type": "input-text",
+    "label": "关键词（仅「只执行关键词采集」用，逗号分隔）",
+    "default": "蒲公英,塞西莉亚"
+  },
+  {
+    "name": "includeMonsters",
+    "type": "checkbox",
+    "label": "同时跑打怪路线（上限/关键词用；指定模式大类全不选时也看它）",
+    "default": true
+  },
+  {
+    "type": "separator",
+    "label": "运行时长"
+  },
+  {
+    "name": "runMinutes",
+    "type": "input-text",
+    "label": "本次运行时长（分钟，0=不限）",
+    "default": "60"
+  },
+  {
+    "name": "runUntil",
+    "type": "input-text",
+    "label": "最晚运行到几点（HH:mm，留空=不限）",
+    "default": ""
+  },
+  {
+    "type": "separator",
+    "label": "高级（一般不用动）"
+  },
+  {
+    "name": "forceRun",
+    "type": "checkbox",
+    "label": "高级：忽略刷新CD（强制跑）",
+    "default": false
+  },
+  {
+    "name": "clearCD",
+    "type": "checkbox",
+    "label": "高级：清空路线CD记录（本次全部重跑）",
+    "default": false
+  },
+  {
+    "type": "separator",
+    "label": "自动配队"
+  },
+  {
+    "name": "autoParty",
+    "type": "checkbox",
+    "label": "自动配队：只保留一个固定队伍，按路线需要的角色在这个队伍里换人",
+    "default": true
+  },
+  {
+    "name": "basePartyName",
+    "type": "input-text",
+    "label": "固定队伍名称（必填）：采集路线都在这一个队伍里换角色。要和游戏里的队伍名一字不差",
+    "default": ""
+  },
+  {
+    "name": "roleStrict",
+    "type": "checkbox",
+    "label": "严格角色要求：路线要的角色换不到就跳过这条路；同一材料的路线都换不到时跳过材料并发通知",
+    "default": true
+  },
+  {
+    "name": "combatPartyName",
+    "type": "input-text",
+    "label": "打怪队伍名称（必填）：敌人与魔物 路线切到这个队伍，留空则整条跳过、不自动配队。名字要和游戏里的队伍名一字不差",
+    "default": ""
+  },
+  {
+    "name": "walkFirst",
+    "type": "checkbox",
+    "label": "1 号位固定保命位：1 号位只更换不换下，固定放血厚/能扛的角色（迪希雅、钟离、心海…），材料角色在 2~4 号位换（推荐开启）",
+    "default": true
+  },
+  {
+    "name": "refreshCharacters",
+    "type": "checkbox",
+    "label": "重新识别角色：勾一次，本次运行重新扫一遍角色页（ESC → 角色），扫完自动取消（平时不用勾）",
+    "default": false
+  },
+  {
+    "type": "separator",
+    "label": "拾取与报告"
+  },
+  {
+    "name": "pickupMode",
+    "type": "select",
+    "label": "拾取方式",
+    "options": [
+      "模板匹配拾取（自己按F）",
+      "不拾取（只跑图）"
+    ],
+    "default": "模板匹配拾取（自己按F）"
+  },
+  {
+    "name": "fullReport",
+    "type": "checkbox",
+    "label": "扫描后生成背包清单 txt",
+    "default": true
+  },
+  {
+    "name": "perMaterialStats",
+    "type": "checkbox",
+    "label": "每收集完一种材料：扫背包并通知（慢，但能看到每种材料的预计/实际数量和用时）",
+    "default": true
+  },
+  {
+    "type": "separator",
+    "label": "通知"
+  },
+  {
+    "name": "notify",
+    "type": "checkbox",
+    "label": "开启通知（开始/结束）",
+    "default": true
+  }
+]
