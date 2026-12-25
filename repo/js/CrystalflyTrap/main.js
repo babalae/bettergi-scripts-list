@@ -39,7 +39,8 @@
         { x: 240, y: 940 },
         { x: 1680, y: 940 },
         { x: 240, y: 300 },
-        { x: 1680, y: 300 }
+        { x: 1680, y: 300 },
+        { x: 960, y: 1000 }
     ];
 
     // 右下角「部署 / 取消布置 / 启动」按钮的 OCR 区域
@@ -379,21 +380,11 @@
             click(point.x, point.y);
             await sleep(900);
             const still = ocrTexts(REWARD_REGION.x, REWARD_REGION.y, REWARD_REGION.w, REWARD_REGION.h);
-            if (!hasAnyKeyword(still, ["点击空白", "晶核"])) {
+            if (!hasAnyKeyword(still, REWARD_KEYWORDS)) {
                 log.info("奖励界面已关闭");
                 return true;
             }
         }
-
-        // 兜底再点一次屏幕下方空白处
-        click(960, 1000);
-        await sleep(900);
-        const still = ocrTexts(REWARD_REGION.x, REWARD_REGION.y, REWARD_REGION.w, REWARD_REGION.h);
-        if (!hasAnyKeyword(still, ["点击空白"])) {
-            log.info("奖励界面已关闭");
-            return true;
-        }
-        log.warn("奖励界面可能仍未关闭，请人工确认");
         return false;
     }
 
@@ -533,14 +524,13 @@
 
         // 情况三：收获奖励弹窗（获得 / 15 / 晶核 / 点击空白区域继续）
         if (rewardList) {
-            const closed = await closeRewardPopup(rewardList);
-            if (closed) {
-                log.info("收取成功");
-                // 装置不回收、留在原地：先消耗掉一次性自动预选；
-                // 之后由外面的 redeployAfterHarvest 直接按「启动」流程重新投放材料
-                await consumeAutoPreselect();
-                return "collected";
+            if (!await closeRewardPopup(rewardList)) {
+                log.error("奖励弹窗关闭失败，停止重新投放矿石，请手动关闭弹窗");
+                return "failed";
             }
+            log.info("收取成功");
+            await consumeAutoPreselect();
+            return "collected";
         }
 
         // 没抓到明确提示（提示消失太快等）：按正常结束处理，不报错
