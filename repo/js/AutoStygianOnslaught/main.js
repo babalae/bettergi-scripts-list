@@ -142,7 +142,7 @@ async function ocrTimeWithVerify(ocrFn, label) {
 function wipOcrCheckText(roi1080, keywords, label, isDebug, returnSegments) {
     let ra = null;
     try {
-        const s = genshin.scaleTo1080PRatio;
+        const s = 1; // captureGameRegion() 返回的截图已是 1080P，再乘 scaleTo1080PRatio 会让 2K/4K 下 ROI 越界
         const x = Math.round(roi1080[0] * s);
         const y = Math.round(roi1080[1] * s);
         const w = Math.round(roi1080[2] * s);
@@ -1070,7 +1070,7 @@ function wipOcrCheckText(roi1080, keywords, label, isDebug, returnSegments) {
     // 新版寻路：通过活动入口进入幽境危战（失败时返回false，回退到pathingScript）
     async function navigateViaActivity(isDebug) {
         log.info("[新版寻路] 开始通过活动入口进入幽境危战");
-        const s = genshin.scaleTo1080PRatio;
+        const s = 1; // captureGameRegion() 返回的截图已是 1080P，再乘 scaleTo1080PRatio 会让 2K/4K 下 ROI 越界
         
         try {
             // 返回主界面
