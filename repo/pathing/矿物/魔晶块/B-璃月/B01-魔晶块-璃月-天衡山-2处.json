@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1794532454087,
+    "last_modified_time": 1796728969392,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "B01-魔晶块-璃月-天衡山-2处",
@@ -32,7 +32,16 @@
       "action": "",
       "action_params": "",
       "id": 2,
-      "locked": false,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 540.4248,
+      "y": -611.9551
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "locked": true,
       "move_mode": "dash",
       "type": "path",
       "x": 556.02,
@@ -41,7 +50,7 @@
     {
       "action": "mining",
       "action_params": "",
-      "id": 3,
+      "id": 4,
       "locked": false,
       "move_mode": "walk",
       "type": "target",
@@ -51,7 +60,7 @@
     {
       "action": "mining",
       "action_params": "",
-      "id": 4,
+      "id": 5,
       "locked": false,
       "move_mode": "walk",
       "type": "target",
@@ -61,7 +70,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 5,
+      "id": 6,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -71,7 +80,7 @@
     {
       "action": "mining",
       "action_params": "",
-      "id": 6,
+      "id": 7,
       "locked": false,
       "move_mode": "walk",
       "type": "path",
@@ -81,7 +90,8 @@
     {
       "action": "",
       "action_params": "",
-      "id": 7,
+      "id": 8,
+      "locked": false,
       "move_mode": "dash",
       "type": "path",
       "x": 576.209,
@@ -90,8 +100,8 @@
     {
       "action": "mining",
       "action_params": "",
-      "id": 8,
-      "locked": true,
+      "id": 9,
+      "locked": false,
       "move_mode": "walk",
       "type": "target",
       "x": 577.04,
@@ -100,7 +110,7 @@
     {
       "action": "mining",
       "action_params": "",
-      "id": 9,
+      "id": 10,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -110,7 +120,7 @@
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 10,
+      "id": 11,
       "locked": false,
       "move_mode": "dash",
       "type": "orientation",
