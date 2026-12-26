@@ -1,0 +1,18 @@
+{
+  "manifest_version": 1,
+  "name": "按怪物与刷新时间管理打怪路线",
+  "version": "1.3.2",
+  "bgi_version": "0.68.0",
+  "description": "支持在可搜索面板中快速选择怪物，从已安装路线与完整脚本仓库的锄地路线中筛选打怪路线，并按 UID 记录完成情况和自动冷却。\n队伍、战斗策略与拾取设置完全沿用当前 BetterGI 配置组。",
+  "authors": [
+    {
+      "name": "Crafymeun",
+      "links": "https://github.com/Crafymeun"
+    }
+  ],
+  "settings_ui": "settings.json",
+  "main": "main.js",
+  "saved_files": [
+    "records/"
+  ]
+}
