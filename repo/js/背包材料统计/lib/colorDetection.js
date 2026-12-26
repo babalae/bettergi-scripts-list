@@ -1,78 +1,205 @@
 const COLOR_TOLERANCE = 20;
 const PIXEL_SAMPLE_RADIUS = 2;
 const STD_TOLERANCE = 20;
+const AVG_TOLERANCE = 30;
 const OUTLIER_THRESHOLD = 1.5;
 const POSITION_TOLERANCE = 200;
 
-function compareColorTolerance(pixel1, pixel2, tolerance) {
-    const bDiff = Math.abs(pixel1.Item0 - pixel2.Item0);
-    const gDiff = Math.abs(pixel1.Item1 - pixel2.Item1);
-    const rDiff = Math.abs(pixel1.Item2 - pixel2.Item2);
-    return bDiff <= tolerance && gDiff <= tolerance && rDiff <= tolerance;
+// 3×3 分块颜色比对：每块取均值，逐块比最大通道差
+const BLOCK_N = 3;              // 分块数
+const BLOCK_MEAN_TOLERANCE = 20; // 9 块"最大通道差"的平均上限（实机：自身≤15，异色≥23）
+const BLOCK_MAX_TOLERANCE = 32;  // 单块最差上限（实机：自身≤21，异色≥40）
+
+// 取 Scalar 的第 i 个分量（不同绑定下字段名可能是 ItemN / ValN / 下标）
+function scalarComponent(s, i) {
+    if (!s) return null;
+    const keys = ["Item" + i, "Val" + i, "V" + i, i];
+    for (const k of keys) {
+        try {
+            const v = s[k];
+            if (typeof v === "number" && isFinite(v)) return v;
+        } catch (e) { }
+    }
+    return null;
+}
+
+// 取 mat 内 (x0,y0) 起 w×h 区域的 n×n 分块 BGR 均值
+function getBlockMeans(mat, x0, y0, w, h, n = BLOCK_N) {
+    const Cv = OpenCvSharp.OpenCvSharp;
+    const bw = Math.floor(w / n);
+    const bh = Math.floor(h / n);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            let sub = null;
+            try {
+                sub = new Cv.Mat(mat, new Cv.Rect(x0 + j * bw, y0 + i * bh, bw, bh));
+                const m = Cv.Cv2.Mean(sub);
+                const b = scalarComponent(m, 0);
+                const g = scalarComponent(m, 1);
+                const r = scalarComponent(m, 2);
+                if (b === null || g === null || r === null) return null;
+                out.push([b, g, r]);
+            } catch (e) {
+                return null;
+            } finally {
+                if (sub) { try { sub.Dispose(); } catch (e) { } }
+            }
+        }
+    }
+    return out;
+}
+
+// 快速块均值：一次 Resize(INTER_AREA) 把区域缩成 n×n，等于各块像素均值，再读 n×n 个点
+// 替代 9 次 Mat 子区分配 + Cv2.Mean，省掉大部分原生调用开销
+function getBlockMeansResize(mat, x0, y0, w, h, n = BLOCK_N) {
+    const Cv = OpenCvSharp.OpenCvSharp;
+    let rectMat = null, dst = null;
+    try {
+        let src = mat;
+        if (!(x0 === 0 && y0 === 0 && w === mat.cols && h === mat.rows)) {
+            rectMat = new Cv.Mat(mat, new Cv.Rect(x0, y0, w, h));
+            src = rectMat;
+        }
+        dst = new Cv.Mat();
+        Cv.Cv2.Resize(src, dst, new Cv.Size(n, n), 0, 0, Cv.InterpolationFlags.Area);
+        let ch = 3;
+        try { ch = dst.Channels(); } catch (e) { ch = 3; }
+        const out = [];
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                if (ch >= 4) {
+                    const p = dst.Get(Cv.Vec4b, i, j);
+                    out.push([p.Item0, p.Item1, p.Item2]);
+                } else {
+                    const p = dst.Get(Cv.Vec3b, i, j);
+                    out.push([p.Item0, p.Item1, p.Item2]);
+                }
+            }
+        }
+        return out;
+    } catch (e) {
+        return null;
+    } finally {
+        if (rectMat) { try { rectMat.Dispose(); } catch (e) { } }
+        if (dst) { try { dst.Dispose(); } catch (e) { } }
+    }
 }
 
 function compareColor(templateMat, cachedFrame, result, detectRange = null) {
     const regionMat = cachedFrame.SrcMat;
-    
-    if (!detectRange) {
-        detectRange = {
-            x: 0,
-            y: 0,
-            width: regionMat.cols,
-            height: regionMat.rows
-        };
+    const tw = templateMat.cols;
+    const th = templateMat.rows;
+    const x0 = Math.round(result.x + (result.width - tw) / 2);
+    const y0 = Math.round(result.y + (result.height - th) / 2);
+
+    if (x0 < 0 || y0 < 0 || x0 + tw > regionMat.cols || y0 + th > regionMat.rows) {
+        return { isMatch: true, avgDiff: { b: 0, g: 0, r: 0 }, stdDiff: { b: 0, g: 0, r: 0 }, blockMean: 0, maxBlock: 0, skipped: true };
     }
-    
-    const resultCenterX = Math.floor(result.x + result.width / 2);
-    const resultCenterY = Math.floor(result.y + result.height / 2);
-    
-    const templateSize = Math.min(templateMat.cols, templateMat.rows);
-    const radius = Math.min(PIXEL_SAMPLE_RADIUS, Math.floor(templateSize / 2) - 1);
-    
-    const { bestPosition } = getBestRegionPosition(
-        templateMat, 
-        regionMat, 
-        resultCenterX, 
-        resultCenterY, 
-        radius,
-        detectRange
-    );
-    
-    const templateCenterX = Math.floor(templateMat.cols / 2);
-    const templateCenterY = Math.floor(templateMat.rows / 2);
-    
-    const { templatePixels, regionPixels, matchedPixels } = getMatchedPixelsAroundCenter(
-        templateMat, templateCenterX, templateCenterY,
-        regionMat, bestPosition.x, bestPosition.y,
-        radius, COLOR_TOLERANCE
-    );
-    
-    const matchedTemplatePixels = matchedPixels.map(p => p.template);
-    const matchedRegionPixels = matchedPixels.map(p => p.region);
-    
-    const templateDist = analyzeColorDistribution(matchedTemplatePixels);
-    const regionDist = analyzeColorDistribution(matchedRegionPixels);
-    
-    const matchedCount = matchedPixels.length;
-    const totalCount = templatePixels.length;
-    
-    const bDiff = Math.abs(templateDist.avg.Item0 - regionDist.avg.Item0);
-    const gDiff = Math.abs(templateDist.avg.Item1 - regionDist.avg.Item1);
-    const rDiff = Math.abs(templateDist.avg.Item2 - regionDist.avg.Item2);
-    
-    const stdBDiff = Math.abs(templateDist.std.Item0 - regionDist.std.Item0);
-    const stdGDiff = Math.abs(templateDist.std.Item1 - regionDist.std.Item1);
-    const stdRDiff = Math.abs(templateDist.std.Item2 - regionDist.std.Item2);
-    
-    const isMatch = stdBDiff <= STD_TOLERANCE && stdGDiff <= STD_TOLERANCE && stdRDiff <= STD_TOLERANCE;
-    
+
+    let tBlocks = getBlockMeansResize(templateMat, 0, 0, tw, th);
+    if (!tBlocks) tBlocks = getBlockMeans(templateMat, 0, 0, tw, th);
+    let rBlocks = getBlockMeansResize(regionMat, x0, y0, tw, th);
+    if (!rBlocks) rBlocks = getBlockMeans(regionMat, x0, y0, tw, th);
+    if (!tBlocks || !rBlocks || tBlocks.length !== rBlocks.length || tBlocks.length === 0) {
+        return { isMatch: true, avgDiff: { b: 0, g: 0, r: 0 }, stdDiff: { b: 0, g: 0, r: 0 }, blockMean: 0, maxBlock: 0, skipped: true };
+    }
+
+    let sumB = 0, sumG = 0, sumR = 0, sumMax = 0, maxBlock = 0;
+    for (let i = 0; i < tBlocks.length; i++) {
+        const dB = Math.abs(tBlocks[i][0] - rBlocks[i][0]);
+        const dG = Math.abs(tBlocks[i][1] - rBlocks[i][1]);
+        const dR = Math.abs(tBlocks[i][2] - rBlocks[i][2]);
+        sumB += dB; sumG += dG; sumR += dR;
+        const m = Math.max(dB, dG, dR);
+        sumMax += m;
+        if (m > maxBlock) maxBlock = m;
+    }
+    const n = tBlocks.length;
+    const blockMean = sumMax / n;
+
+    if (!isFinite(blockMean) || !isFinite(maxBlock)) {
+        return { isMatch: true, avgDiff: { b: 0, g: 0, r: 0 }, stdDiff: { b: 0, g: 0, r: 0 }, blockMean: 0, maxBlock: 0, skipped: true };
+    }
+
+    const isMatch = blockMean <= BLOCK_MEAN_TOLERANCE && maxBlock <= BLOCK_MAX_TOLERANCE;
+
     return {
         isMatch: isMatch,
-        avgDiff: { b: bDiff, g: gDiff, r: rDiff },
-        stdDiff: { b: stdBDiff, g: stdGDiff, r: stdRDiff },
-        matchedCount: matchedCount,
-        totalCount: totalCount
+        avgDiff: { b: sumB / n, g: sumG / n, r: sumR / n },
+        stdDiff: { b: 0, g: 0, r: 0 },
+        blockMean: blockMean,
+        maxBlock: maxBlock,
+        matchedCount: n,
+        totalCount: n
     };
+}
+
+// 3×3 块均值色差：各块取最大通道差再求平均（与 compareColor 的 blockMean 同口径）
+// 用于模板匹配前的颜色粗筛（只剪枝不判死）
+function blockColorMeanDiff(tBlocks, rBlocks) {
+    if (!tBlocks || !rBlocks || tBlocks.length !== rBlocks.length || tBlocks.length === 0) return null;
+    let sum = 0;
+    for (let i = 0; i < tBlocks.length; i++) {
+        const dB = Math.abs(tBlocks[i][0] - rBlocks[i][0]);
+        const dG = Math.abs(tBlocks[i][1] - rBlocks[i][1]);
+        const dR = Math.abs(tBlocks[i][2] - rBlocks[i][2]);
+        sum += Math.max(dB, dG, dR);
+    }
+    const mean = sum / tBlocks.length;
+    return isFinite(mean) ? mean : null;
+}
+
+// 颜色占比：色相分布直方图（只统计亮部且有一定饱和度的像素，按饱和度加权，对整体明暗不敏感）
+// 用于同格多候选冲突时挑“颜色最像”的模板；实测老旧↔制式 L1 距离 0.56
+const HUE_HIST_BINS = 12;
+function getHueHist(mat, x0, y0, w, h, step = 2) {
+    if (!mat || w < 8 || h < 8) return null;
+    const Cv = OpenCvSharp.OpenCvSharp;
+    let ch = 3;
+    try { ch = mat.Channels(); } catch (e) { ch = 3; }
+    const useAlpha = ch >= 4;
+    const hist = new Array(HUE_HIST_BINS).fill(0);
+    let total = 0;
+    const xs = Math.max(0, x0), ys = Math.max(0, y0);
+    const xe = Math.min(mat.cols, x0 + w), ye = Math.min(mat.rows, y0 + h);
+    for (let y = ys; y < ye; y += step) {
+        for (let x = xs; x < xe; x += step) {
+            let b, g, r, a = 255;
+            try {
+                if (useAlpha) {
+                    const p = mat.Get(Cv.Vec4b, y, x);
+                    b = p.Item0; g = p.Item1; r = p.Item2; a = p.Item3;
+                } else {
+                    const p = mat.Get(Cv.Vec3b, y, x);
+                    b = p.Item0; g = p.Item1; r = p.Item2;
+                }
+            } catch (e) { continue; }
+            if (useAlpha && a < 128) continue;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            const sat = mx - mn;
+            if (lum < 70 || sat < 6) continue;
+            let hue;
+            if (mx === r) hue = ((g - b) / sat) * 60;
+            else if (mx === g) hue = ((b - r) / sat + 2) * 60;
+            else hue = ((r - g) / sat + 4) * 60;
+            if (hue < 0) hue += 360;
+            const bin = Math.min(HUE_HIST_BINS - 1, Math.floor(hue / (360 / HUE_HIST_BINS)));
+            hist[bin] += sat;
+            total += sat;
+        }
+    }
+    if (total <= 0) return null;
+    for (let i = 0; i < HUE_HIST_BINS; i++) hist[i] /= total;
+    return hist;
+}
+
+function hueHistDistance(a, b) {
+    if (!a || !b || a.length !== b.length) return null;
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
+    return d;
 }
 
 function getPixelsAroundCenter(mat, centerX, centerY, radius) {

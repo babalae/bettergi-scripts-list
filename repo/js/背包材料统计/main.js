@@ -1846,7 +1846,8 @@ ${Object.entries(totalDifferences).map(([name, diff]) => `  ${name}: +${diff}个
       hasCategory: false,
       hasPathing: pathingMode.hasPathing, 
       onlyPathing: pathingMode.hasPathing,
-      onlyCategory: false
+      onlyCategory: false,
+      alchemyBalance: pathingMode.alchemyBalance
     };
     
     if (debugLog) log.info(`${CONSTANTS.LOG_MODULES.MAIN}[优先级4-任务2] pathingPathingMode: ${JSON.stringify(pathingPathingMode)}`);
