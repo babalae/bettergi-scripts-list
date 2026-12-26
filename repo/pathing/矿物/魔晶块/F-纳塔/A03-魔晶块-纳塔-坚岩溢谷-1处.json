@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1783089587538,
+    "last_modified_time": 1796731319052,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "A03-魔晶块-纳塔-坚岩溢谷-1处",
@@ -37,13 +37,13 @@
       "y": -1527.9014
     },
     {
-      "action": "stop_flying",
+      "action": "",
       "action_params": "",
       "id": 3,
       "move_mode": "fly",
       "type": "path",
-      "x": 8069.8467,
-      "y": -1495.3633
+      "x": 8077.9922,
+      "y": -1488.3672
     },
     {
       "action": "mining",
@@ -62,11 +62,20 @@
       "type": "path",
       "x": 8079.9805,
       "y": -1478.1055
+    },  
+  {
+      "action": "mining",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8079.9805,
+      "y": -1478.1055
     },
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 6,
+      "id": 7,
       "move_mode": "walk",
       "type": "path",
       "x": 8079.9805,
