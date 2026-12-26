@@ -1,0 +1,67 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "https://github.com/this-Fish",
+        "name": "蜜柑魚"
+      }
+    ],
+    "bgi_version": "0.52.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797695073620,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "05-澄晶实-溶水域地下一-2个",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 8664.17,
+      "y": -2742.94
+    },
+    {
+      "action": "combat_script",
+      "action_params": "w(0.2)",
+      "id": 2,
+      "move_mode": "run",
+      "type": "orientation",
+      "x": 8679.7676,
+      "y": -2744.2881
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": 8679.7676,
+      "y": -2744.2881
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8683.8135,
+      "y": -2766.3154
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 s(0.1);",
+      "id": 5,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8682.7607,
+      "y": -2769.7441
+    }
+  ]
+}

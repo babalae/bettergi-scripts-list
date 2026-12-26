@@ -1,0 +1,19 @@
+{
+  "manifest_version": 1,
+  "name": "晶蝶诱捕装置",
+  "version": "3.0",
+  "bgi_version": "0.67.0",
+  "description": "自动放置和收集晶蝶诱捕装置。\n\n----------使用说明----------\n●本版在 BetterGI 0.67.0 / 原神 7.2 下测试。\n●请确保背包内有「晶蝶诱捕装置」，并准备至少 30 个可消耗矿石。\n●晶蝶诱捕装置放在枫丹冒险家协会锚点。\n●可设置消耗的矿石，选「自动选择」时自动识别数量 ≥30 且最多的矿石。",
+  "authors": [
+    {
+      "name": "ddaodan",
+      "links": "https://github.com/ddaodan"
+    },
+    {
+      "name": "HOHOsir",
+      "links": "https://github.com/HOHOsir"
+    }
+  ],
+  "settings_ui": "settings.json",
+  "main": "main.js"
+}

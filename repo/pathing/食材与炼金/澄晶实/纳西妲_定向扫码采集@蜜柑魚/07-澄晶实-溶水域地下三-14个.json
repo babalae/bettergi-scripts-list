@@ -1,0 +1,391 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "https://github.com/this-Fish",
+        "name": "蜜柑魚"
+      }
+    ],
+    "bgi_version": "0.52.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797695489088,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "07-澄晶实-溶水域地下三-14个",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 8664.17,
+      "y": -2742.93
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "run",
+      "type": "path",
+      "x": 8654.8057,
+      "y": -2730.416
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 a(0.1);",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": 8652.4023,
+      "y": -2725.3896
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 8653.9268,
+      "y": -2721.2383
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8626.332,
+      "y": -2698.0176
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keypress(T)",
+      "id": 6,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8592.8906,
+      "y": -2703.8779
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keypress(T)",
+      "id": 7,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 8584.0938,
+      "y": -2711.4082
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keypress(T)",
+      "id": 8,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 8594.2803,
+      "y": -2707.6025
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 9,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8584.5684,
+      "y": -2706.6387
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keydown(Q),wait(1.3),keyup(Q),wait(0.1),attack,wait(1)",
+      "id": 10,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 8593.9326,
+      "y": -2702.8945
+    },
+    {
+      "action": "combat_script",
+      "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
+      "id": 11,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8604.5898,
+      "y": -2703.5576
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
+      "id": 12,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 8602.0225,
+      "y": -2729.8652
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.75),click(middle),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T),moveby(1200,0),keypress(T),wait(0.65),keypress(T);",
+      "id": 13,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8597.2686,
+      "y": -2703.041
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 14,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8580.9287,
+      "y": -2713.4102
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 15,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8569.41,
+      "y": -2723.58
+    },
+    {
+      "action": "combat_script",
+      "action_params": "keydown(Q),wait(1.25),keyup(Q),wait(0.1),attack,wait(1)",
+      "id": 16,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8557.06,
+      "y": -2709.97
+    },
+    {
+      "action": "combat_script",
+      "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
+      "id": 17,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8552.2861,
+      "y": -2710.9736
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 w(0.3),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
+      "id": 18,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 8560.1982,
+      "y": -2717.9648
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 19,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8557.12,
+      "y": -2723.54
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 20,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8559.13,
+      "y": -2741.22
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 21,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8569.03,
+      "y": -2748.01
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 22,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 8565.29,
+      "y": -2753.62
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 23,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8566.1514,
+      "y": -2753.5586
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
+      "id": 24,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 8571.6113,
+      "y": -2751.8594
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 25,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 8564.56,
+      "y": -2747.84
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 26,
+      "move_mode": "run",
+      "type": "path",
+      "x": 8557.52,
+      "y": -2741.95
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 27,
+      "move_mode": "run",
+      "type": "path",
+      "x": 8537.06,
+      "y": -2741.11
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 28,
+      "move_mode": "fly",
+      "type": "target",
+      "x": 8532.1582,
+      "y": -2747.3877
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e;迪希雅 s(0.3);",
+      "id": 29,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 8532.1064,
+      "y": -2747.4697
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 30,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 8536.0098,
+      "y": -2736.334
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 31,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8529.16,
+      "y": -2736.03
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 32,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8520.11,
+      "y": -2748.22
+    },
+    {
+      "action": "combat_script",
+      "action_params": ";白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
+      "id": 33,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8523.54,
+      "y": -2761.8125
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 34,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8523.54,
+      "y": -2761.8125
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-300,00),wait(0.3),moveby(600,00),wait(0.3),moveby(-300,00),wait(0.3),moveby(0,-500),wait(0.3),moveby(0,1000),wait(0.3),keyup(e);迪希雅 s(0.1),click(middle);",
+      "id": 35,
+      "move_mode": "dash",
+      "type": "orientation",
+      "x": 8531.3066,
+      "y": -2761.9795
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 36,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8520.45,
+      "y": -2743.44
+    },
+    {
+      "action": "combat_script",
+      "action_params": ";白术 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2);蓝砚 wait(0.3),e,wait(0.2),e,wait(0.2),e,wait(0.2),attack,wait(0.2);",
+      "id": 37,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8516.35,
+      "y": -2733.72
+    },
+    {
+      "action": "",
+      "action_params": ";迪希雅 w(0.01),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
+      "id": 38,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8503.86,
+      "y": -2723.41
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 e,wait(0.2),keypress(e);迪希雅 s(0.1);",
+      "id": 39,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8502.0381,
+      "y": -2718.1191
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 40,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8503.86,
+      "y": -2723.41
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 41,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 8582.2803,
+      "y": -2674.959
+    }
+  ]
+}

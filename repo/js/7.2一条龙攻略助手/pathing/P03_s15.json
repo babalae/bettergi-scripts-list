@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.66.2",
+    "description": "P03 第15段（自整P路线切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634121,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P03_s15",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "jump",
+      "point_ext_params": {
+        "description": "【贪玩的霜精#130177】\n在此处岔路口凝造【方块】/【简易暖源】，或手动击碎移动的【雪球】送回。 [P03-15]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3967.6775,
+      "y": 10114.3935
+    }
+  ]
+}
