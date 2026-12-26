@@ -1670,6 +1670,8 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
 
     // 如果没有传入pathingMode，使用全局变量（向后兼容）
     const mode = pathingMode || globalThis.pathingMode;
+    // onlyPathing 只有一个分类时，目标材料少且稀疏：探第八列/前位后位经常 0 命中还要整页扫，直接每页整页扫更快
+    const directFullScan = !!(mode && mode.onlyPathing && scanCats.length === 1);
 
     const currentType = materialTypeMap[materialsCategory];
     const currentPriority = Math.min(...scanCats.map(c => materialPriority[c]));
@@ -1893,11 +1895,13 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
 
         // 探路复用：上一页第八列4行全是本分类时，本页必然仍在本段内，跳过探路直接整页扫
         // 例外：滑条已到底=最后一页滚不满，格位偏移会跳变，不能沿用旧 dy → 强制重新探路拿真实 Y
-        const skipProbe = probeReuseAllTarget && hasStartedFullColumnScan && !sliderAtBottom;
-        if (probeReuseAllTarget && hasStartedFullColumnScan && sliderAtBottom) {
+        const skipProbe = !directFullScan && probeReuseAllTarget && hasStartedFullColumnScan && !sliderAtBottom;
+        if (!directFullScan && probeReuseAllTarget && hasStartedFullColumnScan && sliderAtBottom) {
             log.info(`滑条已到底：最后一页滚不满，取消跳过探路，重新探第八列取真实 Y`);
         }
-        if (skipProbe) {
+        if (directFullScan) {
+            foundPriorityMaterial = true;
+        } else if (skipProbe) {
             log.info(`上一页第八列4行全是本分类，跳过探路直接整页扫描`);
             foundPriorityMaterial = true;
         } else if (scroll === 0 && skipLowerCheck) {
@@ -1947,8 +1951,18 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
             }
 
             // 已进入全列扫描后，追加同页签后位材料命中，用于判断是否已翻过目标段（提前结束）
+            // 只需要紧挨着目标段的第一个后位分类作为“翻过目标段”的标记，不重复探后面所有分类
             if (hasStartedFullColumnScan) {
-                const higherPriorityMaterials = currentTypeMaterials.filter(c => materialPriority[c] > currentPriority);
+                let higherPriorityMaterials = currentTypeMaterials.filter(c => materialPriority[c] > currentPriority);
+                if (targetSegment) {
+                    higherPriorityMaterials = higherPriorityMaterials
+                        .filter(c => {
+                            const s = getSegment(c);
+                            return s && s.block === targetSegment.block && s.startRow > targetSegment.endRow;
+                        })
+                        .sort((a, b) => getSegment(a).startRow - getSegment(b).startRow)
+                        .slice(0, 1);
+                }
                 for (const category of higherPriorityMaterials) {
                     const categoryMaterials = priorityMaterialNames
                         .filter(({ name, category: cat }) => cat === category && !recognizedMaterials.has(name) && (orderFloor <= 0 || lookupMaterialRow(name) < 0 || lookupMaterialRow(name) >= orderFloor))
