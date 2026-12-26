@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "name": "小地图追踪",
+  "version": "1.0.2",
+  "description": "小地图连续追踪 1.0.0：读取 assets/ 下的 BGI 路径追踪脚本（positions 格式），在大地图上沿路线折线按固定间距铺满自定义「!」标记（最后一个路径点不建标），小地图多图标线性回归同时估计角色位置 P 与建标比例 ρ，纯黑地图可用、导航不依赖 getPositionFromMap；链标沿切线法线横向侧偏避开角色箭头，自适应小地图放大比例（主城约 3 倍），预测丢失/残差大时全局重定位防串号。路径执行照 BGI PathExecutor：MoveTo（<4 单位，站定对准后按住 W 边走边比例转向）、MoveCloseTo（每步对准 ≤2° 再点按 W，最多 25 步）、move_mode walk/run/dash/fly/jump/climb（右下角 Space/X 图标判断移动状态）、action log_output/stop_flying/fight/combat_script/up_down_grab_leaf、TrapEscaper 卡死脱困、大偏角兜底；仅支持 1920×1080。OCR 模式末段直行 + OCR stopKeyword（默认「七天神像」），未命中就近用绕圈法（相对朝向 A/W/D/S 方形螺旋慢速扫掠 + 持续 OCR），仍未命中则清理链标并报未成功；命中后可选按 F（options.pressFOnStop）。可选前置流程 options.preSteps：teleportToAnchor（按路线首点从内置 819 点锚点表选最近传送锚点/七天神像/秘境并纯 UI 传送，含像素反馈精修、小步慢拖、拖动起点避让地图图标、秘境双模板）、deleteAllPins、forceFixedFacing。路线到达后自动开大地图用游戏「批量删除」清空全部自定义标记。自动传送锚点（preSteps.teleportToAnchor）为测试功能，依赖固定 UI 坐标/OCR/模板匹配，可靠性不是特别高，可关闭不用、改用键鼠脚本等方式自行选择锚点。注意：单次追踪距离不宜过长——建标时不拖动大地图，链标覆盖范围受当前地图画面限制，长路线请分段。",
+  "authors": [
+    {
+      "name": "柒叶子",
+      "link": "https://github.com/5117600049"
+    }
+  ],
+  "main": "main.js"
+}
