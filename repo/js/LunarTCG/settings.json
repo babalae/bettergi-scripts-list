@@ -1,0 +1,48 @@
+[
+  {
+    "name": "mode",
+    "type": "select",
+    "label": "启动方式",
+    "options": [
+      "起手接管",
+      "等待开局",
+      "仅前往猫尾酒馆",
+      "酒馆挑战"
+    ],
+    "default": "等待开局"
+  },
+  {
+    "name": "checkOnly",
+    "type": "checkbox",
+    "label": "只检查起手画面或小王子，不操作游戏",
+    "default": false
+  },
+  {
+    "name": "protect",
+    "type": "checkbox",
+    "label": "尽量减少角色倒下次数",
+    "default": false
+  },
+  {
+    "name": "opponent",
+    "type": "input-text",
+    "label": "仅酒馆挑战使用的对手名称",
+    "default": "深渊咏者"
+  },
+  {
+    "name": "difficulty",
+    "type": "select",
+    "label": "酒馆挑战难度",
+    "options": [
+      "友好对局",
+      "认真胜负"
+    ],
+    "default": "友好对局"
+  },
+  {
+    "name": "travel",
+    "type": "checkbox",
+    "label": "酒馆挑战前自动传送到猫尾酒馆（实验）",
+    "default": false
+  }
+]
