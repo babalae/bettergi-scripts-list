@@ -2264,7 +2264,7 @@ async function dumper(pathFilePath, map_name) {
         // 遍历 positions 数组
         for (const pos of positions) {
             // 检查 action_params 是否包含 keypress(T)
-            if (pos.action_params && pos.action_params.includes('keypress(T)')) {
+            if (/keypress\s*\(\s*t\s*\)/i.test(pos.action_params)) {
                 disableDumper = true;
             }
 
