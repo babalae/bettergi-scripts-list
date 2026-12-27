@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "冰皇星超导-三核丝滑循环",
+    "author": "DeepSeek Harness",
+    "description": "安娜丝塔夏主C + 奥黛塔 + 达妮卡的三核循环；第四位不参与操作。开场达妮卡E→奥黛塔EE→达妮卡登场Q→安娜丝塔夏长E接Q、5A、3次特殊E、5A收尾并补少量普攻；之后按 安娜丝塔夏连段→奥黛塔EE→达妮卡登场Q 循环。",
+    "config": {
+      "gameVersion": "7.3",
+      "bettergiVersion": "0.68.0+",
+      "team": "安娜丝塔夏、奥黛塔、达妮卡（第四位任意）",
+      "rotationSeconds": 20
+    },
+    "preActions": []
+  },
+  "actions": [
+    {
+      "name": "开场达妮卡E",
+      "character": "达妮卡",
+      "action": "e,wait(0.55),check",
+      "condition": {
+        "expression": "count(10) = 0"
+      },
+      "ensureCast": false,
+      "index": 10
+    },
+    {
+      "name": "开场奥黛塔EE",
+      "character": "奥黛塔",
+      "action": "e,wait(0.6),e,wait(1.0),check",
+      "condition": {
+        "expression": "since(10) < since(20)"
+      },
+      "ensureCast": false,
+      "index": 20
+    },
+    {
+      "name": "达妮卡登场Q",
+      "character": "达妮卡",
+      "action": "wait(1.05),q,wait(0.25),check",
+      "condition": {
+        "expression": "since(20) < since(30) || since(35) < since(30)"
+      },
+      "ensureCast": false,
+      "index": 30
+    },
+    {
+      "name": "循环奥黛塔EE",
+      "character": "奥黛塔",
+      "action": "e,wait(0.6),e,wait(1.0),check",
+      "condition": {
+        "expression": "since(40) < since(35)"
+      },
+      "ensureCast": false,
+      "index": 35
+    },
+    {
+      "name": "安娜丝塔夏连段",
+      "character": "安娜丝塔夏",
+      "action": "e(hold),wait(0.85),q,wait(0.25),check,attack(3.05),e,wait(0.5),e,wait(0.5),e,wait(0.9),attack(3.05),attack(0.8),check",
+      "condition": {
+        "expression": "since(30) < since(40) || since(35) < since(40)"
+      },
+      "ensureCast": false,
+      "index": 40
+    },
+    {
+      "name": "空闲等待",
+      "character": "",
+      "action": "wait(0.1),check",
+      "condition": {
+        "expression": ""
+      },
+      "ensureCast": false,
+      "index": 999
+    }
+  ]
+}
