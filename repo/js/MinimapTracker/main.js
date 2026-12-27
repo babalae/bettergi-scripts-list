@@ -1,9 +1,15 @@
 /**
- * 小地图连续追踪 v1.0.0（链式路标 + BGI 式路径点执行）
+ * 小地图连续追踪 v1.3.2（链式路标 + BGI 式路径点执行）
  *
  * 定位/建标（本脚本特色）：
  *   - 打开大地图一次，按输入路径追踪脚本的路线折线，以 CONFIG.chain.spacingUnits（默认约 52 世界单位）间距铺满
  *     自定义「!」标记（最后一个路径点不建标，避免点到传送点/七天神像；不点「追踪」）。
+ *     v1.3 长距离路线（超过一屏）：标记落在安全区外时自动拖动大地图（实测位移闭环：标记位移/星座定位），
+ *     多屏分段批量创建；创建失败/被界面遮挡的标记恢复设计坐标重新排队重试；全部建完再开始追踪。
+ *     v1.3.1 建标防误触：点击前用图标模板识别锚点/神像/秘境图标，目标点与其重叠时自动偏移点位（仍可建标时回写
+ *     真实世界坐标）；点击后 OCR 右下角「确认」校验，未出现（点到了锚点弹出传送面板等）则 ESC 关闭并换偏移点位重试。
+ *     v1.3.1 长路线比例修正：到达诊断用 getPositionFromMap 真实坐标按轴学习「真实/估算」比例（仅非黑图时生效），
+ *     把定位帧投到 BGI 真实坐标帧；配合行走中 ρ 在线修正（正则化回归），消除几百单位路线上 ~1% 的比例偏差。
  *     小地图同时出现多个「!」图标，与设计坐标做线性回归同时估计角色位置 P 与建标比例修正 ρ。
  *   - 链标横向侧偏（CONFIG.chain.side / sideOffsetUnits）：沿路线切线法线偏移到路线旁边（默认行进方向右侧
  *     32 世界单位），避免被小地图中心角色箭头挡住；弯道/折返距离过近或落点超出大地图安全区时自动翻侧或跳过。
@@ -15,8 +21,11 @@
  *   - 转向用 genshin.getCameraOrientation()，比例转向（BGI CameraRotateTask：>90°→40% >30°→30% >5°→20% 其余 10%）。
  *
  * 路径执行（照 BGI PathExecutor / TrapEscaper / CombatScript 等源码移植）：
- *   - 路径点按 JSON 顺序逐点执行：所有非传送点先 MoveTo（< 4 单位）；type=target 再 MoveCloseTo
- *     （最多 25 步，每步先对准 ≤2° 再按 W 60ms、停顿 20ms，< 2 单位停，结束停顿 1s）。
+ *   - 路径点按 JSON 顺序逐点执行：所有非传送点先 MoveTo（< 4 单位）；type=target 以及普通 PATH 点
+ *     （v1.1 起，walk/run/dash 等地面模式）再走精确接近 MoveCloseTo：起手对准一次后锁定方向，
+ *     按剩余沿向距离与实时步速估计比例长按 W，走过目标按 S 退回（不转身），收敛到 0.55 单位内；
+ *     每步用真实位移更新速度估计（不同角色/增益/地形/移动状态自适应）。v1.2：同路线相邻点沿用速度估计、
+ *     首步保守覆盖、后退按速度比折算、按后采样只取新帧（旧值/新旧混合自动补采）、采样够 2 新帧提前结束。
  *   - move_mode（BGI 行为）：
  *       walk（默认/其他/泳） 按住 W + 距点 >20 时自动短冲刺（右键点按，2.5s 冷却）
  *       dash                 距点 >20 且冷却 1s 后点按冲刺（右键）
@@ -38,7 +47,14 @@
  *
  * 可选前置流程（runPathing options.preSteps 或 CONFIG.chain.preSteps，默认全部关闭）：
  *   teleportToAnchor  按路线首点从 assets/teleportAnchors.json（提瓦特传送锚点/七天神像/秘境 819 点，取自 BGI
- *                     tp.json）找最近点并传送：打开大地图 → 右下角地区按钮 OCR 选国家（落到固定中心坐标）→
+ *                     tp.json）找最近点并传送，不依赖 BGI 原生地图传送：
+ *                     v1.3.2 主流程「锚点图标星座定位」：开图放大到 4.4 → 模板匹配屏幕全部锚点/神像/秘境图标 →
+ *                     与锚点表同类型点组合反推视野中心（30 单位分箱投票，取众数邻域均值）→ 预测目标图标像素，
+ *                     可点击安全区内直接点实测图标；不在安全区/没匹配到则按坐标闭环平移地图（每轮重新星座定位纠偏），
+ *                     点击后确认传送面板（重叠图标先 OCR 候选列表）→ 按 F 确认 → 读真实落点校验（容差 25 单位）。
+ *                     v1.3.2：传送前先读当前坐标，已在目标锚点旁（≤ alreadyThereUnits）直接跳过传送
+ *                     （角色站在神像旁时图标被自身箭头遮住、模板匹配不到，连续传送必失败）。
+ *                     星座定位票数不足时退回旧流程兜底一次：右下角地区按钮 OCR 选国家（落到固定中心坐标）→
  *                     setBigMapZoomLevel 缩到最远 → 按 BGI 拖动公式（鼠标像素 = +(锚点−中心)×2.361×0.977/zoom）
  *                     在安全区内分步拖动把锚点拖到屏幕中心 → 放大到 4.4 → 模板匹配图标取离中心最近者点击 → 按 F 确认
  *                     → 轮询主界面图标等传送完成。纯 UI 操作 + 坐标推算，不依赖大地图整图识别，纯黑地图可用。
@@ -109,14 +125,35 @@
 
         // 链式路标与连续行走
         chain: {
-            spacingUnits: 52,          // 链标沿路线弧长的间距（世界单位）：小地图约 31px，图标不重叠、下一标始终可见
+            spacingUnits: 30,          // 链标沿路线弧长的间距（世界单位）：更密的链标让多图标平均定位更稳（v1.0.3）
             // v6.6.0：链标横向侧偏到路线旁边（放路线正上方会被小地图中心角色箭头挡住）
             side: "right",             // 默认偏移侧：right=行进方向右侧 / left=左侧（世界坐标法线 (-ty,tx) 为右；与屏幕视图一致）
             sideOffsetUnits: 32,       // 链标中心到路线的横向距离（世界单位；1x≈19px，主城3x≈57px）
             sideAvoid: true,           // 弯道/折返与已放链标过近、或落点超出大地图安全区时自动翻到另一侧；两侧都不行则跳过该链标
-            sideMinGapUnits: 28,       // 自动避让：链标之间最小间距（世界单位，小于则视为过近）
+            sideMinGapUnits: 22,       // 自动避让：链标之间最小间距（世界单位，小于则视为过近）
             sideRouteClearUnits: 24,   // 自动避让：落点距「弧长 ±sideOffsetUnits 以外的路线」不得小于该值（防弯道内侧/折返踏到其它路段被挡）
             sideSafePadPx: 12,         // 自动避让：落点在地图安全区（bigMap.safeMarginPx）基础上再加的像素边距
+            // v1.3.0：长距离路线多屏建标——当前视野放不下的链标，自动拖动大地图到下一段继续建标（拖动量实测、闭环校正视野中心）
+            multiScreen: {
+                enabled: true,          // false=恢复旧行为（全部链标必须落在开图首屏锚点视野安全区内，否则报错）
+                marginPx: 56,           // 多屏建标点击落点距屏幕左右/底部边缘的最小像素（大于 bigMap.safeMarginPx，避开地图界面边缘）
+                topMarginPx: 96,        // 顶部最小像素（避开右上资源条/数量条）
+                excludeRects: [         // 不能点击的界面遮挡区 [x1, y1, x2, y2]（左上活动/提示横幅、左下设置、右下地区/探索信息）
+                    [0, 0, 400, 300],
+                    [0, 990, 130, 1080],
+                    [1600, 880, 1920, 1080],
+                ],
+                maxDragPx: 480,         // 单次拖动鼠标位移上限 px（拖动量不够时自动循环多次，每次拖动后重新量测校正）
+                maxRounds: 16,          // 多屏建标最大轮次（批量建标 + 拖动各算一轮）
+                dragAttempts: 3,        // 单次拖动未测到有效位移（被吞）时换备用起点重试次数
+                settleMs: 220,          // 拖动松手后等待地图稳定再扫描的毫秒数
+                edgeInsetPx: 24,        // 下一个待建链标落点距安全区边缘的内缩像素（给前进方向留最大可见长度）
+                pinMatchTolPx: 12,      // 拖动前后链标整体位移量测的 1:1 配对容差 px
+                minShiftPins: 2,        // 有效拖动至少需要配上的链标数（低于此数不采信，防误配）
+                maxCreateRetries: 1,    // 单链标创建后扫描未找到时的重试次数（恢复设计坐标重新排队）
+                shiftMinRatio: 0.25,    // 有效拖动的最小生效比（实测屏幕位移 / 请求鼠标位移）
+                shiftMaxRatio: 2.2,     // 有效拖动的最大生效比（实测约 1.2~1.3）
+            },
             // v6.2.0：所有路径追踪的最后一个点都不建标（避免点到传送点/七天神像）；末个链标在终点前约一个间距（≈50 单位≈30px，仍在可见半径 104px 内）
             cleanupAfterRoute: true,   // v6.2.0：到达目标后开大地图删除本次创建的链标
             cleanupAfterLeaveMap: true,// 删除后回主界面
@@ -126,6 +163,29 @@
             rhoMin: 0.82,
             rhoMax: 1.22,
             rhoPriorWeight: 1200,      // ρ 正则权重（世界单位²）：λ/(varD+λ) 为先验占比，多图标/间隔大时数据主导
+            // v1.3.1：在线 ρ 修正——锚点起步可见链标少/单轴分布窄时标定出的 ρ 不可靠，长路线按距离放大偏差；
+            // 行走中当匹配链标≥minMatches 且该轴链标分布足够宽时，按轴回归（向 1.0 正则）小步修正 ρ
+            rhoOnline: {
+                enabled: true,
+                minMatches: 3,          // 至少匹配到这么多个链标才尝试修正
+                minVarPerAxis: 600,     // 该轴 Σ(d-d̄)² 低于此值不修正（分布太窄，噪声会主导斜率）
+                maxRmsPx: 2.2,          // 修正后该轴残差 RMS 超过此值不采信
+                alpha: 0.18,            // 每帧向拟合值靠近比例
+                minDelta: 0.0015,       // 单帧变化小于此值不更新
+                logIntervalMs: 2000,
+            },
+            // v1.3.1：真实坐标比例修正——长路线上估算帧相对 BGI 真实坐标约 1% 的轴向比例偏差（600 单位处约 5~6 单位）；
+            // 仅在 getPositionFromMap 可用（非黑图）时，用到达诊断读到的真实坐标按轴学习比例系数，把定位帧投到真实坐标帧
+            realScale: {
+                enabled: true,
+                minAxisUnits: 60,      // 该轴距锚点 ≥ 该值才采样（太近时比值噪声大）
+                window: 9,             // 每轴保留最近多少个比值样本
+                minSamples: 2,         // 至少这么多样本才更新
+                alpha: 0.35,           // 每次向样本中位比靠近的比例（小步防抖）
+                clampLo: 0.965,
+                clampHi: 1.035,
+                logIntervalMs: 3000,
+            },
             lostGraceMs: 3000,         // 连续多久匹配不到任何链标就报错终止
             lostRetryMs: 100,
             cleanupExisting: true,     // 测试方便：开局清掉路线附近旧的自定义「!」标记（上次运行遗留），不再干扰识别
@@ -259,17 +319,37 @@
             stopMode: "ocr",               // "ocr"=末点=目标位置，走到接近点后直行并 OCR 停止；"arrive"=到达末点即结束
             stopKeyword: "",               // 留空用 CONFIG.statue.keyword
             statueApproachOffsetUnits: 32, // 接近点离目标（神像）距离；末段 <64 单位时取一半
-            moveToTolUnits: 4,             // BGI MoveTo：distance < 4 break
-            closeToTolUnits: 2,            // BGI MoveCloseTo：distance < 2 break
-            closeToMaxSteps: 25,           // BGI MoveCloseTo：stepsTaken > 25 超时
-            closeToPressMs: 60,            // BGI MoveCloseTo：W KeyDown 60ms
-            closeToPauseMs: 20,            // BGI MoveCloseTo：再 Delay(20ms)
-            closeToEndDelayMs: 1000,       // BGI MoveCloseTo：结束后停顿 1s
-            closeToFaceTolDeg: 5,          // v6.1.0：精确接近方位滞回：偏角连续 2 步 > 该值才转向（避免近距离定位噪声每步乱转）
-            closeToSmoothAlpha: 0.45,      // v6.1.0：精确接近目标方位 EMA 平滑系数
-            closeToNoSteerDistUnits: 4,    // v6.1.1：距目标 < 该值时仅大偏角且会偏出容差圈才转向（避免近距定位噪声带着来回摆）
-            closeToBigDiffDeg: 30,         // v6.1.1：近距允许转向的偏角阈值
-            closeToPassLateralUnits: 1.5,  // v6.1.1：近距横向偏差 ≤ 该值时直行即可进入 <2 容差圈，不转向
+            moveToTolUnits: 4,             // BGI MoveTo：distance < 4 break（v1.0.18：walk 类 PATH 点在此交接到精确接近，最终按 target 标准收敛）
+            pathCloseToTarget: true,       // v1.0.18：普通 PATH 点也按 target 标准精确到点（BGI 原版 4 单位容差对我们高精度定位来说过早停下）
+            closeToTolUnits: 0.55,         // v1.0.14：单步≈1 单位，停止容差取 >0.5 才能消除 0.4~0.6 死区的来回点按
+            closeToMaxSteps: 16,           // v1.0.15：比例长按后典型 2~3 步到位，上限 16 步兜底
+            closeToPressMs: 200,           // v1.0.15：单步（1 单位）按住时长——实测 60ms 点按仅 20~50% 生效，200ms 稳定生效且位移同为 1 单位
+            closeToPauseMs: 130,           // v1.0.15：松开后等待位移在定位中体现（实测松开后 ~90ms 才可见，50ms 会读到旧位置误判空按、并导致过冲）
+            closeToStableSamples: 4,       // v1.0.4：采样帧数（平均原始定位结果，压低像素量化噪声）
+            closeToStableGapMs: 25,        // v1.0.4：稳定采样帧间隔 ms（v1.2：30→25，新帧够 2 帧即提前结束采样）
+            closeToStableAgreeUnits: 0,    // v1.0.15：关闭「前 2 帧一致即停」——两帧可能是同一张缓存画面，过早结束会丢平均、放大定位噪声
+            closeToWalkSpeed: 5.2,         // v1.0.15：先验行走速度（世界单位/秒）：实测 200ms→1.02、400ms→2.21、800ms→4.17 单位；v1.0.16 起作为速度估计的先验，之后按实走位移自适应
+            closeToSpeedPriorSec: 0.15,    // v1.0.17：先验速度的等效时长（秒）；0.3→0.15 让首步实测更快接管（text5 实测速度 ~7 单位/s，先验 5.2 收敛慢会导致单步过冲来回）
+            closeToCoarseMargin: 0.94,     // v1.0.15：长按覆盖目标沿向距离的比例（留余量防过冲，残差留给闭环）
+            closeToCoarseMinMs: 200,       // 长按最短时长
+            closeToCoarseMaxMs: 900,       // 长按最长时长（>900ms 的剩余距离由下一步闭环续接）
+            closeToStepUnits: 1.15,        // 保留兼容（v1.0.16 起单步阈值由速度估计动态算：速度×200ms×1.15）
+            closeToBackKey: "S",           // 走过的回头方向键（不转身、不转镜头）
+            closeToBackPressMs: 200,       // 回头单步按住时长（与 W 一致：200ms≈1 单位，稳定生效）
+            closeToBackSpeedFactor: 0.68,  // v1.2：后退速度/前进速度比（实测 S 200ms≈0.65 单位、W 200ms≈0.95 单位；S 按住时长与速度校准按此折算）
+            closeToFirstHoldMargin: 0.80,  // v1.2：每点首步（速度还没校准）按剩余沿向距离的比例覆盖 80%：宁少走一点用一步补齐，避免快地形（~7 u/s）过冲再 S 退
+            closeToStaleRetryMs: 120,      // v1.2：按过键后采样发现整段旧值/新旧混合帧（小地图刷新偶发 200~260ms）→ 等这么久再补采一次
+            closeToPressMinMs: 200,        // v1.2：收尾小步最短按住时长（设 200=不缩短：实测 140ms 级短按在真实路线上偶发无效/误判，单步固定 200ms 更稳）
+            closeToInitEarlyAgreeUnits: 0.15, // v1.2：进入精确接近的静止首采：前 2 帧一致（≤该值）即停（静止无位移风险），省 ~60ms/点
+            closeToAcceptAlongUnits: 0.55, // v1.0.16：仅作兜底下限；实际沿向收尾阈值=单步长×0.5（随速度估计动态变化）
+            closeToStallAcceptDistUnits: 0.95, // 保留兼容；v1.0.16 起实际收尾距离=沿向阈值+0.45
+            closeToStallSteps: 3,          // v1.0.15：连续无进展步数阈值（每步推进 < 0.05 单位视为无进展）
+            closeToEndDelayMs: 120,        // v1.0.13：BGI 原为 1000ms；角色已停稳、下一步 MoveTo 还会重读位置，缩短到 300ms；v1.2：300→120（进入收尾前角色已停稳）
+            // v1.0.15 精确接近策略：起手只对准一次（相机偏差 >4° 才转），随后沿锁定方向「按剩余距离比例长按 W」，
+            // 步步闭环；方向不再因横偏噪声反复重算，走过目标用 S 短按退回，接近步长极限即收尾。
+            closeToAimStartDeg: 4,         // 起手：当前朝向与目标方位偏差 > 该值才站定对准一次
+            closeToLockBreakDeg: 10,       // 锁定后「相机朝向确实偏离锁定方向」> 该值才重新对准（安全兜底，正常不触发）
+            closeToMaxAims: 2,             // 重新对准次数上限（不含起手；防来回摆头）
             closeToLogSteps: true,         // v6.1.0：打印精确接近每步耗时（定位/转向/按键），方便确认性能
             moveNoSteerDistUnits: 6,       // v6.1.1：MoveTo 距目标 < 该值不再转向，直行进入 <4 容差圈（防绕目标转圈）
             waypointTimeoutMs: 240000,     // BGI MoveTo：单点 240s 超时
@@ -350,6 +430,20 @@
             deleteSettleMs: 300,
             safeMarginPx: 8,
 
+            // v1.3.1：建标点击防误触与结果校验
+            //   - 点击前用 snapMapIcons 扫当前屏锚点/神像/秘境图标，目标点与图标重叠时改用偏移点位（回写链标真实世界坐标）
+            //   - 点击后 OCR 右下角「确认」按钮：未出现说明点到了锚点/神像/已有标记等，ESC 关闭后换偏移点位重试
+            pinCreate: {
+                avoidIcons: true,
+                iconHalfWidthPx: 24,       // 目标点与图标中心 |dx|≤ 该值且 |dy|≤ 下面值 视为重叠
+                iconHalfHeightPx: 30,
+                verifyPanel: true,         // 点击后 OCR 校验是否打开了标记面板（右下角「确认」）
+                panelCheckMs: 350,         // 首次点击后等这么久再 OCR（batchDelete.confirmCheckMs 实测同值可用）
+                escDelayMs: 250,
+                maxHitRetries: 2,          // 面板未出现时最多再换偏移点位重试次数
+                offsetCandidates: [[32, 0], [-32, 0], [0, 38], [0, -38], [32, 38], [-32, 38], [32, -38], [-32, -38]],
+            },
+
             // v6.3.0：批量删除（按用户键鼠录制 BetterGI_GCM_202612222312263787.json，1920×1080，必须先打开大地图）
             //   录制点击： (633,30) 点中一个自定义标记 → (1874,932) 侧边栏右下角进入批量删除
             //              → (1422,1010) 批量模式「批量选择/全选」→ (443,909) 再点一个标记
@@ -361,7 +455,7 @@
                 selectAllClick: [1422, 1010],  // 旧流程兜底（批量选择 OCR 失败时点击）
                 deleteClick: [1688, 1020],     // 旧流程兜底（删除 OCR 失败时点击）
                 confirmClick: [1180, 763],     // v6.3.3：删除确认弹窗「确认」
-                useSelectAll: false,           // false=只勾选本次创建的链标（保留其它自定义标记）；true=全选（会删光当前筛选的全部自定义标记）
+                useSelectAll: false,           // 历史字段（已不再区分）：批量模式进入后一次点击即选中当前列表全部自定义标记，无法只删本次链标
                 firstPinAutoSelected: true,    // 进入批量模式时，最初点选的标记是否默认已被勾选（录制推断为已勾选）
                 selectedOcr: [40, 970, 520, 90], // 底部「已选 X/Y」OCR 区域（尽力而为，读不到就按 firstPinAutoSelected）
                 // v6.3.1：第一步改为点大地图空白处（自动新建一个临时标记），用右下角「确认」按钮 OCR 校验没点到传送点/七天神像等
@@ -402,8 +496,9 @@
                 domain: "assets/teleportDomain.png",     // v6.7.4 BGI QuickTeleport Domain.png（25x24 圆形秘境图标）
                 domain2: "assets/teleportDomain2.png",   // v6.7.4 BGI QuickTeleport Domain2.png（21x27 菱形秘境图标）
                 mainUi: "assets/mainUiPaimon.png",       // 主界面左上角派蒙菜单图标（判断传送完成已回主界面）
+                teleportButton: "assets/teleportButton.png", // v1.0.11 BGI QuickTeleport GoTeleport.png（41x42 右下角 F 传送键图标，确认传送面板已出现）
             },
-            templateThreshold: 0.65,       // BGI TpTask.NearbyMapIconTemplateThreshold
+            templateThreshold: 0.78,       // v1.0.9：BGI TpTask.NearbyMapIconTemplateThreshold 上调（0.65→0.78）；实测真锚点得分 0.87~0.93，地形误匹配仅 0.67~0.68
             mainUiThreshold: 0.8,
             mainUiRoi: [0, 0, 640, 384],   // 主界面图标检测区域（左上角）
             // 各国家地区按钮点击后地图所处的固定中心坐标（BGI MapLazyAssets.cs CountryPositions 原值）
@@ -431,17 +526,19 @@
             // 拖动地图（BGI TpTask.MapScaleFactor=2.361：鼠标像素 = 世界单位 × 2.361 / zoom）
             dragScaleFactor: 2.361,
             dragScaleCalibration: 0.977,   // 与 bigMap.scaleCalibration 一致（实测屏幕比例 2.306/zoom）
-            dragStepPxPerStep: 48,         // BGI MapDragPixelsPerStep
+            dragEffectiveness: 1.0,        // 旧流程（备用）拖动生效比例（1.0=按 BGI 公式 2.361/zoom 直接换算）
+            dragStepPxPerStep: 48,         // v1.0.10：恢复 48px 步长（实测 16~48px/20ms 相对拖动生效≈满分；6px 慢拖落入系统指针加速低档只剩 ~50% 且不稳定的“被吞”）
             dragFastDistanceRatio: 0.85,   // BGI MapDragFastDistanceRatio
-            dragStepDelayMs: 16,           // 每小步间隔（BGI 默认 20ms 级别）
+            dragStepDelayMs: 20,           // v1.0.10：步间隔 20ms（BGI DefaultTeleportOperationDelayMilliseconds）
             dragPressDelayMs: 60,          // 按下前/后停顿
-            dragAfterWaitMs: 350,          // 一次拖动结束后等待地图稳定
+            dragAfterWaitMs: 300,          // 一次拖动结束后等待地图稳定
+            dragHoldMs: 80,                // v1.0.10：到位后按住停 80ms 再松手（实测 60ms 已稳定）
             dragMaxIterMs: 6,              // 需要多屏拖动时最多拆几次
             dragSafeArea: [440, 130, 1740, 950], // 可拖动安全区（避开左上地图信息区、右侧列表栏、顶/底按钮条）
             dragStopThresholdPx: 6,        // 剩余位移小于该值即停止拖动
             // v6.7.4 拖动起点避让地图图标：起点按在图标上会「选中图标弹面板」而不是拖动（地图不动/生效 0%）
             dragAvoidIcons: true,          // true=拖动前检测屏幕上的锚点/神像/秘境/自定义标记图标框，起点与终点避开
-            dragAvoidPaddingPx: 10,        // 图标框外扩安全边距（图标 30~44px 宽，10px 足够避开热区）
+            dragAvoidPaddingPx: 16,        // 图标框外扩安全边距（v1.0.11：10→16；实测 10px 时避让出的起点仍可能落在图标点击热区边缘，按下被当成选图标导致整次拖动无效）
             dragAvoidStepPx: 8,            // 避让候选位置搜索步长（以起点为圆心逐圈外扩）
             dragAvoidMaxShiftPx: 240,      // 起点最大平移距离（超过仍找不到干净起点则回退原起点并警告）
             // 锚点图标点击与传送确认
@@ -461,11 +558,41 @@
             iconClickWaitMs: 650,          // 点图标后等右侧传送面板弹出
             confirmKey: "F",               // BGI TpTask.PressTeleportConfirmKey（F 键确认传送）
             confirmDelayMs: 300,
+            // v1.0.11：点击图标后先确认传送面板已出现（右下角 F 传送键图标，照 BGI TeleportButton 区域），未出现则判定未解锁/不可传送并提前失败，不再盲按 F 空等
+            teleportButtonThreshold: 0.8,
+            teleportButtonRoi: [1420, 940, 140, 140],
+            teleportButtonWaitMs: 1800,    // 点图标后等待面板出现的上限（ms）
+            teleportButtonPollMs: 150,
+            // v1.0.12：重叠图标候选列表（点击地图上重叠的多个锚点图标时，游戏先在右侧弹出候选列表，需再点对应行才有传送面板）
+            chooseIconRoi: [1255, 100, 160, 880], // 候选列表图标列检测区（照 BGI QuickTeleportAssets.MapChooseIconRoi：x=1270..1320, y=100..H-200，略外扩）
+            chooseIconThreshold: 0.8,         // 列表图标模板匹配阈值（BGI 同值 0.8）；需同类型模板 + 右侧 OCR 出候选文字才算有效行
+            chooseTextWidthPx: 260,           // 图标右侧候选文字区域宽度
+            chooseRowTolPx: 34,               // 候选文字与图标同一行的垂直容差（px）
             // 传送完成判定：按 F 后先等传送开始，再轮询左上角派蒙图标模板（主界面才有）；模板不可用时退化为 getPositionFromMap 探测
             waitMainUiStartDelayMs: 2200,  // 按 F 后先等传送开始（避免残留主界面误判）
-            waitMainUiTimeoutMs: 40000,
+            waitMainUiTimeoutMs: 20000,    // v1.0.11：40s→20s（正常传送 2~5s 回主界面，20s 仍超时基本是传送未发生/网络卡死）
             waitMainUiIntervalMs: 500,
             afterTeleportSettleMs: 1200,   // 回到主界面后再等一会儿让角色可操作
+            // v1.0.9：落点校验与错选重试（不读大地图图像，用传送后真实坐标对照目标锚点坐标）
+            verifyToleranceUnits: 25,      // 实际落点距目标锚点超过该值（世界单位）判定选错锚点
+            verifyRetryMax: 2,             // 校验失败后按已知当前位置重新居中目标的最大重试次数
+            // v1.0.10：锚点图标星座定位（不读大地图图像内容）：用屏幕图标模板匹配结果 + 锚点坐标表反推视野中心，再按坐标预测目标图标像素并点击
+            //   实测 44 个图标全部一致投票，视野中心拟合残差 RMS≈2.9 单位；开图后地图总以角色为中心，缩放 4.4↔6.0 往返中心漂移≈0
+            mapScaleFactor: 2.33,          // 1920×1080 下 屏幕像素/世界单位 × zoom（实测最优 k=2.33 @ zoom 4.33；旧 k=2.307 偏小 1%）
+            constellationMinVotes: 4,      // 星座定位至少需要多少个图标一致投票（票数不足则退回旧流程）
+            constellationMaxRmsUnits: 25,  // 内点拟合 RMS 上限（世界单位）
+            constellationBinUnits: 30,     // 投票分箱尺寸（世界单位）
+            constellationRefineUnits: 45,  // 取最优箱后在邻域内取内点的半径（世界单位）
+            constellationMaxRounds: 6,     // 星座定位「平移地图→重新定位」最多轮数
+            iconPredictTolerancePx: 26,    // 预测像素与实测图标中心允许误差（px），在此范围内才认定是该锚点图标并点击
+            iconClickSafeArea: [80, 96, 1810, 965], // 可直接点击的地图安全区（避开顶栏、右下角/左下角按钮与四角 UI）
+            // v1.3.2：角色已站在目标锚点旁时，「开图中心=角色位置」→ 目标图标正好被角色箭头盖住、模板匹配不到（实测连续传送必失败）
+            //   → 传送前先读当前真实坐标，距目标锚点 ≤ alreadyThereUnits 就直接跳过传送（传送到原地没有意义）
+            alreadyThereUnits: 30,         // 距目标锚点 ≤ 该值（世界单位）视为已在目标附近，跳过传送
+            // v1.0.11：平移闭环加固（实测长距离相对拖动生效 1.07~1.3 倍不等，且起点压在图标上会整次失效）
+            panDampFromPx: 450,            // 平移长度 ≥ 该值按 panDampFactor 压缩请求位移（下一轮星座重定位会修正残余）
+            panDampFactor: 0.85,
+            panAltStartPoints: [[700, 300], [1350, 800], [1400, 320], [560, 800], [1150, 620], [860, 860]], // 拖动被吞时轮换的备用起点（安全区内）
         },
 
         timing: {
@@ -502,6 +629,8 @@
     let teleportDomain2Recognition = null;
     let mainUiPaimonTemplate = null;
     let mainUiPaimonRecognition = null;
+    let teleportButtonTemplate = null;
+    let teleportButtonRecognition = null;
     let teleportAnchorsCache = null;
 
     function fmt(n, digits) {
@@ -768,6 +897,8 @@
         const minGap = isFiniteNumber(CH.sideMinGapUnits) ? Math.max(0, CH.sideMinGapUnits) : 0;
         const routeClear = isFiniteNumber(CH.sideRouteClearUnits) ? Math.max(0, CH.sideRouteClearUnits) : 0;
         const sideName = function (sd) { return sd === "left" ? "左" : "右"; };
+        // v1.3.0：多屏建标开启时不再按「锚点为一屏中心」预检安全区（长路线链标由拖动大地图分段建标）
+        const multiScreenBuild = !CH.multiScreen || CH.multiScreen.enabled !== false;
 
         // v6.2.0：最后一个路径点不建标（避免点击到传送点/七天神像）；采样点取每段中点，最后一个点天然不会被采到。
         let flippedCount = 0, skippedCount = 0;
@@ -779,7 +910,7 @@
             const n = sideNormal(tg, side);
             const cand = { x: pt.x + n.x * sideOff, y: pt.y + n.y * sideOff };
             if (!sideAvoid) return { ok: true, pt: pt, cand: cand, reason: "" };
-            if (!isWorldPointSafeOnBigMap(cand, anchor)) {
+            if (!multiScreenBuild && !isWorldPointSafeOnBigMap(cand, anchor)) {
                 return { ok: false, pt: pt, cand: cand, reason: "落点超出大地图可点击安全区" };
             }
             if (routeClear > 0) {
@@ -985,6 +1116,20 @@
         return m.length ? m : "walk";
     }
 
+    // v1.0.18：普通 PATH 点是否也走「精确接近」（按 target 同一套标准）。
+    // BGI 原版对 PATH 点只做 MoveTo（4 单位容差即停），对当前 0.5 单位级定位来说会明显提前停下；
+    // 仅地面行走类模式（walk/run/dash 等）参与，fly/jump/climb 依赖专用移动分支，保持原 moveToTarget 行为。
+    function isPrecisePathPoint(target) {
+        if (!CONFIG.pathing.pathCloseToTarget) return false;
+        if (!target) return false;
+        if (isTargetPoint(target)) return false;              // target 点本身已走精确接近
+        if (String(target.type || "path") !== "path") return false; // orientation 等特殊点不移动
+        if (target.action === "up_down_grab_leaf") return false;     // 抓叶点只对准不移动
+        const mm = normalizeMoveMode(target.moveMode);
+        if (mm === "fly" || mm === "jump" || mm === "climb") return false;
+        return true;
+    }
+
     // =====================================================================
     // 4. 大地图操作（开图、缩放、建标、清旧标）
     // =====================================================================
@@ -1115,15 +1260,111 @@
         return (best && bestD <= tolPx) ? { candidate: best, distance: bestD } : null;
     }
 
-    async function createPinOnOpenMap(pin, pos, label) {
-        assertClickable(pos, `创建${label}`);
-        log.info(`[建标] ${label} 设计(${fmt(pin.designX, 1)}, ${fmt(pin.designY, 1)}) → 屏幕(${pos.x}, ${pos.y})`);
-        click(pos.x, pos.y);
-        await sleep(CONFIG.timing.createClickMs);
-        click(CONFIG.bigMap.chooseIconAt[0], CONFIG.bigMap.chooseIconAt[1]);
+    // v1.3.1：判断屏幕点是否与锚点/神像/秘境图标重叠（图标中心来自 snapMapIcons，可用图标矩形或模板实测中心）
+    function mapPinIconConflict(pos, icons, PC) {
+        if (!icons || !icons.length) return "";
+        const halfW = Number(PC && PC.iconHalfWidthPx) > 0 ? Number(PC.iconHalfWidthPx) : 24;
+        const halfH = Number(PC && PC.iconHalfHeightPx) > 0 ? Number(PC.iconHalfHeightPx) : 30;
+        for (let i = 0; i < icons.length; i++) {
+            const ic = icons[i];
+            if (Math.abs(pos.x - ic.x) <= halfW && Math.abs(pos.y - ic.y) <= halfH) {
+                return `锚点图标(${Math.round(ic.x)},${Math.round(ic.y)} ${ic.code || ""})`;
+            }
+        }
+        return "";
+    }
+
+    /**
+     * v1.3.1：在已打开的大地图上创建一个链标。
+     *   - 点击前若目标点与传送锚点/神像/秘境/秘境图标重叠，或不在允许区域，自动改用偏移点位（偏移后回写 pin 真实世界坐标与调用方 pos）；
+     *   - 首次点击后 OCR 右下角「确认」按钮确认标记面板已打开；未出现（点到传送点/神像/已有标记等）ESC 关闭并换偏移点位重试；
+     *   - 返回 { ok, pos, shifted }；失败时调用方可按未识别到标记处理（多屏会重新排队，单屏会在校验中告警）。
+     */
+    async function createPinOnOpenMap(pin, pos, label, opts) {
+        const BM = CONFIG.bigMap;
+        const PC = BM.pinCreate || {};
+        const O = opts || {};
+        const icons = Array.isArray(O.icons) ? O.icons : [];
+        const isAllowed = typeof O.isPosAllowed === "function" ? O.isPosAllowed : function () { return true; };
+        const base = { x: Math.round(pos.x), y: Math.round(pos.y) };
+        assertClickable(base, `创建${label}`);
+        const offsetCands = Array.isArray(PC.offsetCandidates) && PC.offsetCandidates.length
+            ? PC.offsetCandidates
+            : [[32, 0], [-32, 0], [0, 38], [0, -38], [32, 38], [-32, 38], [32, -38], [-32, -38]];
+        const badReason = function (p) {
+            if (PC.avoidIcons !== false) {
+                const hit = mapPinIconConflict(p, icons, PC);
+                if (hit) return `与${hit}重叠`;
+            }
+            if (!isAllowed(p)) return "不在安全/可点击区域";
+            return "";
+        };
+        const baseBad = badReason(base);
+        const order = [];
+        if (!baseBad) order.push(base);
+        for (let i = 0; i < offsetCands.length; i++) {
+            const p = { x: base.x + offsetCands[i][0], y: base.y + offsetCands[i][1] };
+            if (badReason(p)) continue;
+            if (p.x === base.x && p.y === base.y) continue;
+            order.push(p);
+        }
+        if (baseBad) {
+            log.info(`[建标] ${label} 目标屏幕(${base.x}, ${base.y}) ${baseBad}` +
+                (order.length ? ` → 改用偏移点位(${order[0].x}, ${order[0].y})` : "，且没有可用的偏移点位"));
+        }
+        if (!order.length) order.push(base); // 无可用点位时仍试一次原点位
+        const verify = PC.verifyPanel !== false;
+        const maxTries = verify ? Math.max(1, Math.min(1 + (Number(PC.maxHitRetries) >= 0 ? Number(PC.maxHitRetries) : 2), order.length)) : 1;
+        const checkMs = Number(PC.panelCheckMs) > 0 ? Number(PC.panelCheckMs) : 350;
+        const escMs = Number(PC.escDelayMs) >= 0 ? Number(PC.escDelayMs) : 250;
+        let chosen = null;
+        for (let t = 0; t < maxTries; t++) {
+            const p = order[t];
+            if (t > 0) {
+                log.warn(`[建标] ${label} 换偏移点位(${p.x}, ${p.y}) 重试（第 ${t + 1}/${maxTries} 次点击）`);
+            }
+            log.info(`[建标] ${label} 设计(${fmt(pin.designX, 1)}, ${fmt(pin.designY, 1)}) → 屏幕(${p.x}, ${p.y})` +
+                (p !== base ? `（目标点位 ${base.x}, ${base.y} 偏移 ${p.x - base.x}, ${p.y - base.y}px）` : ""));
+            click(p.x, p.y);
+            if (verify) {
+                await sleep(checkMs);
+                const text = readConfirmButtonText();
+                if (text.indexOf("确认") === -1) {
+                    log.warn(`[建标] ${label} 屏幕(${p.x}, ${p.y}) 点击后右下角未识别到「确认」（OCR「${text}」）→ 可能点到传送锚点/神像/已有标记，按 ESC 关闭后重试`);
+                    keyPress("Escape");
+                    await sleep(escMs);
+                    continue;
+                }
+                await sleep(Math.max(0, CONFIG.timing.createClickMs - checkMs));
+            } else {
+                await sleep(CONFIG.timing.createClickMs);
+            }
+            chosen = p;
+            break;
+        }
+        if (!chosen) {
+            try { keyPress("Escape"); } catch (e) { /* ignore */ }
+            log.warn(`[建标] ${label} 连续 ${maxTries} 次点击均未打开标记面板，判定创建失败（将由后续校验/重试处理）`);
+            return { ok: false, pos: base, shifted: false };
+        }
+        click(BM.chooseIconAt[0], BM.chooseIconAt[1]);
         await sleep(CONFIG.timing.iconPanelMs);
-        click(CONFIG.bigMap.confirmCreateAt[0], CONFIG.bigMap.confirmCreateAt[1]);
+        click(BM.confirmCreateAt[0], BM.confirmCreateAt[1]);
         await sleep(CONFIG.timing.createClickMs);
+        const shifted = (chosen.x !== base.x || chosen.y !== base.y);
+        if (shifted) {
+            const mapCenter = O.mapCenter, scale = Number(O.scale) || 0;
+            if (mapCenter && scale > 0) {
+                const w = worldFromMapScreen(chosen, mapCenter, scale);
+                if (!isFiniteNumber(pin.idealX)) { pin.idealX = pin.designX; pin.idealY = pin.designY; }
+                pin.designX = w.x; pin.designY = w.y;
+                log.info(`[建标] ${label} 偏移落点生效：实际屏幕(${chosen.x}, ${chosen.y}) → 回写真实世界坐标(${fmt(w.x, 2)}, ${fmt(w.y, 2)})，` +
+                    `偏移 ${fmt(Math.hypot(chosen.x - base.x, chosen.y - base.y) / scale, 2)} 世界单位`);
+            } else {
+                log.warn(`[建标] ${label} 偏移落点生效但缺少 mapCenter/scale，无法回写链标真实世界坐标（可能影响定位精度）`);
+            }
+        }
+        return { ok: true, pos: chosen, shifted: shifted };
     }
 
     async function deletePinOnOpenMap(pos, label) {
@@ -1135,9 +1376,104 @@
     }
 
     /**
+     * v1.3.0：多屏建标——量测拖动地图前后「自定义标记(链标)」整体屏幕位移（px）。
+     *   before/after 均为 scanMapPins() 结果（cx/cy）。对所有配对求位移向量，按请求拖动方向/幅度先筛候选，
+     *   8px 分箱投票取最大簇作初值，再按初值做 1:1 最近配对精修；返回 { dx, dy, n, rms, ratio } 或 null。
+     *   不依赖地图图片内容；扫描质心与点击点的固定偏置在差值中自动抵消；实测位移约为鼠标位移 1.2~1.3 倍也能准确量出。
+     */
+    function measurePinShiftPx(before, after, reqDx, reqDy, opts) {
+        const O = opts || {};
+        const reqLen = Math.hypot(reqDx, reqDy);
+        if (!before || !after || !before.length || !after.length || reqLen < 1) return null;
+        const ux = reqDx / reqLen, uy = reqDy / reqLen;
+        const minRatio = Number(O.minRatio) > 0 ? Number(O.minRatio) : 0.25;
+        const maxRatio = Number(O.maxRatio) > minRatio ? Number(O.maxRatio) : 2.2;
+        const matchTol = Number(O.matchTolPx) > 0 ? Number(O.matchTolPx) : 12;
+        const minPins = Number(O.minPins) > 0 ? Number(O.minPins) : 2;
+        // 先判定「地图基本没动」：after 中有大量与 before 同位置（≤3px）的标记 → 对较长拖动请求视为被吞/未生效
+        let still = 0;
+        for (let i = 0; i < before.length; i++) {
+            const b = before[i];
+            for (let j = 0; j < after.length; j++) {
+                if (Math.abs(after[j].cx - b.cx) <= 3 && Math.abs(after[j].cy - b.cy) <= 3) { still++; break; }
+            }
+        }
+        if (reqLen >= 16 && still >= Math.max(1, Math.ceil(before.length * 0.6))) return null;
+        const maxShift = reqLen * maxRatio;
+        const minShift = reqLen * minRatio;
+        const pairs = [];
+        for (let i = 0; i < before.length; i++) {
+            const b = before[i];
+            for (let j = 0; j < after.length; j++) {
+                const a = after[j];
+                const dx = a.cx - b.cx, dy = a.cy - b.cy;
+                const along = dx * ux + dy * uy;
+                if (along < minShift * 0.6 || along > maxShift * 1.15) continue;
+                const perp = Math.abs(-dx * uy + dy * ux);
+                if (perp > Math.max(34, along * 0.32)) continue;
+                pairs.push({ i: i, j: j, dx: dx, dy: dy });
+            }
+        }
+        if (pairs.length < minPins) return null;
+        // 8px 分箱投票取最热簇（同一次拖动所有标记位移一致）
+        const bins = new Map();
+        for (let i = 0; i < pairs.length; i++) {
+            const p = pairs[i];
+            const key = Math.round(p.dx / 8) + "," + Math.round(p.dy / 8);
+            let b = bins.get(key);
+            if (!b) { b = { n: 0, sx: 0, sy: 0 }; bins.set(key, b); }
+            b.n++; b.sx += p.dx; b.sy += p.dy;
+        }
+        let bestBin = null;
+        bins.forEach(function (b) { if (!bestBin || b.n > bestBin.n) bestBin = b; });
+        if (!bestBin || bestBin.n < minPins) return null;
+        const dx0 = bestBin.sx / bestBin.n, dy0 = bestBin.sy / bestBin.n;
+        // 按簇均值做 1:1 最近配对精修（每个 before/after 标记最多配对一次，防重复配对灌水）
+        const cands = [];
+        for (let i = 0; i < before.length; i++) {
+            const b = before[i];
+            let bestJ = -1, bestD = Infinity;
+            for (let j = 0; j < after.length; j++) {
+                const a = after[j];
+                const d = Math.hypot(a.cx - b.cx - dx0, a.cy - b.cy - dy0);
+                if (d < bestD) { bestD = d; bestJ = j; }
+            }
+            if (bestJ >= 0 && bestD <= matchTol) cands.push({ i: i, j: bestJ, d: bestD });
+        }
+        cands.sort(function (a, b) { return a.d - b.d; });
+        const usedB = {}, usedA = {};
+        const chosen = [];
+        let sx = 0, sy = 0;
+        for (let k = 0; k < cands.length; k++) {
+            const c = cands[k];
+            if (usedB[c.i] || usedA[c.j]) continue;
+            usedB[c.i] = true; usedA[c.j] = true;
+            const dx = after[c.j].cx - before[c.i].cx, dy = after[c.j].cy - before[c.i].cy;
+            chosen.push({ dx: dx, dy: dy });
+            sx += dx; sy += dy;
+        }
+        const n = chosen.length;
+        if (n < minPins) return null;
+        const dx = sx / n, dy = sy / n;
+        const dot = dx * ux + dy * uy;
+        if (dot <= 0) return null;
+        const mag = Math.hypot(dx, dy);
+        if (mag < 6) return null;
+        const ratio = mag / reqLen;
+        if (ratio < minRatio || ratio > maxRatio) return null;
+        let rms = 0;
+        for (let k = 0; k < n; k++) {
+            rms += (chosen[k].dx - dx) * (chosen[k].dx - dx) + (chosen[k].dy - dy) * (chosen[k].dy - dy);
+        }
+        rms = Math.sqrt(rms / n);
+        if (rms > Math.max(4, matchTol * 0.75)) return null; // 配对照散（方向冲突等）不采信
+        return { dx: dx, dy: dy, n: n, rms: rms, ratio: ratio };
+    }
+
+    /**
      * 在当前已打开的大地图（最大缩放、地图中心=锚点）上：
      *   1) 如开启 cleanupExisting：删除路线附近旧的自定义「!」标记（上次运行遗留，防止干扰匹配）
-     *   2) 逐个创建全部链标
+     *   2) 逐个创建全部链标（单屏放不下且开启 chain.multiScreen 时改为拖动地图分段建标）
      *   3) 扫描校验
      */
     async function buildPinsOnOpenMap(route, mapCenter, scale) {
@@ -1167,16 +1503,54 @@
             log.info(`[清理] 删除后地图上剩余 ${remain.length} 个自定义标记${remain.length ? "：" + describeMapPins(remain) : ""}`);
         }
 
-        // 先把全部目标屏幕坐标算出来并做安全边界校验（任何超界在点鼠标前报错）
-        const positions = [];
+        // 先把全部目标屏幕坐标算出来：全部在安全区内→走原有单屏流程；否则（多屏建标开启）拖动大地图分段建标
+        const allPositions = [];
+        for (let i = 0; i < route.pins.length; i++) allPositions.push(mapScreenPos(route.pins[i], mapCenter, scale));
+        const oldMargin = CONFIG.bigMap.safeMarginPx || 8;
+        const W = CONFIG.resolution.width, H = CONFIG.resolution.height;
+        let allInOneScreen = true;
+        for (let i = 0; i < allPositions.length; i++) {
+            const p = allPositions[i];
+            if (p.x < oldMargin || p.x > W - oldMargin || p.y < oldMargin || p.y > H - oldMargin) { allInOneScreen = false; break; }
+        }
+        if (!allInOneScreen && (!CH.multiScreen || CH.multiScreen.enabled !== false)) {
+            return await buildPinsOnOpenMapMultiScreen(route, mapCenter, scale);
+        }
+        // 原有单屏流程：任何超界在点鼠标前报错（multiScreen.enabled=false 时保持旧行为）
+        const positions = allPositions;
         for (let i = 0; i < route.pins.length; i++) {
             const pin = route.pins[i];
-            const pos = mapScreenPos(pin, mapCenter, scale);
-            assertClickable(pos, `创建${pin.id}`);
-            positions.push(pos);
+            assertClickable(positions[i], `创建${pin.id}`);
         }
+        // v1.0.7：建标点击坐标是整数像素(四舍五入)，实际落点世界坐标 = worldFromMapScreen(整数点击像素)。
+        // 原设计坐标与真实落点最多差 0.5px 大地图 ≈ 0.5/scale 世界单位；不回写会让定位出现系统性随机偏差。
+        let snapMax = 0, snapSum = 0;
         for (let i = 0; i < route.pins.length; i++) {
-            await createPinOnOpenMap(route.pins[i], positions[i], `链标${route.pins[i].id}`);
+            const pin = route.pins[i];
+            const w = worldFromMapScreen(positions[i], mapCenter, scale);
+            const d = Math.hypot(w.x - pin.designX, w.y - pin.designY);
+            pin.idealX = pin.designX; pin.idealY = pin.designY;
+            pin.designX = w.x; pin.designY = w.y;
+            snapMax = Math.max(snapMax, d); snapSum += d;
+        }
+        if (route.pins.length) {
+            log.info(`[建标] 按整数点击像素回写链标真实世界坐标：平均偏移 ${fmt(snapSum / route.pins.length, 2)} 单位，最大 ${fmt(snapMax, 2)} 单位`);
+        }
+        let singleIcons = [];
+        if (!CONFIG.bigMap.pinCreate || CONFIG.bigMap.pinCreate.avoidIcons !== false) {
+            try { singleIcons = await snapMapIcons(); } catch (eIcons) { singleIcons = []; }
+        }
+        const singleAllowed = function (p) {
+            return p.x >= oldMargin && p.x <= W - oldMargin && p.y >= oldMargin && p.y <= H - oldMargin;
+        };
+        for (let i = 0; i < route.pins.length; i++) {
+            const res = await createPinOnOpenMap(route.pins[i], positions[i], `链标${route.pins[i].id}`, {
+                icons: singleIcons,
+                mapCenter: mapCenter,
+                scale: scale,
+                isPosAllowed: singleAllowed,
+            });
+            if (res && res.ok && res.pos) positions[i] = res.pos;
         }
 
         // 校验识别结果
@@ -1194,6 +1568,286 @@
             log.info(`[建标] 警告：识别数量/位置与预期不一致（识别 ${created.length}/${route.pins.length}，未对上 ${missing}），继续尝试；请结合上方列表检查`);
         }
         return created;
+    }
+
+    /**
+     * v1.3.0：长距离路线多屏建标（大地图已打开、最大缩放、当前视野中心=mapCenter）。
+     *   1) 按当前视野中心投影全部待建链标：落在安全区（四边内缩 marginPx）内的批量创建并整数像素回写真实世界坐标，扫图校验；
+     *   2) 仍有链标在视野外时：沿「路线前进方向的反方向」把下一个待建链标放到安全区边缘（内缩 edgeInsetPx，给前方留最大可见长度），
+     *      调 dragMapBy 拖动地图（单次鼠标位移 ≤ maxDragPx），拖动前后用 scanMapPins 扫描链标整体屏幕位移量测实际地图位移，
+     *      更新视野中心世界坐标后继续下一轮（实测地图位移约为鼠标位移 1.2~1.3 倍，且可能被吞，所以必须实测闭环）；
+     *   3) 链标位移量测失败时依次回退：锚点图标位移、图标星座绝对定位；拖动被吞则换备用起点重试 dragAttempts 次。
+     */
+    async function buildPinsOnOpenMapMultiScreen(route, mapCenter, scale) {
+        const CH = CONFIG.chain;
+        const MS = CH.multiScreen || {};
+        const BM = CONFIG.bigMap;
+        const W = CONFIG.resolution.width, H = CONFIG.resolution.height;
+        const cxs = BM.centerX + (BM.centerCalibX || 0), cys = BM.centerY + (BM.centerCalibY || 0);
+        const margin = Math.max(BM.safeMarginPx || 0, Number(MS.marginPx) >= 0 ? Number(MS.marginPx) : 56);
+        const topMargin = Math.max(margin, Number(MS.topMarginPx) >= 0 ? Number(MS.topMarginPx) : 96);
+        const maxDrag = Number(MS.maxDragPx) > 0 ? Number(MS.maxDragPx) : 480;
+        const maxRounds = Number(MS.maxRounds) > 0 ? Number(MS.maxRounds) : 16;
+        const dragAttempts = Number(MS.dragAttempts) > 0 ? Number(MS.dragAttempts) : 3;
+        const settleMs = Number(MS.settleMs) >= 0 ? Number(MS.settleMs) : 220;
+        const edgeInset = Number(MS.edgeInsetPx) >= 0 ? Number(MS.edgeInsetPx) : 24;
+        const matchTol = Number(MS.pinMatchTolPx) > 0 ? Number(MS.pinMatchTolPx) : 12;
+        const minShiftPins = Number(MS.minShiftPins) > 0 ? Number(MS.minShiftPins) : 2;
+        const maxCreateRetries = Number(MS.maxCreateRetries) >= 0 ? Number(MS.maxCreateRetries) : 1;
+        const minRatio = Number(MS.shiftMinRatio) > 0 ? Number(MS.shiftMinRatio) : 0.25;
+        const maxRatio = Number(MS.shiftMaxRatio) > minRatio ? Number(MS.shiftMaxRatio) : 2.2;
+        const altStarts = (CONFIG.teleport.panAltStartPoints && CONFIG.teleport.panAltStartPoints.length)
+            ? CONFIG.teleport.panAltStartPoints
+            : [[700, 300], [1350, 800], [1400, 320], [560, 800], [1150, 620], [860, 860]];
+        const excludeRects = [];
+        if (Array.isArray(MS.excludeRects)) {
+            for (let i = 0; i < MS.excludeRects.length; i++) {
+                const r = MS.excludeRects[i];
+                if (Array.isArray(r) && r.length >= 4) {
+                    excludeRects.push({ x1: Number(r[0]), y1: Number(r[1]), x2: Number(r[2]), y2: Number(r[3]) });
+                }
+            }
+        }
+        const pins = route.pins;
+        const n = pins.length;
+        const center = { x: mapCenter.x, y: mapCenter.y };
+        const created = new Array(n).fill(false);
+        const clickPos = new Array(n).fill(null);
+        const failCount = new Array(n).fill(0);
+        const rect = { minX: margin, maxX: W - margin, minY: topMargin, maxY: H - margin };
+        const inExclude = function (pos, pad) {
+            const p = Number(pad) > 0 ? Number(pad) : 0;
+            for (let i = 0; i < excludeRects.length; i++) {
+                const e = excludeRects[i];
+                if (pos.x >= e.x1 - p && pos.x <= e.x2 + p && pos.y >= e.y1 - p && pos.y <= e.y2 + p) return true;
+            }
+            return false;
+        };
+        const isSafePos = function (pos, pad) {
+            return pos.x >= rect.minX && pos.x <= rect.maxX && pos.y >= rect.minY && pos.y <= rect.maxY && !inExclude(pos, pad);
+        };
+        let scan = [];
+        try { scan = scanMapPins(); } catch (e) { scan = []; }
+        if (!scan) scan = [];
+
+        log.info(`[建标·多屏] 多屏建标开始：共 ${n} 个链标跨屏，当前视野中心(${fmt(center.x, 1)}, ${fmt(center.y, 1)})，` +
+            `比例 ${fmt(scale, 3)}px/单位，安全区 [${rect.minX}..${rect.maxX}]×[${rect.minY}..${rect.maxY}]（排除界面遮挡区 ${excludeRects.length} 个），` +
+            `单次拖动上限 ${maxDrag}px、最多 ${maxRounds} 轮、位移量测至少配对 ${minShiftPins} 个链标`);
+
+        const pending = [];
+        for (let i = 0; i < n; i++) pending.push(i);
+        let createdCount = 0, dragCount = 0, snapSum = 0, snapMax = 0, snapN = 0, verifyMissing = 0;
+
+        for (let round = 1; round <= maxRounds && pending.length > 0; round++) {
+            // 1) 当前视野安全区内的待建链标批量创建
+            const curPos = {};
+            for (let k = 0; k < pending.length; k++) {
+                const idx = pending[k];
+                curPos[idx] = mapScreenPos(pins[idx], center, scale);
+            }
+            const batch = [];
+            for (let k = 0; k < pending.length; k++) {
+                const idx = pending[k];
+                if (isSafePos(curPos[idx], 0)) batch.push(idx);
+            }
+            if (batch.length) {
+                let bSnapSum = 0, bSnapMax = 0;
+                for (let k = 0; k < batch.length; k++) {
+                    const idx = batch[k];
+                    const pin = pins[idx];
+                    const pos = curPos[idx];
+                    const w = worldFromMapScreen(pos, center, scale);
+                    const d = Math.hypot(w.x - pin.designX, w.y - pin.designY);
+                    pin.idealX = pin.designX; pin.idealY = pin.designY;
+                    pin.designX = w.x; pin.designY = w.y;
+                    clickPos[idx] = pos;
+                    bSnapSum += d; bSnapMax = Math.max(bSnapMax, d);
+                    snapSum += d; snapMax = Math.max(snapMax, d); snapN++;
+                }
+                log.info(`[建标·多屏] 第${round}轮：视野中心(${fmt(center.x, 1)}, ${fmt(center.y, 1)})，本屏可建 ${batch.length} 个/剩余 ${pending.length} 个` +
+                    `（${batch.map(function (i) { return pins[i].id; }).join(",")}）；整数像素回写平均偏移 ${fmt(bSnapSum / batch.length, 2)} 单位、最大 ${fmt(bSnapMax, 2)} 单位`);
+                let batchIcons = [];
+                if (!CONFIG.bigMap.pinCreate || CONFIG.bigMap.pinCreate.avoidIcons !== false) {
+                    try { batchIcons = await snapMapIcons(); } catch (eBI) { batchIcons = []; }
+                }
+                const batchAllowed = function (p) { return isSafePos(p, 0); };
+                for (let k = 0; k < batch.length; k++) {
+                    const idx = batch[k];
+                    const res = await createPinOnOpenMap(pins[idx], curPos[idx], `链标${pins[idx].id}`, {
+                        icons: batchIcons,
+                        mapCenter: center,
+                        scale: scale,
+                        isPosAllowed: batchAllowed,
+                    });
+                    if (res && res.ok && res.pos) {
+                        curPos[idx] = res.pos;
+                        clickPos[idx] = res.pos;
+                    }
+                    created[idx] = true;
+                    createdCount++;
+                }
+                for (let k = pending.length - 1; k >= 0; k--) if (created[pending[k]]) pending.splice(k, 1);
+                // 本屏扫描校验；未识别到标记的（点击落在界面/已有标记上等导致创建失败）恢复设计坐标并重新排队重试
+                let scanned = [];
+                try { scanned = scanMapPins(); } catch (e) { scanned = []; }
+                if (!scanned) scanned = [];
+                let miss = 0;
+                for (let k = 0; k < batch.length; k++) {
+                    const idx = batch[k];
+                    const hit = findCandidateNear(scanned, clickPos[idx], BM.pinMatchTolPx);
+                    if (!hit) {
+                        miss++;
+                        const tries = failCount[idx] || 0;
+                        if (tries < maxCreateRetries) {
+                            failCount[idx] = tries + 1;
+                            log.warn(`[建标·多屏] 警告：链标${pins[idx].id} 屏幕(${curPos[idx].x}, ${curPos[idx].y}) 附近 ${BM.pinMatchTolPx}px 未识别到标记，判定创建失败 → 恢复设计坐标并重新排队（第 ${failCount[idx]} 次重试）`);
+                            const pin = pins[idx];
+                            if (isFiniteNumber(pin.idealX)) pin.designX = pin.idealX;
+                            if (isFiniteNumber(pin.idealY)) pin.designY = pin.idealY;
+                            created[idx] = false;
+                            clickPos[idx] = null;
+                            createdCount--;
+                            pending.push(idx);
+                        } else {
+                            verifyMissing++;
+                            log.warn(`[建标·多屏] 警告：链标${pins[idx].id} 屏幕(${curPos[idx].x}, ${curPos[idx].y}) 创建重试 ${tries} 次后仍未识别到标记，继续（请检查该点是否被界面/已有标记遮挡）`);
+                        }
+                    }
+                }
+                if (miss) pending.sort(function (a, b) { return a - b; });
+                log.info(`[建标·多屏] 第${round}轮校验：扫描到 ${scanned.length} 个自定义标记，本批 ${batch.length} 个${miss ? "（" + miss + " 个未对上）" : "全部对上"}`);
+                scan = scanned;
+            }
+            if (!pending.length || round >= maxRounds) break;
+
+            // 2) 拖动地图把下一个待建链标移入视野
+            const target = pending[0];
+            const tp = mapScreenPos(pins[target], center, scale);
+            // 前进方向（屏幕坐标单位向量）：指向下一个待建链标；没有则指向上一链标方向的反向
+            let other = -1;
+            if (pending.length >= 2) other = pending[1];
+            else if (target > 0) other = target - 1;
+            let dirX = 0, dirY = -1;
+            if (other >= 0) {
+                const op = mapScreenPos(pins[other], center, scale);
+                const vx = op.x - tp.x, vy = op.y - tp.y;
+                const L = Math.hypot(vx, vy);
+                if (L > 1e-6) { dirX = vx / L; dirY = vy / L; }
+            }
+            // 落点：从屏幕中心沿前进反方向射线与安全区（内缩 edgeInset）边界的交点；
+            //       若落入界面遮挡区（excludeRects）则沿射线向内二分找到最远的合法落点
+            const insetMinX = rect.minX + edgeInset, insetMaxX = rect.maxX - edgeInset;
+            const insetMinY = rect.minY + edgeInset, insetMaxY = rect.maxY - edgeInset;
+            const vxRay = -dirX, vyRay = -dirY;
+            const rayAt = function (t) { return { x: cxs + vxRay * t, y: cys + vyRay * t }; };
+            let tHit = Infinity;
+            if (vxRay > 1e-6) tHit = Math.min(tHit, (insetMaxX - cxs) / vxRay);
+            else if (vxRay < -1e-6) tHit = Math.min(tHit, (insetMinX - cxs) / vxRay);
+            if (vyRay > 1e-6) tHit = Math.min(tHit, (insetMaxY - cys) / vyRay);
+            else if (vyRay < -1e-6) tHit = Math.min(tHit, (insetMinY - cys) / vyRay);
+            if (!isFiniteNumber(tHit) || tHit < 0) tHit = 0;
+            if (tHit > 0 && !isSafePos(rayAt(tHit), 0)) {
+                let lo = 0, hi = tHit;
+                for (let it = 0; it < 14; it++) {
+                    const mid = (lo + hi) / 2;
+                    if (isSafePos(rayAt(mid), 0)) lo = mid; else hi = mid;
+                }
+                tHit = lo;
+            }
+            if (tHit > 4) tHit -= 2; // 留 2px 余量
+            const rayEnd = rayAt(tHit);
+            const landR = { x: Math.round(rayEnd.x), y: Math.round(rayEnd.y) };
+            if (!isSafePos(landR, 0)) {
+                landR.x = cxs + Math.trunc(rayEnd.x - cxs);
+                landR.y = cys + Math.trunc(rayEnd.y - cys);
+            }
+            const landing = isSafePos(landR, 0) ? landR : { x: cxs, y: cys };
+            const needDx = landing.x - tp.x, needDy = landing.y - tp.y;
+            const needLen = Math.hypot(needDx, needDy);
+            if (needLen < 4) {
+                throw new Error(`[建标·多屏] 第${round}轮：链标${pins[target].id} 预测屏幕(${tp.x}, ${tp.y}) 已在落点(${Math.round(landing.x)}, ${Math.round(landing.y)}) 附近但不在安全区内，` +
+                    `无法通过拖动把它移入视野（可能视野中心估计偏差过大），中止`);
+            }
+            let reqDx = needDx, reqDy = needDy;
+            if (needLen > maxDrag) { reqDx = needDx * maxDrag / needLen; reqDy = needDy * maxDrag / needLen; }
+            reqDx = Math.round(reqDx); reqDy = Math.round(reqDy);
+            if (Math.hypot(reqDx, reqDy) < 4) {
+                reqDx = needDx >= 0 ? 4 : -4;
+                reqDy = needDy >= 0 ? 4 : -4;
+            }
+
+            let beforeScan = scan;
+            if (!beforeScan || !beforeScan.length) { try { beforeScan = scanMapPins(); } catch (e) { beforeScan = []; } }
+            let beforeIcons = null;
+            try { beforeIcons = await snapMapIcons(); } catch (eIcon0) { beforeIcons = null; }
+
+            let okMove = false, moved = null, how = "";
+            for (let attempt = 1; attempt <= dragAttempts && !okMove; attempt++) {
+                const opts = attempt === 1 ? undefined : { startPoint: altStarts[(attempt - 2) % altStarts.length] };
+                log.info(`[建标·多屏] 第${round}轮拖动${attempt > 1 ? "（重试 " + attempt + "/" + dragAttempts + "）" : ""}：待建 ${pending.length} 个；` +
+                    `目标链标${pins[target].id} 预测屏幕(${tp.x}, ${tp.y}) → 落点(${Math.round(landing.x)}, ${Math.round(landing.y)})，请求鼠标位移(${reqDx}, ${reqDy})px` +
+                    `${opts ? `，换备用起点(${opts.startPoint[0]}, ${opts.startPoint[1]})` : ""}`);
+                await dragMapBy(reqDx, reqDy, opts);
+                dragCount++;
+                if (settleMs > 0) await sleep(settleMs);
+                let afterScan = [];
+                try { afterScan = scanMapPins(); } catch (e) { afterScan = []; }
+                if (!afterScan) afterScan = [];
+                const sh = measurePinShiftPx(beforeScan, afterScan, reqDx, reqDy, { minRatio: minRatio, maxRatio: maxRatio, matchTolPx: matchTol, minPins: minShiftPins });
+                let afterIcons = null;
+                try { afterIcons = await snapMapIcons(); } catch (eIcon1) { afterIcons = null; }
+                if (sh) {
+                    moved = sh; how = "链标位移"; okMove = true;
+                } else if (beforeIcons && afterIcons) {
+                    const ish = measureMapShiftPx(beforeIcons, afterIcons);
+                    if (ish && ish.n >= (beforeIcons.length <= 2 ? 1 : 2) && ish.dx * reqDx + ish.dy * reqDy > 0) {
+                        const r = Math.hypot(ish.dx, ish.dy) / Math.hypot(reqDx, reqDy);
+                        if (r >= minRatio && r <= maxRatio) {
+                            moved = { dx: ish.dx, dy: ish.dy, n: ish.n, rms: 0, ratio: r };
+                            how = "锚点图标位移";
+                            okMove = true;
+                        }
+                    }
+                }
+                if (!okMove && afterIcons) {
+                    // 最后兜底：图标星座绝对定位（s = mapScaleFactor / zArg 换算成 s=scale）直接得到视野中心世界坐标
+                    try {
+                        const k0 = Number(CONFIG.teleport.mapScaleFactor) > 0.5 ? Number(CONFIG.teleport.mapScaleFactor) : 2.33;
+                        const fit = locateMapViewCenter(afterIcons, k0 / scale);
+                        if (fit && fit.ok) {
+                            log.warn(`[建标·多屏] 链标/图标位移量测均失败，改用图标星座定位视野中心：票数${fit.votes} RMS ${fmt(fit.rms, 1)} 单位 → (${fmt(fit.x, 1)}, ${fmt(fit.y, 1)})`);
+                            center.x = fit.x; center.y = fit.y;
+                            moved = { dx: 0, dy: 0, n: 0, rms: fit.rms, absolute: true };
+                            how = "星座定位";
+                            okMove = true;
+                        }
+                    } catch (eAbs) { /* ignore */ }
+                }
+                if (okMove) {
+                    if (!moved.absolute) {
+                        center.x += moved.dx / scale;
+                        center.y += moved.dy / scale;
+                    }
+                    log.info(`[建标·多屏] 拖动到位（${how}，${moved.n} 个配对，残差 ${fmt(moved.rms || 0, 1)}px，` +
+                        `实测位移(${fmt(moved.dx, 1)}, ${fmt(moved.dy, 1)})px${moved.ratio ? "，生效比 " + fmt(moved.ratio, 2) : ""}）→ 视野中心(${fmt(center.x, 1)}, ${fmt(center.y, 1)})`);
+                    scan = afterScan;
+                } else {
+                    log.warn(`[建标·多屏] 第${round}轮拖动后未测到有效位移（拖动前/后扫描链标 ${beforeScan.length}→${afterScan.length} 个），第 ${attempt}/${dragAttempts} 次判定被吞/异常`);
+                    beforeScan = afterScan;
+                    beforeIcons = afterIcons;
+                }
+            }
+            if (!okMove) {
+                throw new Error(`[建标·多屏] 第${round}轮连续 ${dragAttempts} 次拖动后仍无法确定地图位移（剩余 ${pending.length} 个链标未建，已建 ${createdCount}/${n}），` +
+                    `请检查大地图是否被界面遮挡、拖动是否被吞，或缩短路线重试`);
+            }
+        }
+        if (pending.length > 0) {
+            throw new Error(`[建标·多屏] 超过最大轮次 ${maxRounds} 仍有 ${pending.length} 个链标未建（已建 ${createdCount}/${n}），请增大 chain.multiScreen.maxRounds 或检查路线`);
+        }
+        log.info(`[建标·多屏] 全部 ${n} 个链标创建完成：共拖动 ${dragCount} 次；整数像素回写平均偏移 ${fmt(snapSum / Math.max(1, snapN), 2)} 单位、最大 ${fmt(snapMax, 2)} 单位；校验未对上 ${verifyMissing} 个`);
+        if (!scan || !scan.length) { try { scan = scanMapPins(); } catch (e) { scan = []; } }
+        return scan || [];
     }
 
     /**
@@ -1665,6 +2319,86 @@
         return { kScale: snapped, rawScale: best.kScale, best: best };
     }
 
+    /**
+     * v1.0.3：锚点已知位置（刚传送到锚点）时，标定「图标观测像素固定偏置」与初始 ρ。
+     * 模型（固定方向系）：obs_i = -k·ρ·D_i + b，D_i = 链标设计坐标 - 锚点。
+     * 多链标回归同时求斜率 ρ 与截距 b（固定像素偏置，来自模板/图标中心与小地图中心不重合），
+     * 后续定位全部扣除 b，避免 1px≈1.7 世界单位的系统偏差。
+     */
+    async function calibrateObsBiasAtAnchor(shared) {
+        const MM = CONFIG.minimap;
+        const CH = CONFIG.chain;
+        const prevBias = shared.obsBias || { x: 0, y: 0 };
+        shared.obsBias = { x: 0, y: 0 };
+        const fits = [];
+        try {
+            for (let f = 0; f < 4; f++) {
+                let cands = [];
+                const t0 = Date.now();
+                while (!cands.length && Date.now() - t0 < 600) {
+                    cands = scanMinimapCandidates();
+                    if (!cands.length) await sleep(80);
+                }
+                if (cands.length) {
+                    const cam = getCameraCached(shared);
+                    const obs = buildObsVector(cands, cam, shared);
+                    if (obs && obs.length) {
+                        const rhoPrior = clampNum(shared.rhoEst, CH.rhoMin, CH.rhoMax);
+                        const matched = collectPairsAt(shared, obs, shared.anchor, Math.max(12, MM.matchGatePx + 2), rhoPrior, undefined);
+                        if (matched && matched.length >= 2) {
+                            const kpp = getKEff(shared);
+                            const n = matched.length;
+                            let mdx = 0, mdy = 0, mox = 0, moy = 0;
+                            for (let i = 0; i < n; i++) { mdx += matched[i].dx; mdy += matched[i].dy; mox += matched[i].obs.x; moy += matched[i].obs.y; }
+                            mdx /= n; mdy /= n; mox /= n; moy /= n;
+                            let covX = 0, covY = 0, varX = 0, varY = 0;
+                            for (let i = 0; i < n; i++) {
+                                const ddx = matched[i].dx - mdx, ddy = matched[i].dy - mdy;
+                                covX += ddx * (matched[i].obs.x - mox);
+                                covY += ddy * (matched[i].obs.y - moy);
+                                varX += ddx * ddx; varY += ddy * ddy;
+                            }
+                            // v1.3.1：按轴拟合并向 1.0 正则（λ=rhoPriorWeight）；单轴分布过窄（起步只有 2 个几乎同 y 的链标）
+                            // 不再硬拟斜率，改用两轴合并的正则估计，避免把 4% 级 y 比例误差固化后在长路线上放大成 20+ 单位位置误差
+                            const totVar = varX + varY;
+                            if (totVar >= 30) {
+                                const lambdaCal = Number(CH.rhoPriorWeight) > 0 ? Number(CH.rhoPriorWeight) : 1200;
+                                const minAxisVar = 600;
+                                const regRho = function (varSum, dataRho) {
+                                    const v = Number(varSum) || 0;
+                                    const d = clampNum(Number(dataRho) || 1, CH.rhoMin, CH.rhoMax);
+                                    return clampNum((lambdaCal * 1.0 + v * d) / (lambdaCal + v), CH.rhoMin, CH.rhoMax);
+                                };
+                                const rhoAll = regRho(totVar, -(covX + covY) / (totVar * kpp));
+                                let rx, ry;
+                                if (varX >= minAxisVar) rx = regRho(varX, -covX / (varX * kpp)); else rx = rhoAll;
+                                if (varY >= minAxisVar) ry = regRho(varY, -covY / (varY * kpp)); else ry = rhoAll;
+                                fits.push({ n: n, rx: rx, ry: ry, bx: mox + kpp * rx * mdx, by: moy + kpp * ry * mdy });
+                            }
+                        }
+                    }
+                }
+                await sleep(60);
+            }
+        } finally {
+            shared.obsBias = prevBias;
+        }
+        if (!fits.length) {
+            shared.obsBias = { x: 0, y: 0 };
+            log.warn("[标定] 锚点像素偏置标定失败（可用链标不足 2 个），沿用偏置 0");
+            return;
+        }
+        let w = 0, rxS = 0, ryS = 0, bxS = 0, byS = 0;
+        for (let i = 0; i < fits.length; i++) { const q = fits[i]; w += q.n; rxS += q.rx * q.n; ryS += q.ry * q.n; bxS += q.bx * q.n; byS += q.by * q.n; }
+        const bx = clampNum(bxS / w, -5, 5), by = clampNum(byS / w, -5, 5);
+        const rx = clampNum(rxS / w, CH.rhoMin, CH.rhoMax), ry = clampNum(ryS / w, CH.rhoMin, CH.rhoMax);
+        shared.rhoX = rx; shared.rhoY = ry;
+        shared.rhoEst = (rx + ry) / 2;
+        shared.obsBias = { x: bx, y: by };
+        log.info(`[标定] 锚点像素偏置 b=(${fmt(bx, 3)}, ${fmt(by, 3)})px，初始 ρ=(${fmt(rx, 4)}, ${fmt(ry, 4)})（x/y 轴分别拟合 ${fits.length} 帧，每帧链标 ${fits.map(function (q) { return q.n; }).join("/")} 个；` +
+            `未扣除时相当于位置偏差 (${fmt(bx / getKEff(shared), 2)}, ${fmt(by / getKEff(shared), 2)}) 世界单位）`);
+    }
+
     // =====================================================================
     // 6. 链标定位：多图标线性回归同时求 P 与 ρ
     // =====================================================================
@@ -1672,12 +2406,14 @@
         const MM = CONFIG.minimap;
         if (shared.facing === "player" && cam === null) return null;
         const rotOff = shared.facing === "player" ? (cam - 270) : 0;
+        const bias = shared.obsBias || { x: 0, y: 0 };
         const obs = [];
         for (let i = 0; i < candidates.length; i++) {
             const c = candidates[i];
             const vx = c.cx - MM.centerX, vy = c.cy - MM.centerY;
             const rv = rotOff === 0 ? { x: vx, y: vy } : rotateVec(vx, vy, rotOff);
-            obs.push({ x: rv.x, y: rv.y, rad: Math.hypot(vx, vy) });
+            // v1.0.3：扣除锚点标定得到的固定像素偏置（模板中心/图标几何偏移）
+            obs.push({ x: rv.x - bias.x, y: rv.y - bias.y, rad: Math.hypot(vx, vy) });
         }
         return obs;
     }
@@ -1766,11 +2502,14 @@
         const MM = CONFIG.minimap;
         const kpp = getKEff(shared, kScaleOpt);
         const anchor = shared.anchor;
+        const CHR = CONFIG.chain;
+        const rhoX = clampNum(isFiniteNumber(shared.rhoX) ? shared.rhoX : rhoPrior, CHR.rhoMin, CHR.rhoMax);
+        const rhoY = clampNum(isFiniteNumber(shared.rhoY) ? shared.rhoY : rhoPrior, CHR.rhoMin, CHR.rhoMax);
         const preds = [];
         for (let i = 0; i < shared.pins.length; i++) {
             const pin = shared.pins[i];
             const dx = pin.designX - anchor.x, dy = pin.designY - anchor.y;
-            const wx = anchor.x + rhoPrior * dx, wy = anchor.y + rhoPrior * dy;
+            const wx = anchor.x + rhoX * dx, wy = anchor.y + rhoY * dy;
             const px = kpp * (Pguess.x - wx), py = kpp * (Pguess.y - wy);
             if (Math.hypot(px, py) > MM.iconVisibleRadiusPx) continue;
             preds.push({ pin: pin, px: px, py: py, dx: dx, dy: dy });
@@ -1797,44 +2536,156 @@
         return matched.length ? matched : null;
     }
 
-    /** 多图标线性回归求 ρ 与 P */
+    /** 多图标平均求 P；v1.0.5：ρ=(ρx,ρy) 用锚点标定值固定（避免逐帧回归噪声），P=锚点+mean(obs/k + ρ∘D) */
     function resolveFromMatched(shared, matched, rhoPrior) {
-        const MM = CONFIG.minimap;
         const CH = CONFIG.chain;
         const kpp = getKEff(shared);
         const anchor = shared.anchor;
-        let rho = rhoPrior;
-        if (matched.length >= 2) {
-            let dbarX = 0, dbarY = 0, ybarX = 0, ybarY = 0;
-            for (let i = 0; i < matched.length; i++) {
-                const m = matched[i];
-                dbarX += m.dx; dbarY += m.dy;
-                ybarX += m.obs.x / kpp; ybarY += m.obs.y / kpp;
-            }
-            dbarX /= matched.length; dbarY /= matched.length;
-            ybarX /= matched.length; ybarY /= matched.length;
-            let varD = 0, cov = 0;
-            for (let i = 0; i < matched.length; i++) {
-                const m = matched[i];
-                const ddx = m.dx - dbarX, ddy = m.dy - dbarY;
-                const yyx = m.obs.x / kpp - ybarX, yyy = m.obs.y / kpp - ybarY;
-                varD += ddx * ddx + ddy * ddy;
-                cov += ddx * yyx + ddy * yyy;
-            }
-            if (varD > 40) {
-                const raw = -cov / varD;
-                const lam = CH.rhoPriorWeight;
-                rho = clampNum((lam * rhoPrior + varD * raw) / (varD + lam), CH.rhoMin, CH.rhoMax);
-            }
-        }
+        const rhoX = clampNum(isFiniteNumber(shared.rhoX) ? shared.rhoX : rhoPrior, CH.rhoMin, CH.rhoMax);
+        const rhoY = clampNum(isFiniteNumber(shared.rhoY) ? shared.rhoY : rhoPrior, CH.rhoMin, CH.rhoMax);
         let sx = 0, sy = 0;
         for (let i = 0; i < matched.length; i++) {
             const m = matched[i];
-            sx += m.obs.x / kpp + rho * m.dx;
-            sy += m.obs.y / kpp + rho * m.dy;
+            sx += m.obs.x / kpp + rhoX * m.dx;
+            sy += m.obs.y / kpp + rhoY * m.dy;
         }
         const P = { x: anchor.x + sx / matched.length, y: anchor.y + sy / matched.length };
-        return { P: P, rho: rho, matched: matched, global: false, globalResidual: 0 };
+        return { P: P, rho: (rhoX + rhoY) / 2, rhoX: rhoX, rhoY: rhoY, matched: matched, global: false, globalResidual: 0 };
+    }
+
+    /**
+     * v1.3.1：行走中在线修正 ρ（链标设计坐标相对锚点的比例）。
+     *   模型（固定方向系）：obs/k = (P − 锚点) − ρ·D，D = 链标设计坐标 − 锚点。
+     *   对匹配到的链标按轴回归 ρ，并向 1.0 正则（λ=rhoPriorWeight），仅当：
+     *   匹配数 ≥ minMatches、该轴 Σ(D-D̄)² ≥ minVarPerAxis、修正后残差 RMS ≤ maxRmsPx 时才小步更新。
+     *   作用：锚点起步只有 2 个链标且几乎同 y 时，初始 ρy 可能标错几个百分点；长路线上该误差按 D 线性放大
+     *   （实测 ρy 偏 +4.4% 时 550 单位处偏 25 世界单位）。行走中链标覆盖拉宽后在线把 ρ 拉回真值，
+     *   闭环追踪即可回到正确坐标。
+     */
+    function maybeUpdateRhoFromMatched(shared, matched) {
+        const CH = CONFIG.chain;
+        const R = CH.rhoOnline || {};
+        if (R.enabled === false) return false;
+        const n = matched ? matched.length : 0;
+        const minN = Number(R.minMatches) > 0 ? Number(R.minMatches) : 3;
+        if (n < minN) return false;
+        const kpp = getKEff(shared);
+        if (!(kpp > 0)) return false;
+        const lambda = Number(CH.rhoPriorWeight) > 0 ? Number(CH.rhoPriorWeight) : 1200;
+        const minVar = Number(R.minVarPerAxis) >= 0 ? Number(R.minVarPerAxis) : 600;
+        const maxRmsPx = Number(R.maxRmsPx) > 0 ? Number(R.maxRmsPx) : 2.2;
+        const alpha = Number(R.alpha) > 0 ? Number(R.alpha) : 0.18;
+        const minDelta = Number(R.minDelta) >= 0 ? Number(R.minDelta) : 0.0015;
+        const dxA = new Array(n), dyA = new Array(n), uxA = new Array(n), uyA = new Array(n);
+        let mdx = 0, mdy = 0, mux = 0, muy = 0;
+        for (let i = 0; i < n; i++) {
+            const m = matched[i];
+            dxA[i] = m.dx; dyA[i] = m.dy;
+            uxA[i] = m.obs.x / kpp; uyA[i] = m.obs.y / kpp;
+            mdx += dxA[i]; mdy += dyA[i]; mux += uxA[i]; muy += uyA[i];
+        }
+        mdx /= n; mdy /= n; mux /= n; muy /= n;
+        let varX = 0, varY = 0, covX = 0, covY = 0;
+        for (let i = 0; i < n; i++) {
+            const ddx = dxA[i] - mdx, ddy = dyA[i] - mdy;
+            const xx = uxA[i] - mux, yy = uyA[i] - muy;
+            varX += ddx * ddx; varY += ddy * ddy;
+            covX += xx * ddx; covY += yy * ddy;
+        }
+        const rxCur = clampNum(isFiniteNumber(shared.rhoX) ? shared.rhoX : 1.0, CH.rhoMin, CH.rhoMax);
+        const ryCur = clampNum(isFiniteNumber(shared.rhoY) ? shared.rhoY : 1.0, CH.rhoMin, CH.rhoMax);
+        const tryAxis = function (varSum, covSum, cur, uArr, dArr) {
+            if (!(varSum >= minVar)) return null;
+            const dataRho = clampNum(-covSum / varSum, CH.rhoMin, CH.rhoMax);
+            const est = clampNum((lambda * 1.0 + varSum * dataRho) / (lambda + varSum), CH.rhoMin, CH.rhoMax);
+            let s = 0;
+            for (let i = 0; i < n; i++) { const r = uArr[i] + est * dArr[i]; s += r * r; }
+            const rmsPx = Math.sqrt(s / n) * kpp;
+            if (rmsPx > maxRmsPx) return null;
+            const delta = est - cur;
+            if (Math.abs(delta) < minDelta) return null;
+            const next = clampNum(cur + alpha * delta, CH.rhoMin, CH.rhoMax);
+            if (Math.abs(next - cur) < 1e-6) return null;
+            return { next: next, est: est, rmsPx: rmsPx };
+        };
+        const fx = tryAxis(varX, covX, rxCur, uxA, dxA);
+        const fy = tryAxis(varY, covY, ryCur, uyA, dyA);
+        if (!fx && !fy) return false;
+        if (fx) shared.rhoX = fx.next;
+        if (fy) shared.rhoY = fy.next;
+        shared.rhoEst = (shared.rhoX + shared.rhoY) / 2;
+        const now = Date.now();
+        const logInt = Number(R.logIntervalMs) >= 0 ? Number(R.logIntervalMs) : 2000;
+        if (now - (shared.lastRhoUpdateLogAt || 0) >= logInt) {
+            shared.lastRhoUpdateLogAt = now;
+            log.info(`[标定] 在线修正ρ：x ${fmt(rxCur, 4)}→${fmt(shared.rhoX, 4)}${fx ? "（拟合 " + fmt(fx.est, 4) + " 残差 " + fmt(fx.rmsPx, 2) + "px）" : "（保持）"}，` +
+                `y ${fmt(ryCur, 4)}→${fmt(shared.rhoY, 4)}${fy ? "（拟合 " + fmt(fy.est, 4) + " 残差 " + fmt(fy.rmsPx, 2) + "px）" : "（保持）"}；` +
+                `匹配 ${n} 个链标，varX=${fmt(varX, 0)} varY=${fmt(varY, 0)}`);
+        }
+        return true;
+    }
+
+    /**
+     * v1.3.1：真实坐标比例修正（可选；只在 BGI getPositionFromMap 可用时生效，黑图/接口不可用时完全不参与）。
+     *   现象：600 单位长路线上，定位估算相对锚点存在约 +1% 的轴向比例偏差（est−锚点 ≈ 1.01×(real−锚点)），
+     *   到达诊断显示「估算−目标」<1 单位，但「真实−目标」沿 y 轴随距离线性增长到 −6 单位（后半段）。
+     *   原因：小地图链标设计坐标（图标库坐标系）与 BGI 真实坐标存在约 0.9% 的比例差，ρ 单靠匹配回归吸收不了。
+     *   处理：每次到达诊断拿到真实坐标时，按轴累计「(真实−锚点)/(估算−锚点)」比值并取中位，小步修正比例系数 s；
+     *   之后定位帧按 P′ = 锚点 + s∘(P−锚点) 投到真实坐标帧，使闭环真正走向真实目标点。
+     */
+    function applyRealScaleToPos(shared, P) {
+        const S = shared && shared.realScale;
+        if (!S || !P) return P;
+        if (S.x === 1 && S.y === 1) return P;
+        const a = shared.anchor;
+        return { x: a.x + (P.x - a.x) * S.x, y: a.y + (P.y - a.y) * S.y };
+    }
+
+    function learnRealScaleFromDiag(shared, posEst, real) {
+        const CH = CONFIG.chain;
+        const RS = (CH && CH.realScale) || {};
+        if (RS.enabled === false) return false;
+        if (!shared || !shared.realScale || !shared.realSamples) return false;
+        if (!posEst || !real) return false;
+        const minAxis = Number(RS.minAxisUnits) >= 0 ? Number(RS.minAxisUnits) : 60;
+        const win = Number(RS.window) > 0 ? Number(RS.window) : 9;
+        const alpha = Number(RS.alpha) > 0 ? Number(RS.alpha) : 0.35;
+        const lo = Number(RS.clampLo) > 0 ? Number(RS.clampLo) : 0.965;
+        const hi = Number(RS.clampHi) > 0 ? Number(RS.clampHi) : 1.035;
+        const minN = Number(RS.minSamples) > 0 ? Number(RS.minSamples) : 2;
+        const a = shared.anchor;
+        let changed = false;
+        const bits = [];
+        const axes = ["x", "y"];
+        for (let k = 0; k < axes.length; k++) {
+            const ax = axes[k];
+            const e = posEst[ax] - a[ax];
+            const t = real[ax] - a[ax];
+            if (Math.abs(e) < minAxis) continue;
+            const ratio = t / e;
+            if (!(ratio > 0.9 && ratio < 1.1)) continue;   // 真实坐标跳变/读错等异常不采信
+            const arr = shared.realSamples[ax];
+            arr.push(ratio);
+            while (arr.length > win) arr.shift();
+            if (arr.length < minN) continue;
+            const sorted = arr.slice().sort(function (p, q) { return p - q; });
+            const med = sorted[Math.floor(sorted.length / 2)];
+            const cur = shared.realScale[ax];
+            const next = clampNum(cur * (1 + alpha * (med - 1)), lo, hi);
+            if (Math.abs(next - cur) > 0.0003) {
+                shared.realScale[ax] = next;
+                changed = true;
+                bits.push(`${ax} ${fmt(cur, 4)}→${fmt(next, 4)}（中位比 ${fmt(med, 4)}，样本 ${arr.length}）`);
+            }
+        }
+        if (changed) {
+            const now = Date.now();
+            if (now - (shared.lastRealScaleLogAt || 0) >= (Number(RS.logIntervalMs) >= 0 ? Number(RS.logIntervalMs) : 3000)) {
+                shared.lastRealScaleLogAt = now;
+                log.info(`[标定] 真实坐标比例修正：${bits.join("，")}；后续定位按锚点缩放投到真实坐标帧`);
+            }
+        }
+        return changed;
     }
 
     function meanPairDist(matched) {
@@ -2040,7 +2891,9 @@
         }
         if (!chosen) return null;
         maybeUpdateKScaleFromMatched(shared, chosen, rhoPrior);
+        maybeUpdateRhoFromMatched(shared, chosen);
         const res = resolveFromMatched(shared, chosen, rhoPrior);
+        if (res && res.P) res.P = applyRealScaleToPos(shared, res.P);
         if (chosenIsGlobal) {
             res.global = true;
             res.globalResidual = chosenGlobalResidual;
@@ -2589,6 +3442,7 @@
             `，ρ=${fmt(shared.rhoEst, 4)}`);
         const real = await tryReadRealPos(tag);
         if (!real) return;
+        if (posEst) learnRealScaleFromDiag(shared, posEst, real);
         const dx = real.x - target.x, dy = real.y - target.y;
         const dist = Math.hypot(dx, dy);
         let extra = "";
@@ -2636,6 +3490,12 @@
     /** 世界坐标中的目标方位（屏幕角：0=右，90=下，180=左，270=上；与 getCameraOrientation 一致） */
     function bearingToPoint(pos, target) {
         return screenAngleDeg(-(target.x - pos.x), -(target.y - pos.y));
+    }
+
+    /** v1.0.13：bearingToPoint 的逆——朝该方位角前进时的世界单位方向向量（180°→+x，270°→+y） */
+    function worldForwardOfBearing(bearingDeg) {
+        const r = bearingDeg * Math.PI / 180;
+        return { x: -Math.cos(r), y: -Math.sin(r) };
     }
 
     /** 每帧定位：读相机朝向（并消费上一轮转向的在线校准）→ 扫小地图 → 链标回归定位 → EMA 平滑 */
@@ -3515,16 +4375,168 @@
     // ---------------------------------------------------------------------
     // 8.5 MoveCloseTo（照 BGI PathExecutor.MoveCloseTo：精确接近目标点）
     // ---------------------------------------------------------------------
+    /** v1.0.3：静止时多帧原始定位平均（不经过 EMA 滞后），压低模板匹配 1px 量化噪声
+     *  v1.0.13：earlyAgreeUnits > 0 时前 2 帧结果一致（≤该值）就提前结束采样（省 2 帧定位耗时），不一致再多采到 samples 帧 */
+    async function readStablePosition(shared, samples, gapMs, where, earlyAgreeUnits) {
+        const n = Math.max(1, Number(samples) || 1);
+        const agree = Number(earlyAgreeUnits) || 0;
+        const raw = [];
+        let lastF = null;
+        for (let k = 0; k < n; k++) {
+            const f = await waitForPosition(shared, where);
+            lastF = f;
+            if (f.loc && f.loc.P) raw.push({ x: f.loc.P.x, y: f.loc.P.y });
+            if (k < n - 1) {
+                if (agree > 0 && raw.length >= 2) {
+                    let sx = 0, sy = 0;
+                    for (let i = 0; i < raw.length; i++) { sx += raw[i].x; sy += raw[i].y; }
+                    const cx = sx / raw.length, cy = sy / raw.length;
+                    let sp0 = 0;
+                    for (let i = 0; i < raw.length; i++) sp0 = Math.max(sp0, Math.hypot(raw[i].x - cx, raw[i].y - cy));
+                    if (sp0 <= agree) break;
+                }
+                await sleep(Math.max(0, Number(gapMs) || 0));
+            }
+        }
+        if (!raw.length) return { P: shared.ps, cam: lastF ? lastF.cam : null, spread: 0 };
+        let ax = 0, ay = 0;
+        for (let i = 0; i < raw.length; i++) { ax += raw[i].x; ay += raw[i].y; }
+        const P = { x: ax / raw.length, y: ay / raw.length };
+        let spread = 0;
+        for (let i = 0; i < raw.length; i++) spread = Math.max(spread, Math.hypot(raw[i].x - P.x, raw[i].y - P.y));
+        shared.ps = { x: P.x, y: P.y };
+        return { P: P, cam: lastF ? lastF.cam : null, spread: spread };
+    }
+
+    /** v1.2：按过键后的稳定采样——先把 4 帧和「按键前位置」比，旧值帧（距按键前 <0.08；静止时同帧匹配结果完全一致，旧帧位移≈0）不参与平均；
+     *  整段都是旧值 / 4 帧里新帧不足 2 个（刷新刚好跨过采样窗口，新旧混合）→ 等 staleRetryMs 再完整补采一次。
+     *  避免旧位置被当成“没走动”（重复按键）或新旧帧平均成半步位置（误判）。 */
+    async function readStableAfterPress(shared, samples, gapMs, where, prevPos, staleRetryMs, initEarlyAgreeUnits) {
+        const n = Math.max(1, Number(samples) || 1);
+        const gap = Math.max(0, Number(gapMs) || 0);
+        const initAgree = Number(initEarlyAgreeUnits) || 0;
+        // v1.2：按后采样收集到 2 个新帧即提前结束（省后续帧与间隔）；起手静止采样（无 prevPos）改为「帧间一致即停」
+        const collect = async function (whereTag, isAfterPress) {
+            const raw = [];
+            let lastF = null;
+            let fresh = 0;
+            for (let k = 0; k < n; k++) {
+                const f = await waitForPosition(shared, whereTag);
+                lastF = f;
+                if (f.loc && f.loc.P) {
+                    const px = f.loc.P.x, py = f.loc.P.y;
+                    raw.push({ x: px, y: py });
+                    if (isAfterPress) {
+                        if (prevPos && Math.hypot(px - prevPos.x, py - prevPos.y) >= 0.08) fresh++;
+                    }
+                }
+                if (k >= 1) {
+                    if (isAfterPress) {
+                        if (prevPos && fresh >= 2) break;
+                    } else if (initAgree > 0 && raw.length >= 2) {
+                        let sx = 0, sy = 0;
+                        for (let i = 0; i < raw.length; i++) { sx += raw[i].x; sy += raw[i].y; }
+                        const cx = sx / raw.length, cy = sy / raw.length;
+                        let sp0 = 0;
+                        for (let i = 0; i < raw.length; i++) sp0 = Math.max(sp0, Math.hypot(raw[i].x - cx, raw[i].y - cy));
+                        if (sp0 <= initAgree) break;
+                    }
+                }
+                if (k < n - 1) await sleep(gap);
+            }
+            return { raw: raw, cam: lastF ? lastF.cam : null };
+        };
+        const finish = function (raw, cam, retried) {
+            if (!raw.length) return { P: shared.ps, cam: cam, spread: 0, retried: retried, newFrames: 0 };
+            let ax = 0, ay = 0;
+            for (let i = 0; i < raw.length; i++) { ax += raw[i].x; ay += raw[i].y; }
+            const P = { x: ax / raw.length, y: ay / raw.length };
+            let spread = 0;
+            for (let i = 0; i < raw.length; i++) spread = Math.max(spread, Math.hypot(raw[i].x - P.x, raw[i].y - P.y));
+            shared.ps = { x: P.x, y: P.y };
+            return { P: P, cam: cam, spread: spread, retried: retried, newFrames: raw.length };
+        };
+        const splitFresh = function (raw) {
+            if (!prevPos) return { fresh: raw, oldCount: 0 };
+            const fresh = [];
+            let oldCount = 0;
+            for (let i = 0; i < raw.length; i++) {
+                if (Math.hypot(raw[i].x - prevPos.x, raw[i].y - prevPos.y) >= 0.08) fresh.push(raw[i]);
+                else oldCount++;
+            }
+            return { fresh: fresh, oldCount: oldCount };
+        };
+        if (!prevPos) {
+            // 起手静止采样：无需新旧过滤，帧间一致可提前结束
+            const r0 = await collect(where, false);
+            return finish(r0.raw, r0.cam, false);
+        }
+        let r = await collect(where, true);
+        if (!r.raw.length) return finish(r.raw, r.cam, false);
+        const first = splitFresh(r.raw);
+        const needNew = Math.min(2, n);
+        if (first.fresh.length < needNew) {
+            const why = first.fresh.length === 0 ? "整段旧值" : `新旧混合(新帧 ${first.fresh.length}/${r.raw.length})`;
+            log.info(`[精确] ${where} 采样${why}（${staleRetryMs}ms 后补采）`);
+            if (staleRetryMs > 0) await sleep(staleRetryMs);
+            r = await collect(where + "·补采", true);
+            if (!r.raw.length) return finish(r.raw, r.cam, true);
+            const second = splitFresh(r.raw);
+            if (second.fresh.length > 0) return finish(second.fresh, r.cam, true);
+            return finish(r.raw, r.cam, true); // 补采后仍全旧：确实没走动/被挡
+        }
+        return finish(first.fresh, r.cam, false);
+    }
+
     async function moveCloseToTarget(target, shared) {
         const P = CONFIG.pathing;
         const C = CONFIG.camera;
         const label = `#${target.seq}(${target.type || "target"})`;
-        log.info(`[精确] ${label} 进入精确接近：每步先对准 ≤${C.alignTolDeg}°（目标方位 EMA 平滑，偏角连续 >${P.closeToFaceTolDeg}° 才转）` +
-            `再点按 W ${P.closeToPressMs}ms、停 ${P.closeToPauseMs}ms，< ${P.closeToTolUnits} 单位停，最多 ${P.closeToMaxSteps} 步`);
+        const stableN = Math.max(1, Number(P.closeToStableSamples) || 1);
+        const earlyAgree = Number(P.closeToStableAgreeUnits) || 0;
+        const startAimDeg = Number(P.closeToAimStartDeg) || 4;
+        const lockBreakDeg = Number(P.closeToLockBreakDeg) || 10;
+        const maxAims = Math.max(0, Number(P.closeToMaxAims) || 0);
+        const pressMs = Math.max(50, Number(P.closeToPressMs) || 200);
+        const backPressMs = Math.max(50, Number(P.closeToBackPressMs) || 200);
+        const backKey = String(P.closeToBackKey || "S");
+        const walkSpeedPrior = Math.max(0.5, Number(P.closeToWalkSpeed) || 5.2);
+        const speedPriorSec = Math.max(0, Number(P.closeToSpeedPriorSec) || 0.3);
+        const coarseMargin = Math.min(1, Math.max(0.3, Number(P.closeToCoarseMargin) || 0.94));
+        const coarseMin = Math.max(50, Number(P.closeToCoarseMinMs) || 200);
+        const coarseMax = Math.max(coarseMin, Number(P.closeToCoarseMaxMs) || 900);
+        const acceptAlongBase = Number(P.closeToAcceptAlongUnits) || 0.55;
+        const stallSteps = Math.max(2, Number(P.closeToStallSteps) || 3);
+        const backSpeedFactor = Math.min(0.95, Math.max(0.3, Number(P.closeToBackSpeedFactor) || 0.68));
+        const firstHoldMargin = Math.min(1, Math.max(0.5, Number(P.closeToFirstHoldMargin) || 0.80));
+        const staleRetryMs = Math.max(0, Number(P.closeToStaleRetryMs) || 100);
+        const pressMinMs = Math.max(50, Number(P.closeToPressMinMs) || 200);
+        const initEarlyAgree = Math.max(0, Number(P.closeToInitEarlyAgreeUnits) || 0.15);
+        // v1.0.16：速度自适应——用真实位移/按住时长实时估计当前角色的移动速度（不同角色/增益/地形/飞行游泳速度不同）
+        // v1.2：同一路线内沿用上一点校准的速度估计（相邻路径点地形/增益相近），首步即可用实测速度，提高一步到位率
+        const carriedSpeed = Number(shared && shared.closeSpeedEst);
+        const hasCarriedSpeed = isFinite(carriedSpeed) && carriedSpeed >= 2.2 && carriedSpeed <= 11;
+        let speedEst = hasCarriedSpeed ? carriedSpeed : walkSpeedPrior;
+        let speedDist = speedEst * speedPriorSec; // 先验：相当于默认速度走了 speedPriorSec 秒
+        let speedTime = speedPriorSec;
+        let speedCalibrated = hasCarriedSpeed;
+        let prevPos = null, prevFwd = null, prevHoldMs = 0, prevBack = false;
+        log.info(`[精确] ${label} 进入精确接近（v1.2 旧值补采+后退折算+首步保守+路线内速度沿用+采样提前结束）：起手对准一次（偏 >${startAimDeg}° 才转，容差 ≤${C.alignTolDeg}°），` +
+            `之后沿锁定方向按剩余沿向距离比例长按 W（${hasCarriedSpeed ? `沿用上点速度 ${fmt(speedEst, 2)}` : `先验速度 ${walkSpeedPrior}`} 单位/s，首步覆盖 ${Math.round((speedCalibrated ? coarseMargin : firstHoldMargin) * 100)}%，校准后 ${Math.round(coarseMargin * 100)}%）；` +
+            `每步用「实走位移/按住时长」更新速度估计；后退按 ${backKey} 速度×${backSpeedFactor} 折算按住时长（不转身、不转镜头）；` +
+            `按后只平均新帧，整段旧值/新旧混合→补等 ${staleRetryMs}ms 重采；最多 ${P.closeToMaxSteps} 步、连续 ${stallSteps} 步无进展收尾`);
         let steps = 0;
-        let smoothBearing = null;
-        let devFrames = 0;
+        let lockBearing = null;
+        let turns = 0;
+        let aims = 0;
+        let prevBest = Infinity;
+        let noProg = 0;
+        let backSteps = 0;
+        let backNoMove = 0;   // v1.0.19：S 退回连续无位移计数（身后被挡/上坡时 S 空按，及时收敛）
         const closeStartAt = Date.now();
+        const tailInfo = function () {
+            return `步数 ${steps - 1}，转向 ${turns} 次，${backKey} 退 ${backSteps} 步，速度估计 ${fmt(speedEst, 2)} 单位/s`;
+        };
         try {
             while (true) {
                 steps++;
@@ -3533,55 +4545,150 @@
                     break;
                 }
                 const tStep = Date.now();
-                const f = await waitForPosition(shared, `精确接近${label}`);
+                const prevPosSnap = prevPos;
+                const stable = await readStableAfterPress(shared, stableN, P.closeToStableGapMs, `精确接近${label}`, prevPosSnap, staleRetryMs, initEarlyAgree);
                 const tPos = Date.now();
-                const pos = f.P;
-                const dist = Math.hypot(target.x - pos.x, target.y - pos.y);
+                const pos = stable.P;
+                const camNow = stable.cam;
+                // v1.0.16：用上一步的真实位移更新速度估计（沿当步移动方向投影；未生效/被挡的步不计入）
+                // v1.2：后退步位移按 backSpeedFactor 折算回“前进等效”，避免 S 的慢速把速度估计拉低
+                if (prevPos && prevFwd && prevHoldMs >= 150) {
+                    const mx = pos.x - prevPos.x, my = pos.y - prevPos.y;
+                    const moved = (mx * prevFwd.x + my * prevFwd.y) * (prevBack ? -1 : 1);
+                    if (prevBack) {
+                        if (moved < 0.25) backNoMove++; else backNoMove = 0;
+                    } else {
+                        backNoMove = 0;
+                    }
+                    const expect = speedEst * prevHoldMs / 1000 * (prevBack ? backSpeedFactor : 1);
+                    const movedForSpeed = prevBack ? moved / backSpeedFactor : moved;
+                    if (moved >= 0.3 && moved <= expect * 2.2 + 0.8) {
+                        speedDist += movedForSpeed;
+                        speedTime += prevHoldMs / 1000;
+                        speedEst = Math.min(12, Math.max(2, speedDist / speedTime));
+                        speedCalibrated = true;
+                        if (shared) shared.closeSpeedEst = speedEst;
+                    }
+                    prevPos = null;
+                }
+                const stepLen = speedEst * pressMs / 1000;                  // W 单步(200ms)可达位移
+                const backStepLen = speedEst * backSpeedFactor * backPressMs / 1000; // v1.2：S 单步(200ms)可达位移
+                const acceptAlong = Math.min(0.8, Math.max(0.3, stepLen * 0.5));
+                const acceptDist = acceptAlong + 0.45;
+                const stepUnits = Math.max(0.8, stepLen * 1.15);
+                const backStepUnits = Math.max(0.55, backStepLen * 1.15);
+                const dx = target.x - pos.x, dy = target.y - pos.y;
+                const dist = Math.hypot(dx, dy);
                 if (dist < P.closeToTolUnits) {
                     log.info(`[精确] ${label} 已到达：位置(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)})，距点 ${fmt(dist, 2)} 单位（< ${P.closeToTolUnits}），` +
-                        `步数 ${steps - 1}，用时 ${fmt((Date.now() - closeStartAt) / 1000)}s`);
+                        `${tailInfo()}，帧散布 ${fmt(stable.spread, 2)}，用时 ${fmt((Date.now() - closeStartAt) / 1000)}s`);
                     break;
                 }
-                // 目标方位：EMA 平滑（近距离 1px 模板量化 + 位置 EMA 噪声会让方位抖 10~30°）
-                const rawBearing = bearingToPoint(pos, target);
-                if (smoothBearing === null) smoothBearing = rawBearing;
-                else smoothBearing = normDeg(smoothBearing + normDeg(rawBearing - smoothBearing) * P.closeToSmoothAlpha);
-                const diffNow = (f.cam === null || f.cam === undefined) ? null : normDeg(smoothBearing - f.cam);
-                const tFace0 = Date.now();
-                let didFace = false;
-                // v6.1.1：距目标 < closeToNoSteerDistUnits 时，只有「偏角 > closeToBigDiffDeg 且直行会偏出容差圈（横向偏差 > closeToPassLateralUnits）」才转；
-                //         否则继续直行即可进入 <2 容差圈，避免近距方位噪声带着来回摆头
-                const nearTarget = dist < P.closeToNoSteerDistUnits;
-                let wantSteer;
-                if (nearTarget) {
-                    const lateral = (diffNow === null) ? Infinity : dist * Math.abs(Math.sin(diffNow * Math.PI / 180));
-                    wantSteer = (diffNow !== null && Math.abs(diffNow) > P.closeToBigDiffDeg && lateral > P.closeToPassLateralUnits);
-                } else {
-                    wantSteer = (diffNow === null || Math.abs(diffNow) > P.closeToFaceTolDeg);
-                }
-                if (wantSteer) {
-                    // 滞回：连续 2 步偏角超阈值才真的转，避免定位噪声导致的单步误转
-                    devFrames++;
-                    if (diffNow === null || devFrames >= 2) {
-                        await faceToBearing(smoothBearing, shared, `精确${label}`, C.alignTolDeg, undefined, f.cam);
-                        devFrames = 0;
-                        didFace = true;
+                if (steps > 1) {
+                    if (dist < prevBest - 0.05) { prevBest = dist; noProg = 0; }
+                    else {
+                        noProg++;
+                        if (noProg >= stallSteps) {
+                            const why = dist <= acceptDist + 0.15 ? "步长极限/定位噪声底" : "连续无进展（可能被阻挡）";
+                            log.info(`[精确] ${label} 原地收敛：位置(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)})，距点 ${fmt(dist, 2)} 单位，` +
+                                `${why}，连续 ${noProg} 步无进展，${tailInfo()}，帧散布 ${fmt(stable.spread, 2)}，用时 ${fmt((Date.now() - closeStartAt) / 1000)}s`);
+                            break;
+                        }
                     }
                 } else {
-                    devFrames = 0;
+                    prevBest = dist;
+                    noProg = 0;
                 }
+
+                // v1.0.19：走过目标后按 S 连续 2 次都无位移（身后被挡/上坡推不动）且已在收尾距离内 → 直接收敛，不再空按 S
+                if (backNoMove >= 2 && dist <= acceptDist) {
+                    log.info(`[精确] ${label} 原地收敛：位置(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)})，距点 ${fmt(dist, 2)} 单位，` +
+                        `${backKey} 退回连续 ${backNoMove} 次无位移（身后被挡/步长极限），${tailInfo()}，帧散布 ${fmt(stable.spread, 2)}，用时 ${fmt((Date.now() - closeStartAt) / 1000)}s`);
+                    break;
+                }
+
+                const rawBearing = bearingToPoint(pos, target);
+                const hasCam = camNow !== null && camNow !== undefined;
+                const tFace0 = Date.now();
+                let didFace = false;
+                let faceNote = "";
+                if (lockBearing === null) {
+                    // v1.0.15/16 起手：只对准一次，之后锁定方向（目标在直线上方位不变，无需每步重算）
+                    lockBearing = rawBearing;
+                    if (!hasCam) {
+                        faceNote = "无相机不转";
+                    } else if (Math.abs(normDeg(lockBearing - camNow)) > startAimDeg) {
+                        faceNote = "起手对准";
+                        didFace = true;
+                        await faceToBearing(lockBearing, shared, `精确${label}`, C.alignTolDeg, undefined, camNow);
+                    } else {
+                        faceNote = "起手已正";
+                    }
+                } else if (hasCam && aims < maxAims) {
+                    // 仅在相机确实偏离锁定方向时重新对准（安全兜底）；目标横偏由定位噪声造成，转头无法消除，故不触发
+                    const camDev = Math.abs(normDeg(camNow - lockBearing));
+                    if (camDev > lockBreakDeg) {
+                        log.info(`[精确] ${label} 重新对准 #${aims + 1}（相机偏 ${fmt(camDev, 1)}°：锁定 ${fmt(lockBearing, 1)}° → 新方位 ${fmt(rawBearing, 1)}°）`);
+                        didFace = true;
+                        faceNote = "重新对准";
+                        await faceToBearing(rawBearing, shared, `精确${label}`, C.alignTolDeg, undefined, camNow);
+                        lockBearing = rawBearing;
+                        aims++;
+                        prevBest = Infinity;
+                        noProg = 0;
+                        backNoMove = 0;
+                    }
+                }
+                if (didFace) turns++;
                 const faceMs = didFace ? (Date.now() - tFace0) : 0;
-                keyDown("W");
-                await sleep(P.closeToPressMs);
-                keyUp("W");
+
+                const fwd = worldForwardOfBearing(lockBearing);
+                const along = dx * fwd.x + dy * fwd.y;
+                const lateral = Math.sqrt(Math.max(0, dist * dist - along * along));
+                // v1.0.16：沿向残差已进入单步可达极限（≤半步）→ 停在原地（继续按只会在 ±半步 之间来回振荡）
+                if (Math.abs(along) <= acceptAlong && dist <= acceptDist) {
+                    log.info(`[精确] ${label} 已达步长极限：位置(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)})，距点 ${fmt(dist, 2)} 单位` +
+                        `（沿向残差 ${fmt(along, 2)}，横偏 ${fmt(lateral, 2)}），${tailInfo()}，帧散布 ${fmt(stable.spread, 2)}，用时 ${fmt((Date.now() - closeStartAt) / 1000)}s`);
+                    break;
+                }
+                const back = along < 0;
+                const remain = Math.abs(along);
+                const moveKey = back ? backKey : "W";
+                const dirStepUnits = back ? backStepUnits : stepUnits;
+                let holdMs;
+                let modeNote;
+                const dirSpeed = speedEst * (back ? backSpeedFactor : 1);
+                const margin = speedCalibrated ? coarseMargin : firstHoldMargin;
+                const propMs = Math.round(remain * margin * 1000 / dirSpeed);
+                if (remain <= dirStepUnits) {
+                    // v1.2：收尾小步按剩余距离比例缩短按住时长（下限 pressMinMs；默认 200 即与单步一致）
+                    const fullMs = back ? backPressMs : pressMs;
+                    holdMs = Math.max(pressMinMs, Math.min(fullMs, propMs));
+                    modeNote = holdMs >= fullMs ? "单步" : "单步·缩短";
+                } else {
+                    holdMs = Math.max(coarseMin, Math.min(coarseMax, propMs));
+                    modeNote = `比例长按 ${Math.round(margin * 100)}%${speedCalibrated ? "·已校准" : "·先验"}${back ? "·后退" : ""}`;
+                }
+                keyDown(moveKey);
+                await sleep(holdMs);
+                try { keyUp(moveKey); } catch (e) { /* ignore */ }
+                await sleep(15);
+                try { keyUp(moveKey); } catch (e) { /* ignore */ }
                 if (P.closeToPauseMs > 0) await sleep(P.closeToPauseMs);
+                prevPos = { x: pos.x, y: pos.y };
+                prevFwd = { x: fwd.x, y: fwd.y };
+                prevHoldMs = holdMs;
+                prevBack = back;
+                if (back) backSteps++;
+                const diffNow = hasCam ? normDeg(rawBearing - camNow) : null;
                 if (P.closeToLogSteps) {
-                    log.info(`[精确] ${label} 第 ${steps} 步：距点 ${fmt(dist, 2)} 单位，偏角 ${diffNow === null ? "n/a" : fmt(diffNow, 1) + "°"}` +
-                        ` → ${didFace ? "已转向" : (nearTarget ? "近距不转" : "不转")}，定位 ${tPos - tStep}ms，转向 ${faceMs}ms，按键停 ${P.closeToPressMs + P.closeToPauseMs}ms`);
+                    log.info(`[精确] ${label} 第 ${steps} 步：距点 ${fmt(dist, 2)} 单位（沿向 ${fmt(along, 2)}，横偏 ${fmt(lateral, 2)}），偏角 ${diffNow === null ? "n/a" : fmt(diffNow, 1) + "°"}` +
+                        ` → ${didFace ? faceNote : (back ? "已越过目标" : "方向锁定")}，按 ${moveKey} ${holdMs}ms（${modeNote}），速度估计 ${fmt(speedEst, 2)} 单位/s，定位 ${tPos - tStep}ms，转向 ${faceMs}ms`);
                 }
             }
         } finally {
             try { keyUp("W"); } catch (e) { /* ignore */ }
+            try { keyUp(backKey); } catch (e) { /* ignore */ }
         }
         await sleep(P.closeToEndDelayMs);
     }
@@ -3606,7 +4713,9 @@
             await faceToBearing(bearing, shared, `方位点#${target.seq}`, C.alignTolDeg, undefined, f.cam);
         } else if (target.action !== "up_down_grab_leaf") {
             await moveToTarget(target, shared);
-            await diagArrival(`路径点#${target.seq}(${target.kind})`, target, shared.ps, shared);
+            if (!isPrecisePathPoint(target)) {
+                await diagArrival(`路径点#${target.seq}(${target.kind})`, target, shared.ps, shared);
+            }
         }
 
         // 神像接近点：转向神像后直行 + OCR 停止（路径终点）
@@ -3631,10 +4740,12 @@
             invalidateCameraCache(shared);
         }
 
-        // 4) IsTargetPoint → MoveCloseTo
-        if (isTargetPoint(target)) {
+        // 4) IsTargetPoint → MoveCloseTo；v1.0.18：普通 PATH 点同样按 target 标准精确到点
+        const isTarget = isTargetPoint(target);
+        const isPrecisePath = !isTarget && isPrecisePathPoint(target);
+        if (isTarget || isPrecisePath) {
             await moveCloseToTarget(target, shared);
-            await diagArrival(`精确到达#${target.seq}(${target.type})`, target, shared.ps, shared);
+            await diagArrival(`${isTarget ? "精确到达" : "路径点精确到达"}#${target.seq}(${target.type || "path"})`, target, shared.ps, shared);
         }
 
         // 5) AfterMoveToTarget：BGI 白名单动作；重试跳过动作时仍执行 combat_script
@@ -3672,7 +4783,13 @@
             anchor: anchor,
             pins: route.pins,
             rhoEst: CH.rhoInit,
+            rhoX: CH.rhoInit,            // v1.0.5：x/y 轴分别的链标位置比例（吸收建标点 x/y 比例偏差/建标缩放误差）
+            rhoY: CH.rhoInit,
+            realScale: { x: 1, y: 1 },   // v1.3.1：真实坐标比例修正（到达诊断实测学习；getPositionFromMap 不可用时保持 1）
+            realSamples: { x: [], y: [] },
+            lastRealScaleLogAt: 0,
             kScale: 1.0,                 // v6.5.0：小地图比例倍数（pxPerUnit × kScale = 实际 px/单位；城市≈3）
+            obsBias: { x: 0, y: 0 },     // v1.0.3：锚点标定得到的图标观测固定像素偏置
             lastScaleLogAt: 0,
             facing: "fixed",
             mouseSign: 1,
@@ -3765,8 +4882,12 @@
             }
         }
 
+        // ---- 9.2.2 v1.0.3：锚点已知位置 → 标定图标观测固定像素偏置 + 初始 ρ ----
+        await calibrateObsBiasAtAnchor(shared);
+
         log.info(`[执行] 开始：初始位置=锚点(${fmt(anchor.x, 2)}, ${fmt(anchor.y, 2)})，k=${fmt(getKEff(shared), 3)}px/单位（基准 ${fmt(MM.pxPerUnit, 3)} × 比例 ${fmt(getKScale(shared), 3)}），` +
-            `小地图模式=${shared.facing === "fixed" ? "固定方向" : "跟随视角"}，初始ρ=${fmt(shared.rhoEst, 3)}`);
+            `小地图模式=${shared.facing === "fixed" ? "固定方向" : "跟随视角"}，初始ρ=${fmt(shared.rhoEst, 3)}，` +
+            `观测偏置=(${fmt(shared.obsBias.x, 2)}, ${fmt(shared.obsBias.y, 2)})px`);
 
         const startAt = Date.now();
         let result = null;
@@ -4054,17 +5175,34 @@
         return chosen;
     }
 
-    async function setBigMapZoomSafe(target, label) {
+    async function setBigMapZoomSafe(target, label, maxAccept) {
         const T = CONFIG.teleport;
         let ok = false;
-        try {
-            await genshin.setBigMapZoomLevel(target);
-            ok = true;
-        } catch (e) {
-            log.warn(`[传送] setBigMapZoomLevel(${fmt(target, 2)}) 失败：${e && e.message ? e.message : e}`);
+        let z = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            ok = false;
+            try {
+                await genshin.setBigMapZoomLevel(target);
+                ok = true;
+            } catch (e) {
+                log.warn(`[传送] setBigMapZoomLevel(${fmt(target, 2)}) 失败：${e && e.message ? e.message : e}`);
+            }
+            await sleep(T.zoomSettleMs || 650);
+            // v1.0.9：等待缩放动画真正结束（连续两次读数一致）——从 6.0 直接跳到 4.4 时 500ms 只读到动画中间值 4.51，
+            //         恰好越过图标显示阈值（>4.4），导致锚点图标不显示、模板匹配把地形误当图标点错锚点。
+            z = readBigMapZoomSafe();
+            let prev = z;
+            for (let k = 0; k < 15; k++) {
+                await sleep(120);
+                const z2 = readBigMapZoomSafe();
+                if (z2 !== null && prev !== null && Math.abs(z2 - prev) < 0.005) { z = z2; break; }
+                prev = z2;
+                if (z2 !== null) z = z2;
+            }
+            // v1.0.9：BGI setBigMapZoomLevel 从远处一跳到 4.4 可能只落到上一档 4.51（>4.4 图标隐藏）；未达上限则再设一次
+            if (!(maxAccept > 0 && z !== null && z > Number(maxAccept))) break;
+            log.warn(`[传送] 缩放${label ? "（" + label + "）" : ""} 第 ${attempt} 次后实际=${fmt(z, 2)} > 上限 ${fmt(Number(maxAccept), 2)}，再设一次`);
         }
-        await sleep(T.zoomSettleMs || 500);
-        let z = readBigMapZoomSafe();
         if (z === null && ok) z = target;
         log.info(`[传送] 缩放${label ? "（" + label + "）" : ""}：目标=${fmt(target, 2)}，实际=${z === null ? "未知" : fmt(z, 2)}`);
         return z;
@@ -4181,7 +5319,7 @@
         const stepPx = fine ? (T.fineStepPx || 6) : (T.dragStepPxPerStep || 48);
         const stepDelayMs = fine ? (T.fineStepDelayMs || 32) : (T.dragStepDelayMs || 16);
         const pressDelayMs = fine ? (T.finePressDelayMs || 90) : (T.dragPressDelayMs || 60);
-        const holdMs = fine ? (T.fineHoldMs || 120) : 70;
+        const holdMs = fine ? (T.fineHoldMs || 120) : (T.dragHoldMs || 350);
         const avoidPad = Number(T.dragAvoidPaddingPx) >= 0 ? Number(T.dragAvoidPaddingPx) : 10;
         const avoidStep = T.dragAvoidStepPx || 8;
         const avoidMax = T.dragAvoidMaxShiftPx || 240;
@@ -4195,8 +5333,12 @@
             const sxi = Math.round(sx), syi = Math.round(sy);
             const startMinX = area[0] + Math.max(0, -sxi), startMaxX = area[2] - Math.max(0, sxi);
             const startMinY = area[1] + Math.max(0, -syi), startMaxY = area[3] - Math.max(0, syi);
-            const x0 = Math.round(clampNum(scx - sxi / 2, startMinX, startMaxX));
-            const y0 = Math.round(clampNum(scy - syi / 2, startMinY, startMaxY));
+            // v1.0.11：opts.startPoint 可指定优先起点（平移被吞时换备用起点重试；位移不变，仅整体平移起点/终点）
+            const hasPref = O.startPoint && isFiniteNumber(O.startPoint[0]) && isFiniteNumber(O.startPoint[1]);
+            const prefX = hasPref ? Number(O.startPoint[0]) : (scx - sxi / 2);
+            const prefY = hasPref ? Number(O.startPoint[1]) : (scy - syi / 2);
+            const x0 = Math.round(clampNum(prefX, startMinX, startMaxX));
+            const y0 = Math.round(clampNum(prefY, startMinY, startMaxY));
             const len = Math.hypot(sxi, syi);
             if (len < 1) break;
             // 起点避让：图标框内按下会被当成点选图标（地图拖不动），在安全区内找最近的干净起点，位移/步数不变
@@ -4220,10 +5362,16 @@
             leftButtonDown();
             try {
                 await sleep(pressDelayMs);
+                // v1.0.9：拖动改为相对位移注入（moveMouseBy）。原先每步 moveMouseTo 绝对跳位，游戏掉帧时两次采样间的位移被丢弃，
+                //         实测高速拖动只生效约 70%，大地图落点偏离目标数百单位 → 最近图标变成别的锚点（偶发选错锚点根因）。
                 let ax = 0, ay = 0;
                 for (let i = 0; i < path.length; i++) {
                     ax += path[i].x; ay += path[i].y;
-                    await moveMouseTo(sx0 + ax, sy0 + ay);
+                    try {
+                        moveMouseBy(path[i].x, path[i].y);
+                    } catch (eMove) {
+                        await moveMouseTo(sx0 + ax, sy0 + ay);
+                    }
                     await sleep(stepDelayMs);
                 }
                 await sleep(holdMs);
@@ -4295,6 +5443,530 @@
         }
     }
 
+    // =====================================================================
+    // 10.5 v1.0.10：锚点图标星座定位（不读大地图图像内容，只用锚点坐标表 + 屏幕图标模板匹配）
+    // =====================================================================
+    let anchorTypeIndexCache = null;
+
+    /** 锚点表按类型（W/G/D）预分桶，供星座投票快速配对 */
+    function getAnchorTypeIndex() {
+        if (anchorTypeIndexCache) return anchorTypeIndexCache;
+        const pts = loadTeleportAnchors().points;
+        const idx = { W: [], G: [], D: [] };
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            if (idx[p[2]]) idx[p[2]].push(p);
+        }
+        anchorTypeIndexCache = idx;
+        return idx;
+    }
+
+    /** v1.0.10：截屏并模板匹配屏幕上的全部锚点/神像/秘境图标（不读地图地形/图片内容，纯黑地图同样可用） */
+    async function snapMapIcons() {
+        const out = [];
+        let screen = null;
+        try {
+            screen = captureGameRegion();
+            const sets = [
+                { code: "W", recs: [teleportWaypointRecognition] },
+                { code: "G", recs: [teleportStatueRecognition] },
+                { code: "D", recs: [teleportDomainRecognition, teleportDomain2Recognition] }
+            ];
+            for (let s = 0; s < sets.length; s++) {
+                for (let k = 0; k < sets[s].recs.length; k++) {
+                    const rec = sets[s].recs[k];
+                    if (!rec) continue;
+                    let matches = null;
+                    try { matches = screen.findMulti(rec); } catch (e) { continue; }
+                    const n = listCount(matches);
+                    for (let i = 0; i < n; i++) {
+                        const m = getSize(matches[i]);
+                        if (!Number.isFinite(m.x) || !Number.isFinite(m.y) || !Number.isFinite(m.w) || !Number.isFinite(m.h)) continue;
+                        const px = m.x + m.w / 2, py = m.y + m.h / 2;
+                        const score = Number(m.score) || 0;
+                        // 同一位置重复匹配（两套秘境模板等）去重，保留得分更高者
+                        let dup = -1;
+                        for (let j = 0; j < out.length; j++) {
+                            if (out[j].code === sets[s].code && Math.abs(out[j].x - px) <= 8 && Math.abs(out[j].y - py) <= 8) { dup = j; break; }
+                        }
+                        if (dup >= 0) {
+                            if (score > out[dup].score) { out[dup].x = px; out[dup].y = py; out[dup].w = m.w; out[dup].h = m.h; out[dup].score = score; }
+                            continue;
+                        }
+                        out.push({ code: sets[s].code, x: px, y: py, w: m.w, h: m.h, score: score });
+                    }
+                }
+            }
+        } finally {
+            try { if (screen) screen.dispose(); } catch (e) { /* ignore */ }
+        }
+        return out;
+    }
+
+    /** v1.0.10：图标星座投票反推视野中心
+     *  屏幕映射：screenX = centerX − (worldX − viewCenterX) × s，screenY = centerY − (worldY − viewCenterY) × s，s = k / zoom
+     *  每个「实测图标 + 锚点表中同类型锚点」组合各投出一个候选视野中心；真实视野中心会被屏幕上所有正确匹配的图标一致投票 */
+    function voteMapViewCenter(icons, z, k) {
+        const T = CONFIG.teleport;
+        const cxs = (T.screenCenter || [962, 542])[0], cys = (T.screenCenter || [962, 542])[1];
+        const s = k / z;
+        const binU = Number(T.constellationBinUnits) > 0 ? Number(T.constellationBinUnits) : 30;
+        const refU = Number(T.constellationRefineUnits) > 0 ? Number(T.constellationRefineUnits) : 45;
+        const idx = getAnchorTypeIndex();
+        const ex = [], ey = [];
+        const bins = new Map();
+        for (let i = 0; i < icons.length; i++) {
+            const ic = icons[i];
+            const list = idx[ic.code];
+            if (!list) continue;
+            const offX = (cxs - ic.x) / s, offY = (cys - ic.y) / s;
+            for (let j = 0; j < list.length; j++) {
+                const p = list[j];
+                const vx = p[0] - offX, vy = p[1] - offY;
+                ex.push(vx); ey.push(vy);
+                const key = (Math.round(vx / binU) + 100000) * 1000000 + (Math.round(vy / binU) + 100000);
+                let b = bins.get(key);
+                if (!b) { b = { n: 0, sx: 0, sy: 0 }; bins.set(key, b); }
+                b.n++; b.sx += vx; b.sy += vy;
+            }
+        }
+        let best = null;
+        bins.forEach(function (b) { if (!best || b.n > best.n) best = b; });
+        if (!best) return { votes: 0, x: 0, y: 0, rms: 999, second: 0, pairs: ex.length, k: k };
+        const mx = best.sx / best.n, my = best.sy / best.n;
+        let n = 0, sx = 0, sy = 0;
+        for (let i = 0; i < ex.length; i++) {
+            if (Math.abs(ex[i] - mx) < refU && Math.abs(ey[i] - my) < refU) { n++; sx += ex[i]; sy += ey[i]; }
+        }
+        const cx0 = n > 0 ? sx / n : mx, cy0 = n > 0 ? sy / n : my;
+        let rms = 0;
+        for (let i = 0; i < ex.length; i++) {
+            if (Math.abs(ex[i] - mx) < refU && Math.abs(ey[i] - my) < refU) {
+                rms += (ex[i] - cx0) * (ex[i] - cx0) + (ey[i] - cy0) * (ey[i] - cy0);
+            }
+        }
+        rms = Math.sqrt(rms / Math.max(1, n));
+        let second = 0;
+        bins.forEach(function (b) {
+            const bx = b.sx / b.n, by = b.sy / b.n;
+            if (Math.hypot(bx - cx0, by - cy0) > 120 && b.n > second) second = b.n;
+        });
+        return { votes: n, x: cx0, y: cy0, rms: rms, second: second, pairs: ex.length, k: k };
+    }
+
+    /** v1.0.10：星座定位（先按标定 k=mapScaleFactor；票数不足时在 ±4% 内自校准扫描 k） */
+    function locateMapViewCenter(icons, z) {
+        const T = CONFIG.teleport;
+        const k0 = Number(T.mapScaleFactor) > 0.5 ? Number(T.mapScaleFactor) : 2.33;
+        const minVotes = Number(T.constellationMinVotes) > 0 ? Number(T.constellationMinVotes) : 4;
+        const maxRms = Number(T.constellationMaxRmsUnits) > 0 ? Number(T.constellationMaxRmsUnits) : 25;
+        function accept(r) { return r.votes >= minVotes && r.votes >= r.second + 2 && r.rms <= maxRms; }
+        const r0 = voteMapViewCenter(icons, z, k0);
+        if (accept(r0)) return Object.assign({ ok: true, swept: false }, r0);
+        let best = null;
+        for (let p = -4; p <= 4; p++) {
+            const k = k0 * (1 + p * 0.01);
+            const r = voteMapViewCenter(icons, z, k);
+            if (!best || r.votes > best.votes || (r.votes === best.votes && r.rms < best.rms)) best = r;
+        }
+        if (best && accept(best) && best.votes > r0.votes) return Object.assign({ ok: true, swept: true }, best);
+        if (accept(r0)) return Object.assign({ ok: true, swept: false }, r0);
+        return Object.assign({ ok: false, swept: false }, r0.votes >= (best ? best.votes : 0) ? r0 : best);
+    }
+
+    /** v1.0.10：在已匹配图标中找同类型、距预测像素最近且 ≤ 容差的目标图标 */
+    function findTargetIconNear(icons, info, px, py, tolPx) {
+        let best = null, bestD = Infinity;
+        for (let i = 0; i < icons.length; i++) {
+            const ic = icons[i];
+            if (ic.code !== info.type) continue;
+            const d = Math.hypot(ic.x - px, ic.y - py);
+            if (d <= tolPx && d < bestD) { bestD = d; best = ic; }
+        }
+        return best ? { icon: best, err: bestD } : null;
+    }
+
+    /** v1.0.10：点击已确认身份的锚点/神像/秘境图标，按 F 确认并等待回到主界面 */
+    /** v1.0.12：检测「重叠图标候选列表」——点击地图上重叠的多个图标后，右侧会列出候选行（如 新月神像 / 传送锚点 / 冒险家协会）
+     *  在候选列表图标列内用与目标同类型的锚点图标模板匹配，并用图标右侧 OCR 文字验证确实是候选行（防地图同位置图标误判）
+     *  返回匹配目标名称最优的一行 { clickX, clickY, cx, cy, text, score } 或 null */
+    function findChooseListCandidate(screen, info) {
+        const T = CONFIG.teleport;
+        const roi = T.chooseIconRoi || [1255, 100, 160, 880];
+        const minScore = Number(T.chooseIconThreshold) > 0 ? Number(T.chooseIconThreshold) : 0.8;
+        const textW = Number(T.chooseTextWidthPx) > 0 ? Number(T.chooseTextWidthPx) : 260;
+        const rowTol = Number(T.chooseRowTolPx) > 0 ? Number(T.chooseRowTolPx) : 34;
+        let recs;
+        if (info.type === "W") recs = [teleportWaypointRecognition];
+        else if (info.type === "G") recs = [teleportStatueRecognition];
+        else recs = [teleportDomainRecognition, teleportDomain2Recognition];
+        // 1) 右侧候选列内找同类型图标
+        const icons = [];
+        for (let k = 0; k < recs.length; k++) {
+            const rec = recs[k];
+            if (!rec) continue;
+            let ms = null;
+            try { ms = screen.findMulti(rec); } catch (e1) { continue; }
+            const n = listCount(ms);
+            for (let i = 0; i < n; i++) {
+                const m = getSize(ms[i]);
+                if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) continue;
+                const w = Number(m.w) || 0, h = Number(m.h) || 0;
+                const cx = m.x + w / 2, cy = m.y + h / 2;
+                if (cx < roi[0] || cx > roi[0] + roi[2] || cy < roi[1] || cy > roi[1] + roi[3]) continue;
+                const sc = Number(m.score) || 0;
+                if (sc < minScore) continue;
+                let dup = -1;
+                for (let j = 0; j < icons.length; j++) {
+                    if (Math.abs(icons[j].cx - cx) <= 6 && Math.abs(icons[j].cy - cy) <= 6) { dup = j; break; }
+                }
+                if (dup >= 0) { if (sc > icons[dup].score) icons[dup] = { x: m.x, y: m.y, w: w, h: h, cx: cx, cy: cy, score: sc }; continue; }
+                icons.push({ x: m.x, y: m.y, w: w, h: h, cx: cx, cy: cy, score: sc });
+            }
+        }
+        if (!icons.length) return null;
+        // 2) OCR 全屏文字：图标右侧 260px 内、同一行（±34px）必须有候选文字才算真实列表行
+        let texts = [];
+        try {
+            const list = screen.findMulti(RecognitionObject.ocrThis);
+            const n = listCount(list);
+            for (let i = 0; i < n; i++) {
+                const r = list[i];
+                const txt = String((r && r.text) || "").trim();
+                if (!txt) continue;
+                const w = Number(r.width || r.w || 0);
+                const h = Number(r.height || r.h || r.Height || 0);
+                const x = Number(r.x || 0), y = Number(r.y || 0);
+                texts.push({ text: txt, cx: x + w / 2, cy: y + h / 2 });
+            }
+        } catch (e2) { texts = []; }
+        const targetName = String(info.name || "");
+        const out = [];
+        for (let i = 0; i < icons.length; i++) {
+            const ic = icons[i];
+            let bestTxt = null, bestDy = 1e9;
+            for (let j = 0; j < texts.length; j++) {
+                const tx = texts[j];
+                if (tx.text.length < 2) continue;
+                if (tx.cx < ic.cx + 4 || tx.cx > ic.cx + textW) continue;
+                const dy = Math.abs(tx.cy - ic.cy);
+                if (dy > rowTol) continue;
+                if (dy < bestDy) { bestDy = dy; bestTxt = tx; }
+            }
+            if (!bestTxt) continue;
+            let nameScore = 0;
+            for (let k = 0; k < bestTxt.text.length; k++) {
+                if (targetName.indexOf(bestTxt.text.charAt(k)) !== -1) nameScore++;
+            }
+            out.push({ clickX: Math.round(bestTxt.cx), clickY: Math.round(bestTxt.cy), cx: ic.cx, cy: ic.cy, text: bestTxt.text, score: ic.score, nameScore: nameScore });
+        }
+        if (!out.length) return null;
+        out.sort(function (a, b) {
+            if (b.nameScore !== a.nameScore) return b.nameScore - a.nameScore;
+            return a.cy - b.cy;
+        });
+        return out[0];
+    }
+
+    /** v1.0.11/v1.0.12：点击地图图标后的面板确认轮询
+     *  - 传送面板确认键（右下角 F 传送图标 GoTeleport）出现 → 返回 { ok:true }
+     *  - 未出现但检测到「重叠图标候选列表」→ 点一次与目标类型/名称匹配的候选行（仅尝试一次），继续等面板出现
+     *  返回 { ok, score, ms, chose }；模板未加载时直接 { ok:true, score:-1 }（跳过校验，保持旧行为） */
+    async function waitForTeleportPanel(label, info, ix, iy) {
+        const T = CONFIG.teleport;
+        if (!teleportButtonRecognition) return { ok: true, score: -1, ms: 0, chose: false };
+        const roi = T.teleportButtonRoi || [1420, 940, 140, 140];
+        const maxWait = Number(T.teleportButtonWaitMs) > 0 ? Number(T.teleportButtonWaitMs) : 1800;
+        const poll = Number(T.teleportButtonPollMs) > 0 ? Number(T.teleportButtonPollMs) : 150;
+        const t0 = Date.now();
+        let deadline = t0 + maxWait;
+        let best = 0, chose = false;
+        while (true) {
+            let screen = null, crop = null;
+            let chooseCand = null;
+            try {
+                screen = captureGameRegion();
+                crop = screen.deriveCrop(roi[0], roi[1], roi[2], roi[3]);
+                const ms = crop.findMulti(teleportButtonRecognition);
+                const n = listCount(ms);
+                for (let i = 0; i < n; i++) {
+                    const m = getSize(ms[i]);
+                    const sc = Number(m && m.score) || 0;
+                    if (sc > best) best = sc;
+                }
+                if (n > 0) return { ok: true, score: best, ms: Date.now() - t0, chose: chose };
+                // 没出现 F 传送键：稍等后检查是否弹出了重叠图标候选列表（需等列表动画弹出）
+                if (!chose && info && Date.now() - t0 >= 220) {
+                    chooseCand = findChooseListCandidate(screen, info);
+                }
+            } catch (e) { /* 单次截图/匹配失败忽略，继续轮询 */ }
+            finally {
+                try { if (crop) crop.dispose(); } catch (e) { /* ignore */ }
+                try { if (screen && !chooseCand) screen.dispose(); } catch (e) { /* ignore */ }
+            }
+            if (chooseCand) {
+                try { if (screen) screen.dispose(); } catch (e) { /* ignore */ }
+                chose = true;
+                log.info(`[传送]${label} 点击图标(${ix}, ${iy})弹出重叠图标候选列表，点击候选行「${chooseCand.text}」(${chooseCand.clickX}, ${chooseCand.clickY})（图标分${fmt(chooseCand.score, 3)}，名称匹配${chooseCand.nameScore}字）`);
+                await moveMouseTo(chooseCand.clickX, chooseCand.clickY);
+                await sleep(90);
+                await click(chooseCand.clickX, chooseCand.clickY);
+                await sleep(220);
+                deadline = Date.now() + maxWait;   // 点完候选行后再给面板弹出时间
+                continue;
+            }
+            if (Date.now() >= deadline) break;
+            await sleep(poll);
+        }
+        return { ok: false, score: best, ms: Date.now() - t0, chose: chose };
+    }
+
+    /** v1.0.11：点击锚点图标 → 确认传送面板（F 传送键）已弹出 → 按 F 确认 → 等回主界面
+     *  点击后面板未出现则重试点击一次；仍未出现判定该点当前不可传送（未解锁/被遮挡/点击未生效），抛 TELEPORT_PANEL_UNAVAILABLE 提前失败，不再盲按 F 空等超时 */
+    async function clickAnchorIconAndConfirm(ix, iy, label, info) {
+        const T = CONFIG.teleport;
+        const maxAttempts = 2;
+        let panel = { ok: false, score: 0, ms: 0 };
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (attempt > 1) {
+                log.warn(`[传送]${label} 点击图标(${ix}, ${iy})后 ${fmt(T.teleportButtonWaitMs || 1800, 0)}ms 内未检测到传送面板确认键，重试点击（第 ${attempt} 次）`);
+                await sleep(350);
+            }
+            await moveMouseTo(ix, iy);
+            await sleep(120);
+            await click(ix, iy);
+            panel = await waitForTeleportPanel(label, info, ix, iy);
+            if (panel.ok) break;
+        }
+        if (!panel.ok) {
+            const e = new Error(`[传送]${label} 点击图标(${ix}, ${iy})后传送面板未出现（${fmt(T.teleportButtonWaitMs || 1800, 0)}ms×${maxAttempts} 次未检测到 F 传送键${panel.chose ? "，已尝试候选列表" : ""}，可能该锚点不可传送/未解锁或被遮挡），中止`);
+            e.code = "TELEPORT_PANEL_UNAVAILABLE";
+            throw e;
+        }
+        if (panel.score >= 0) {
+            log.info(`[传送]${label} 传送面板已出现（TeleportButton 分${fmt(panel.score, 3)}，耗时 ${panel.ms}ms${panel.chose ? "，经候选列表" : ""}）`);
+        }
+        await sleep(T.confirmDelayMs || 300);
+        log.info(`[传送]${label} 按 ${T.confirmKey || "F"} 确认传送`);
+        keyPress(T.confirmKey || "F");
+        await waitForMainUiAfterTeleport();
+    }
+
+    async function clickMatchedAnchorIcon(info, icon, label, why) {
+        const ix = Math.round(icon.x), iy = Math.round(icon.y);
+        log.info(`[传送]${label} ${why}：点击${teleportTypeLabel(info.type)}图标中心(${ix}, ${iy}) 分${fmtScore(icon.score)}`);
+        await clickAnchorIconAndConfirm(ix, iy, label, info);
+    }
+
+    /** v1.0.10：图标屏幕位移测量——同一视野拖动前后图标整体平移量（偏移直方图众数；图标稀少/星座定位失败时续接视野中心） */
+    function measureMapShiftPx(before, after) {
+        const bins = new Map();
+        for (let i = 0; i < after.length; i++) {
+            for (let j = 0; j < before.length; j++) {
+                if (after[i].code !== before[j].code) continue;
+                const dx = after[i].x - before[j].x, dy = after[i].y - before[j].y;
+                if (Math.abs(dx) > 1600 || Math.abs(dy) > 1100) continue;
+                const key = Math.round(dx / 8) + "," + Math.round(dy / 8);
+                let b = bins.get(key);
+                if (!b) { b = { n: 0, sx: 0, sy: 0 }; bins.set(key, b); }
+                b.n++; b.sx += dx; b.sy += dy;
+            }
+        }
+        let best = null;
+        bins.forEach(function (b) { if (!best || b.n > best.n) best = b; });
+        if (!best) return null;
+        const mx = best.sx / best.n, my = best.sy / best.n;
+        let n = 0, sx = 0, sy = 0;
+        for (let i = 0; i < after.length; i++) {
+            for (let j = 0; j < before.length; j++) {
+                if (after[i].code !== before[j].code) continue;
+                const dx = after[i].x - before[j].x, dy = after[i].y - before[j].y;
+                if (Math.abs(dx - mx) <= 8 && Math.abs(dy - my) <= 8) { n++; sx += dx; sy += dy; }
+            }
+        }
+        return { n: n, dx: n > 0 ? sx / n : mx, dy: n > 0 ? sy / n : my };
+    }
+
+    /** v1.0.10：星座定位传送——开图→放大到图标显示→用图标星座反推视野中心→按锚点坐标预测目标像素→（必要时平移）→匹配并点击目标图标→F 确认
+     *  不依赖大地图图片/地区 OCR/像素精修居中；纯黑地图（仅显示已解锁传送点图标）同样适用
+     *  v1.0.11：平移闭环加固——长拖按 panDampFactor 压缩位移、拖动后视野中心未变则判定被吞并换备用起点、图标稀少区用图标位移跟踪续接视野中心 */
+    async function teleportByConstellation(info, tag) {
+        const T = CONFIG.teleport;
+        const label = tag || "";
+        const cxs = (T.screenCenter || [962, 542])[0], cys = (T.screenCenter || [962, 542])[1];
+        const safe = T.iconClickSafeArea || [80, 96, 1810, 965];
+        const tolPx = Number(T.iconPredictTolerancePx) > 0 ? Number(T.iconPredictTolerancePx) : 26;
+        const maxRounds = Number(T.constellationMaxRounds) > 0 ? Number(T.constellationMaxRounds) : 6;
+        const area = T.dragSafeArea || [440, 130, 1740, 950];
+        const spanX = Math.max(1, area[2] - area[0]), spanY = Math.max(1, area[3] - area[1]);
+        const dampFrom = Number(T.panDampFromPx) > 0 ? Number(T.panDampFromPx) : 450;
+        const dampFactor = Number(T.panDampFactor) > 0.3 && Number(T.panDampFactor) <= 1 ? Number(T.panDampFactor) : 0.85;
+        const altStarts = (T.panAltStartPoints && T.panAltStartPoints.length) ? T.panAltStartPoints : [[700, 300], [1350, 800], [1400, 320], [560, 800], [1150, 620], [860, 860]];
+        const kDefault = Number(T.mapScaleFactor) > 0.5 ? Number(T.mapScaleFactor) : 2.33;
+
+        await genshin.returnMainUi();
+        await sleep(300);
+        keyPress("M");
+        await sleep(CONFIG.timing.openMapMs || 1200);
+        const zoom = await setBigMapZoomSafe(T.displayZoom || 4.4, label + "放大到图标显示", T.displayZoom || 4.4);
+        const z = (zoom !== null && zoom > 0.5) ? zoom : (T.displayZoom || 4.4);
+        await sleep(300);
+
+        let icons = await snapMapIcons();
+        let fit = locateMapViewCenter(icons, z);
+        let prevCenter = null;       // 上一次平移前的视野中心（用于判断拖动是否生效）
+        let lastReqDx = 0, lastReqDy = 0;
+        let stuck = 0;
+        let px = 0, py = 0, inSafe = false;
+
+        for (let round = 1; round <= maxRounds; round++) {
+            if (!fit.ok) {
+                log.warn(`[传送]${label} 星座定位失败（图标 ${icons.length} 个，票数 ${fit.votes}，次优 ${fit.second}，RMS ${fmt(fit.rms, 1)} 单位，k=${fmt(fit.k, 3)}），放弃本轮`);
+                const eUn = new Error(`[传送]${label} 星座定位票数不足（图标 ${icons.length} 个，有效票数 ${fit.votes} < ${T.constellationMinVotes || 4}）`);
+                eUn.code = "CONSTELLATION_UNAVAILABLE";
+                throw eUn;
+            }
+            let s = fit.k / z;
+            px = cxs - (info.x - fit.x) * s;
+            py = cys - (info.y - fit.y) * s;
+            inSafe = px >= safe[0] && px <= safe[2] && py >= safe[1] && py <= safe[3];
+            log.info(`[传送]${label} 星座定位 第${round}轮：视野中心(${fmt(fit.x, 1)}, ${fmt(fit.y, 1)}) ${fit.tracked ? "（图标位移跟踪）" : `票数${fit.votes} 次优${fit.second}`}` +
+                ` RMS ${fmt(fit.rms, 1)} 单位 k=${fmt(fit.k, 3)}${fit.swept ? "（自校准）" : ""} z=${fmt(z, 2)} → 目标(${fmt(info.x, 1)}, ${fmt(info.y, 1)}) 预测像素(${fmt(px, 1)}, ${fmt(py, 1)})`);
+            if (inSafe) {
+                let hit = findTargetIconNear(icons, info, px, py, tolPx);
+                if (hit) {
+                    await clickMatchedAnchorIcon(info, hit.icon, label, `预测像素(${fmt(px, 1)}, ${fmt(py, 1)}) 误差 ${fmt(hit.err, 1)}px`);
+                    return;
+                }
+                // 可能刚平移完地图仍在重绘：稍等重拍一次再找
+                await sleep(220);
+                const icons2 = await snapMapIcons();
+                const fit2 = locateMapViewCenter(icons2, z);
+                if (fit2.ok) {
+                    icons = icons2; fit = fit2;
+                    s = fit.k / z;
+                    px = cxs - (info.x - fit.x) * s;
+                    py = cys - (info.y - fit.y) * s;
+                    inSafe = px >= safe[0] && px <= safe[2] && py >= safe[1] && py <= safe[3];
+                    hit = findTargetIconNear(icons, info, px, py, tolPx);
+                    if (hit) {
+                        await clickMatchedAnchorIcon(info, hit.icon, label, `预测像素(${fmt(px, 1)}, ${fmt(py, 1)}) 误差 ${fmt(hit.err, 1)}px`);
+                        return;
+                    }
+                }
+            }
+            // 计算需要的平移量
+            let panDx, panDy, why;
+            if (!inSafe) {
+                panDx = clampNum((info.x - fit.x) * s, -spanX * 0.92, spanX * 0.92);
+                panDy = clampNum((info.y - fit.y) * s, -spanY * 0.92, spanY * 0.92);
+                why = `目标不在可点击安全区（预测像素(${fmt(px, 1)}, ${fmt(py, 1)})）`;
+                if (Math.hypot(panDx, panDy) < 6) {
+                    throw new Error(`[传送]${label} 目标预测像素(${fmt(px, 1)}, ${fmt(py, 1)}) 在可点击安全区外但所需平移仅 ${fmt(Math.hypot(panDx, panDy), 1)}px，中止`);
+                }
+            } else {
+                // 预测位置在安全区内却没匹配到目标图标：若离屏幕中心较远先平移靠近中心再确认；已在中心附近则判定该点不可用
+                if (Math.hypot(px - cxs, py - cys) <= 80) {
+                    throw new Error(`[传送]${label} 星座定位目标预测像素(${fmt(px, 1)}, ${fmt(py, 1)}) 附近 ${tolPx}px 内未匹配到${teleportTypeLabel(info.type)}图标（可能未解锁/被遮挡/定位偏差），中止`);
+                }
+                panDx = clampNum(cxs - px, -spanX * 0.92, spanX * 0.92);
+                panDy = clampNum(cys - py, -spanY * 0.92, spanY * 0.92);
+                why = `安全区内未匹配到目标图标，先平移让目标靠近屏幕中心（预测像素(${fmt(px, 1)}, ${fmt(py, 1)})）`;
+            }
+            const panLen = Math.hypot(panDx, panDy);
+            const damp = panLen >= dampFrom ? dampFactor : 1.0;
+            lastReqDx = Math.round(panDx * damp);
+            lastReqDy = Math.round(panDy * damp);
+            // 上一轮拖了但视野中心几乎没动 → 起点可能压在图标/界面被吞，换备用起点重试
+            let opts = null;
+            if (prevCenter && Math.hypot(lastReqDx, lastReqDy) >= 20) {
+                const movedPx = Math.hypot(fit.x - prevCenter.x, fit.y - prevCenter.y) * s;
+                if (movedPx < 12) {
+                    stuck++;
+                    if (stuck > 4) {
+                        throw new Error(`[传送]${label} 连续 ${stuck} 次平移未生效（拖动起点避让失败/被吞），中止`);
+                    }
+                    const alt = altStarts[(stuck - 1) % altStarts.length];
+                    opts = { startPoint: alt };
+                    log.warn(`[传送]${label} 上一轮平移(${fmt(lastReqDx, 1)}, ${fmt(lastReqDy, 1)})px 后视野中心仅移动 ${fmt(movedPx, 1)}px（拖动可能被吞/起点压到图标），第 ${stuck} 次换起点(${alt[0]}, ${alt[1]}) 重试`);
+                    lastReqDx = Math.round(panDx * damp);
+                    lastReqDy = Math.round(panDy * damp);
+                }
+            }
+            log.info(`[传送]${label} ${why} → 平移地图(${fmt(lastReqDx, 1)}, ${fmt(lastReqDy, 1)})px${damp < 1 ? `（长拖阻尼×${fmt(damp, 2)}）` : ""}${opts ? ` 备用起点(${opts.startPoint[0]}, ${opts.startPoint[1]})` : ""}`);
+            prevCenter = { x: fit.x, y: fit.y };
+            const beforeIcons = icons;
+            const beforeFit = fit;
+            await dragMapBy(lastReqDx, lastReqDy, opts || undefined);
+            icons = await snapMapIcons();
+            fit = locateMapViewCenter(icons, z);
+            if (!fit.ok) {
+                // 星座定位票数不足（如平移到锚点稀少的空旷区域）→ 用拖动前后图标屏幕位移续接视野中心
+                const sh = measureMapShiftPx(beforeIcons, icons);
+                const sPrev = (beforeFit.k > 0.5 ? beforeFit.k : kDefault) / z;
+                let trackOk = false;
+                if (sh && sh.n >= 1) {
+                    const want = Math.hypot(lastReqDx, lastReqDy);
+                    const got = Math.hypot(sh.dx, sh.dy);
+                    const dot = sh.dx * lastReqDx + sh.dy * lastReqDy;
+                    trackOk = want >= 20 ? (got > 2 && dot > 0 && got / want > 0.25 && got / want < 2.2) : (got < 80);
+                }
+                if (trackOk) {
+                    const kk = beforeFit.k > 0.5 ? beforeFit.k : kDefault;
+                    fit = {
+                        ok: true, votes: 0, second: 0, rms: 0, k: kk, swept: false, tracked: true,
+                        x: beforeFit.x + sh.dx / sPrev, y: beforeFit.y + sh.dy / sPrev
+                    };
+                    log.info(`[传送]${label} 星座定位票数不足（新视野图标 ${icons.length} 个），改用图标位移跟踪续接视野中心：屏幕位移(${fmt(sh.dx, 1)}, ${fmt(sh.dy, 1)})px → 视野中心(${fmt(fit.x, 1)}, ${fmt(fit.y, 1)})`);
+                } else {
+                    log.warn(`[传送]${label} 星座定位失败且图标位移跟踪不可用（图标 ${beforeIcons.length}→${icons.length} 个，位移${sh ? `(${fmt(sh.dx, 1)}, ${fmt(sh.dy, 1)})px/${sh.n}票` : "无"}），放弃本轮`);
+                    const eUn = new Error(`[传送]${label} 星座定位票数不足（图标 ${icons.length} 个，有效票数 ${fit.votes} < ${T.constellationMinVotes || 4}）`);
+                    eUn.code = "CONSTELLATION_UNAVAILABLE";
+                    throw eUn;
+                }
+            }
+        }
+        throw new Error(`[传送]${label} 星座定位未能在 ${maxRounds} 轮内定位并点击目标${teleportTypeLabel(info.type)}(${fmt(info.x, 2)}, ${fmt(info.y, 2)})`);
+    }
+
+    /** v1.0.10：旧版传送流程（备用）：选地区跳到固定中心 → 缩最远 → 按比例拖动 → 放大 → 最近中心图标精修点击
+     *  仅在星座定位不可用（视野内已解锁图标太少，票数不足）时兜底；依赖固定中心坐标与拖动系数，精度不如星座定位 */
+    async function teleportByLegacyFlow(info, tag) {
+        const T = CONFIG.teleport;
+        const label = tag || "";
+        const countries = T.countries || {};
+        let useCountry = info.country;
+        if (!countries[useCountry]) {
+            let bestC = null, bestD2 = Infinity;
+            for (const name in countries) {
+                if (!Object.prototype.hasOwnProperty.call(countries, name)) continue;
+                const c = countries[name];
+                const d2 = (c[0] - info.x) * (c[0] - info.x) + (c[1] - info.y) * (c[1] - info.y);
+                if (d2 < bestD2) { bestD2 = d2; bestC = name; }
+            }
+            log.warn(`[传送]${label} 国家「${info.country}」不在固定中心表内，改用最近国家中心「${bestC}」`);
+            useCountry = bestC;
+        }
+        const center = countries[useCountry];
+        if (!center) throw new Error("[传送] 没有可用的国家固定中心坐标");
+        await genshin.returnMainUi();
+        await sleep(300);
+        keyPress("M");
+        await sleep(CONFIG.timing.openMapMs || 1200);
+        await selectAreaOnOpenMap(useCountry);
+        let zoom = await setBigMapZoomSafe(T.zoomOutLevel || 6.0, label + "旧流程缩到最远");
+        const zUse = (zoom !== null && zoom > 0.5) ? zoom : (T.zoomOutLevel || 6.0);
+        const eff = Number(T.dragEffectiveness) > 0.1 ? Number(T.dragEffectiveness) : 1;
+        const scale = (T.dragScaleFactor || 2.361) * (T.dragScaleCalibration || 0.977) / zUse / eff;
+        const dragDx = (info.x - center[0]) * scale;
+        const dragDy = (info.y - center[1]) * scale;
+        log.info(`[传送]${label} 旧流程：比例=${fmt(scale, 3)}px/单位 → 拖动(${fmt(dragDx, 1)}, ${fmt(dragDy, 1)})px`);
+        await dragMapBy(dragDx, dragDy);
+        await setBigMapZoomSafe(T.displayZoom || 4.4, label + "旧流程放大到图标显示", T.displayZoom || 4.4);
+        await sleep(300);
+        await clickAnchorOnOpenMap(info, label);
+    }
+
     /** 判定是否已回到主界面：左上角派蒙图标模板匹配（模板不可用时返回 null，由调用方走坐标探测） */
     function isMainUiByIcon() {
         if (!mainUiPaimonRecognition) return null;
@@ -4356,62 +6028,32 @@
         throw new Error(`[传送] 按 F 后等待回到主界面超时（${fmt(timeout / 1000, 0)}s）`);
     }
 
-    /** 前置流程主入口：按路线首点找最近传送锚点 → 选地区 → 缩放/拖动 → 模板匹配锚点 → 点击 → F 传送 → 等主界面 */
-    async function teleportToNearestAnchor(anchor) {
-        const T = CONFIG.teleport;
-        const info = findNearestTeleportAnchor(anchor);
-        const countries = T.countries || {};
-        let useCountry = info.country;
-        if (!countries[useCountry]) {
-            // 锚点表里的国家名不在固定中心表里（如特殊地图）→ 按坐标选最近的国家中心
-            let bestC = null, bestD2 = Infinity;
-            for (const name in countries) {
-                if (!Object.prototype.hasOwnProperty.call(countries, name)) continue;
-                const c = countries[name];
-                const d2 = (c[0] - anchor.x) * (c[0] - anchor.x) + (c[1] - anchor.y) * (c[1] - anchor.y);
-                if (d2 < bestD2) { bestD2 = d2; bestC = name; }
+    /** v1.0.9：读取当前角色真实世界坐标（主界面从小地图 API 读取，不依赖大地图图像） */
+    async function readCurrentWorldPos() {
+        if (typeof genshin.getPositionFromMap !== "function") return null;
+        try {
+            let p;
+            try { p = await genshin.getPositionFromMap("Teyvat", 0); }
+            catch (e1) {
+                try { p = await genshin.getPositionFromMap("Teyvat"); }
+                catch (e2) { p = await genshin.getPositionFromMap(); }
             }
-            log.warn(`[传送] 国家「${info.country}」不在固定中心表内，改用最近国家中心「${bestC}」（仍拖到目标锚点坐标）`);
-            useCountry = bestC;
-        }
-        const center = countries[useCountry];
-        if (!center) throw new Error("[传送] 没有可用的国家固定中心坐标");
+            const x = Number(p && (p.x !== undefined ? p.x : p.X));
+            const y = Number(p && (p.y !== undefined ? p.y : p.Y));
+            if (isFiniteNumber(x) && isFiniteNumber(y)) return { x: x, y: y };
+        } catch (e) { /* ignore */ }
+        return null;
+    }
 
-        log.info(`[传送] 开始：目标${teleportTypeLabel(info.type)}${info.name && info.name !== teleportTypeLabel(info.type) ? "「" + info.name + "」" : ""}` +
-            `(${fmt(info.x, 2)}, ${fmt(info.y, 2)}) 国家=${useCountry}，该地区固定中心(${center[0]}, ${center[1]})`);
-
-        // 1) 回主界面 → 开大地图
-        await genshin.returnMainUi();
-        await sleep(300);
-        keyPress("M");
-        await sleep(CONFIG.timing.openMapMs || 1200);
-
-        // 2) 右下角选地区 → 地图跳到该地区固定中心
-        await selectAreaOnOpenMap(useCountry);
-
-        // 3) 缩到最远（视野最大），按比例公式算拖动像素
-        let zoom = await setBigMapZoomSafe(T.zoomOutLevel || 6.0, "缩到最远");
-        const zUse = (zoom !== null && zoom > 0.5) ? zoom : (T.zoomOutLevel || 6.0);
-        const scale = (T.dragScaleFactor || 2.361) * (T.dragScaleCalibration || 0.977) / zUse;
-        // 屏幕映射 screen = center − (world − mapCenter)×scale（世界 x 向西增大、y 向北增大，二者在屏幕上都是反向）
-        // 照 BGI TpTask.MoveMapToCore：鼠标位移 = +(目标 − 当前中心)×MapScaleFactor/zoom，即鼠标向「目标相对中心的同号方向」拖，
-        // 地图内容跟随光标移动，目标就会从左上/右下移向屏幕中心；预测中心 = 当前中心 + 鼠标位移×zoom/系数（同号）。
-        const dragDx = (info.x - center[0]) * scale;
-        const dragDy = (info.y - center[1]) * scale;
-        log.info(`[传送] 推算：zoom=${fmt(zUse, 2)}，比例=${fmt(scale, 3)}px/单位，锚点−中心=(${fmt(info.x - center[0], 1)}, ${fmt(info.y - center[1], 1)}) 单位 → ` +
-            `鼠标拖动(${fmt(dragDx, 1)}, ${fmt(dragDy, 1)})px`);
-        await dragMapBy(dragDx, dragDy);
-
-        // 4) 放大到传送点图标显示等级（提瓦特 zoom≤4.4 才显示图标）
-        await setBigMapZoomSafe(T.displayZoom || 4.4, "放大到图标显示");
-        await sleep(300);
-
-        // 5) 模板匹配锚点图标 → 取离屏幕中心最近者点击
+    /** v1.0.9：在当前已打开的大地图上完成「模板匹配锚点图标 → 像素反馈精修居中 → 点击 → F 确认 → 等回主界面」 */
+    async function clickAnchorOnOpenMap(info, tag) {
+        const T = CONFIG.teleport;
+        const label = tag || "";
         let icon = pickAnchorIconOnScreen(info.type);
-        if (!icon) throw new Error(`[传送] 拖动后屏幕中未匹配到${teleportTypeLabel(info.type)}图标（可能拖动未到位、缩放未生效或该点未解锁）`);
+        if (!icon) throw new Error(`[传送]${label} 拖动后屏幕中未匹配到${teleportTypeLabel(info.type)}图标（可能拖动未到位、缩放未生效或该点未解锁）`);
         const maxDist = T.iconPickMaxDistPx || 260;
         if (icon.dist > maxDist) {
-            throw new Error(`[传送] 最近锚点图标距屏幕中心 ${fmt(icon.dist, 1)}px，超过上限 ${maxDist}px，判定拖动未到位，中止以免误点`);
+            throw new Error(`[传送]${label} 最近锚点图标距屏幕中心 ${fmt(icon.dist, 1)}px，超过上限 ${maxDist}px，判定拖动未到位，中止以免误点`);
         }
         // 5.5) 像素反馈精修（v6.7.1）：按实测图标位置把它拖到屏幕中心（像素 1:1，不依赖缩放系数/DPI），消除缩放系数与读数误差
         //      v6.7.3：精修改用「小步慢拖」+ 生效比例检测/补偿重试 + 候选锁定；首轮大拖动参数不变
@@ -4429,51 +6071,156 @@
             const rawFixX = scrC[0] - icon.x, rawFixY = scrC[1] - icon.y;
             const fixX = Math.round(rawFixX * comp), fixY = Math.round(rawFixY * comp);
             const beforeX = icon.x, beforeY = icon.y;
-            log.info(`[传送] 精修 ${round}/${maxIter}：图标(${Math.round(beforeX)}, ${Math.round(beforeY)})距中心 ${fmt(icon.dist, 1)}px → ` +
+            log.info(`[传送]${label} 精修 ${round}/${maxIter}：图标(${Math.round(beforeX)}, ${Math.round(beforeY)})距中心 ${fmt(icon.dist, 1)}px → ` +
                 `追加小步拖动(${fixX}, ${fixY})px${comp > 1.05 ? `（补偿×${fmt(comp, 2)}）` : ""}`);
             await dragMapBy(fixX, fixY, { fine: true });
             // 预期图标位置 = 拖动前位置 + 本次位移；只在该位置 lockRadius 内找候选，避免拖动被吞时误锁定旁边别的图标
             const predX = beforeX + (rawFixX * comp), predY = beforeY + (rawFixY * comp);
             const icon2 = pickAnchorIconOnScreen(info.type, { x: predX, y: predY, gate: lockRadius });
             if (!icon2) {
-                log.warn(`[传送] 精修 ${round} 后未再匹配到图标，停止精修`);
+                log.warn(`[传送]${label} 精修 ${round} 后未再匹配到图标，停止精修`);
                 icon = null;
                 break;
             }
             const movedX = icon2.x - beforeX, movedY = icon2.y - beforeY;
             const fixLen = Math.hypot(fixX, fixY) || 1;
             const effect = (movedX * fixX + movedY * fixY) / (fixLen * fixLen); // 1 = 完整生效，0 = 完全没动，负 = 反向
-            log.info(`[传送] 精修 ${round} 结果：图标(${Math.round(icon2.x)}, ${Math.round(icon2.y)})距中心 ${fmt(icon2.dist, 1)}px，` +
+            log.info(`[传送]${label} 精修 ${round} 结果：图标(${Math.round(icon2.x)}, ${Math.round(icon2.y)})距中心 ${fmt(icon2.dist, 1)}px，` +
                 `实际移动(${fmt(movedX, 1)}, ${fmt(movedY, 1)})px，生效比例 ${fmt(effect * 100, 0)}%`);
             icon = icon2;
             if (effect < 0.35) {
                 retryCount++;
                 comp = Math.min(compMax, Math.max(comp * 1.6, 1.4));
                 if (retryCount > retryMax) {
-                    log.warn(`[传送] 精修拖动连续 ${retryCount} 轮生效不足（被吞），超过重试上限 ${retryMax}，停止精修`);
+                    log.warn(`[传送]${label} 精修拖动连续 ${retryCount} 轮生效不足（被吞），超过重试上限 ${retryMax}，停止精修`);
                     break;
                 }
                 round--; // 被吞的重试不占精修轮数，下一轮用放大后的位移
-                log.warn(`[传送] 精修拖动生效不足（${fmt(effect * 100, 0)}%），下一轮位移补偿×${fmt(comp, 2)}重试（${retryCount}/${retryMax}）`);
+                log.warn(`[传送]${label} 精修拖动生效不足（${fmt(effect * 100, 0)}%），下一轮位移补偿×${fmt(comp, 2)}重试（${retryCount}/${retryMax}）`);
             } else if (effect > 0.8) {
                 comp = Math.max(1.0, comp * 0.85);
             }
         }
         if (icon && icon.dist > tolPx) {
-            log.warn(`[传送] 精修后图标距中心仍有 ${fmt(icon.dist, 1)}px（容差 ${tolPx}px），按最近图标位置点击`);
+            log.warn(`[传送]${label} 精修后图标距中心仍有 ${fmt(icon.dist, 1)}px（容差 ${tolPx}px），按最近图标位置点击`);
         }
-        if (!icon) throw new Error("[传送] 精修后未匹配到锚点/神像图标，中止");
-        log.info(`[传送] 点击${teleportTypeLabel(info.type)}图标中心(${Math.round(icon.x)}, ${Math.round(icon.y)})（距中心 ${fmt(icon.dist, 1)}px）`);
-        await moveMouseTo(Math.round(icon.x), Math.round(icon.y));
-        await sleep(120);
-        await click(Math.round(icon.x), Math.round(icon.y));
-        await sleep(T.iconClickWaitMs || 650);
+        if (!icon) throw new Error(`[传送]${label} 精修后未匹配到锚点/神像图标，中止`);
+        const dbgHold = Number(T.debugHoldBeforeClickMs) || 0;
+        if (dbgHold > 0) {
+            log.info(`[传送]${label} DEBUG 点击前暂停 ${dbgHold}ms 供外部截图：图标中心(${Math.round(icon.x)}, ${Math.round(icon.y)})，距中心 ${fmt(icon.dist, 1)}px`);
+            await sleep(dbgHold);
+        }
+        log.info(`[传送]${label} 点击${teleportTypeLabel(info.type)}图标中心(${Math.round(icon.x)}, ${Math.round(icon.y)})（距中心 ${fmt(icon.dist, 1)}px）`);
+        // 6) v1.0.11：确认传送面板已弹出 → 按 F 确认传送 → 等回到主界面（未弹出面板则提前失败）
+        await clickAnchorIconAndConfirm(Math.round(icon.x), Math.round(icon.y), label, info);
+    }
 
-        // 6) 按 F 确认传送 → 等回到主界面
-        log.info(`[传送] 按 ${T.confirmKey || "F"} 确认传送`);
-        keyPress(T.confirmKey || "F");
-        await waitForMainUiAfterTeleport();
-        log.info(`[传送] 前置流程完成，继续正常建标/追踪流程`);
+    /** v1.0.9：传送后用真实坐标校验是否落到目标锚点（完全不读大地图图像）；错则给出实际坐标供重试 */
+    async function verifyTeleportedToAnchor(info, tag) {
+        const T = CONFIG.teleport;
+        const label = tag || "";
+        const tol = Number(T.verifyToleranceUnits) > 0 ? Number(T.verifyToleranceUnits) : 25;
+        const pos = await readCurrentWorldPos();
+        if (!pos) {
+            log.warn(`[传送]${label} 无法读取当前坐标，跳过落点校验（按原流程继续）`);
+            return { ok: true, pos: null };
+        }
+        const d = Math.hypot(pos.x - info.x, pos.y - info.y);
+        if (d <= tol) {
+            log.info(`[传送]${label} 落点校验通过：实际(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)})，距目标锚点 ${fmt(d, 1)} 单位（容差 ${tol}）`);
+            return { ok: true, pos: pos };
+        }
+        // 找出实际落到了哪个锚点，便于日志诊断
+        let actual = null, bestD = Infinity;
+        try {
+            const pts = loadTeleportAnchors().points;
+            for (let i = 0; i < pts.length; i++) {
+                const dd = Math.hypot(pts[i][0] - pos.x, pts[i][1] - pos.y);
+                if (dd < bestD) { bestD = dd; actual = pts[i]; }
+            }
+        } catch (e) { /* ignore */ }
+        let actualStr = "未知";
+        if (actual) {
+            const tl = teleportTypeLabel(actual[2]);
+            actualStr = `${tl}${actual[4] && actual[4] !== tl ? "「" + actual[4] + "」" : ""}(${fmt(actual[0], 2)}, ${fmt(actual[1], 2)})，距实际落点 ${fmt(bestD, 1)} 单位`;
+        }
+        log.warn(`[传送]${label} 落点校验失败：实际(${fmt(pos.x, 2)}, ${fmt(pos.y, 2)}) 距目标锚点 ${fmt(d, 1)} 单位（> 容差 ${tol}），疑似选错锚点 → 实际落在${actualStr}；将用已知坐标重新居中目标重试`);
+        return { ok: false, pos: pos };
+    }
+
+    /** v1.0.10：兼容旧测试入口——用星座定位重新传送（fromPos 仅用于日志，不再依赖「开图视野中心=角色坐标」假设） */
+    async function teleportByKnownPosition(info, fromPos, tag) {
+        const label = tag || "";
+        if (fromPos && isFiniteNumber(fromPos.x) && isFiniteNumber(fromPos.y)) {
+            log.info(`[传送]${label} 星座定位传送：角色当前(${fmt(fromPos.x, 2)}, ${fmt(fromPos.y, 2)}) → 目标(${fmt(info.x, 2)}, ${fmt(info.y, 2)})`);
+        } else {
+            log.info(`[传送]${label} 星座定位传送：目标(${fmt(info.x, 2)}, ${fmt(info.y, 2)})`);
+        }
+        await teleportByConstellation(info, label);
+    }
+
+    /** 前置流程主入口：按路线首点找最近传送点 → 星座定位开图定位目标图标 → 点击 → F → 落点校验（错则重试；星座定位不可用时旧流程兜底） */
+    async function teleportToNearestAnchor(anchor) {
+        const T = CONFIG.teleport;
+        const info = findNearestTeleportAnchor(anchor);
+        // v1.3.2：角色已站在目标锚点旁时，开图后目标图标正好被角色箭头/当前位置光圈盖住，模板匹配不到 → 3 次重试全失败
+        //   （实测连续传送到同一神像必失败）→ 传送前先读当前真实坐标，距目标 ≤ alreadyThereUnits 直接跳过传送
+        const alreadyUnits = T.alreadyThereUnits === undefined ? 30 : Math.max(0, Number(T.alreadyThereUnits));
+        if (alreadyUnits > 0) {
+            let here = null;
+            try { here = await readCurrentWorldPos(); } catch (eHere) { /* ignore */ }
+            if (here) {
+                const dHere = Math.hypot(here.x - info.x, here.y - info.y);
+                if (dHere <= alreadyUnits) {
+                    log.info(`[传送] 当前角色(${fmt(here.x, 2)}, ${fmt(here.y, 2)}) 距目标${teleportTypeLabel(info.type)}` +
+                        `(${fmt(info.x, 2)}, ${fmt(info.y, 2)}) 仅 ${fmt(dHere, 1)} 单位（≤ ${alreadyUnits}），已在目标附近，跳过传送`);
+                    return info;
+                }
+            }
+        }
+        log.info(`[传送] 开始：目标${teleportTypeLabel(info.type)}${info.name && info.name !== teleportTypeLabel(info.type) ? "「" + info.name + "」" : ""}` +
+            `(${fmt(info.x, 2)}, ${fmt(info.y, 2)}) 国家=${info.country}`);
+        const retryMax = T.verifyRetryMax === undefined ? 2 : Math.max(0, Number(T.verifyRetryMax));
+        let land = { ok: false, pos: null };
+        let attempt = 0;
+        while (true) {
+            const tag = attempt === 0 ? "" : `[重试${attempt}]`;
+            let constellationUnavailable = false;
+            try {
+                await teleportByConstellation(info, tag);
+                land = await verifyTeleportedToAnchor(info, tag);
+                if (land.ok) break;
+            } catch (e) {
+                constellationUnavailable = !!(e && e.code === "CONSTELLATION_UNAVAILABLE");
+                log.warn(`[传送]${tag} 星座定位传送异常：${e && e.message ? e.message : e}`);
+            }
+            if (constellationUnavailable && attempt === 0) {
+                // 星座定位不可用（视野内已解锁图标太少/票数不足等）→ 旧流程兜底一次
+                try {
+                    log.warn(`[传送] 退回旧流程（选地区→拖动→最近中心图标）兜底一次`);
+                    await teleportByLegacyFlow(info, tag);
+                    land = await verifyTeleportedToAnchor(info, tag);
+                    if (land.ok) break;
+                } catch (e2) {
+                    log.warn(`[传送] 旧流程兜底异常：${e2 && e2.message ? e2.message : e2}`);
+                }
+            }
+            // 清理现场：关掉可能残留的大地图、回到主界面并记录当前实际位置
+            try { keyPress("Escape"); } catch (e3) { /* ignore */ }
+            await sleep(1000);
+            try { await genshin.returnMainUi(); } catch (e4) { /* ignore */ }
+            await sleep(500);
+            const p2 = await readCurrentWorldPos();
+            if (p2) land = { ok: false, pos: p2 };
+            if (attempt >= retryMax) break;
+            attempt++;
+            log.warn(`[传送] 准备第 ${attempt} 次重试（星座定位重新开图定位目标）`);
+        }
+        if (!land.ok) {
+            throw new Error(`[传送] 连续 ${retryMax + 1} 次未能落到目标锚点(${fmt(info.x, 2)}, ${fmt(info.y, 2)})，` +
+                `最后一次实际位置${land.pos ? `(${fmt(land.pos.x, 2)}, ${fmt(land.pos.y, 2)})` : "未知"}，中止以免按错误锚点建标追踪`);
+        }
+        log.info(`[传送] 前置流程完成${land.pos ? "（落点校验通过）" : ""}，继续正常建标/追踪流程`);
         return info;
     }
 
@@ -4530,6 +6277,13 @@
         } catch (e) {
             log.warn(`[小地图追踪] 加载主界面图标模板失败（将用 getPositionFromMap 探测传送完成）：${e && e.message ? e.message : e}`);
         }
+        try {
+            teleportButtonTemplate = file.ReadImageMatSync(CONFIG.teleport.templates.teleportButton);
+            teleportButtonRecognition = RecognitionObject.TemplateMatch(teleportButtonTemplate);
+            teleportButtonRecognition.threshold = CONFIG.teleport.teleportButtonThreshold;
+        } catch (e) {
+            log.warn(`[小地图追踪] 加载传送面板确认图标模板失败（将跳过传送面板出现校验）：${e && e.message ? e.message : e}`);
+        }
 
         // ===== 调用入口 =====
         // BGI 路径追踪 JSON 放到本脚本 assets/ 目录下（如 assets/你的路线.json），按需取消下面示例的注释并改文件名。
@@ -4547,7 +6301,7 @@
         //   action(log_output/stop_flying/fight/combat_script/up_down_grab_leaf)
         //
         // 示例：
-         //await runPathing("assets/你的路线.json", { stopMode: "arrive", stopKeyword: "", pressFOnStop: true, preSteps: { teleportToAnchor: true } });
+        //await runPathing("assets/你的文件.json", { stopMode: "arrive", stopKeyword: "", pressFOnStop: true, preSteps: { teleportToAnchor: true } });
     } catch (err) {
         log.error(`[小地图追踪] 运行失败：${err && err.message ? err.message : err}`);
         throw err;
@@ -4561,5 +6315,6 @@
         try { if (teleportDomainTemplate) teleportDomainTemplate.dispose(); } catch (e) { /* ignore */ }
         try { if (teleportDomain2Template) teleportDomain2Template.dispose(); } catch (e) { /* ignore */ }
         try { if (mainUiPaimonTemplate) mainUiPaimonTemplate.dispose(); } catch (e) { /* ignore */ }
+        try { if (teleportButtonTemplate) teleportButtonTemplate.dispose(); } catch (e) { /* ignore */ }
     }
 })();
