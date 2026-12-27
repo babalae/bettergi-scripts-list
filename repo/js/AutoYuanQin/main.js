@@ -141,12 +141,15 @@
     function setPlaybackPaused(paused, winId) {
         const nextPaused = Boolean(paused);
         if (nextPaused === playbackPaused) return;
+        const hasMaskWindow = winId != null && htmlMask.exists(winId);
 
         if (nextPaused) {
             suspendedMusicKeys = Array.from(activeMusicKeys);
             releaseAllMusicKeys();
             playbackPaused = true;
-            htmlMask.setClickThrough(winId, false);
+            if (hasMaskWindow) {
+                htmlMask.setClickThrough(winId, false);
+            }
             log.info("演奏已暂停");
         } else {
             playbackPaused = false;
@@ -154,8 +157,10 @@
                 musicKeyDown(key);
             }
             suspendedMusicKeys = [];
-            htmlMask.setClickThrough(winId, true);
-            htmlMask.send(winId, "/frame/minimize", "minimize");
+            if (hasMaskWindow) {
+                htmlMask.setClickThrough(winId, true);
+                htmlMask.send(winId, "/frame/minimize", "minimize");
+            }
             log.info("演奏已继续");
         }
     }
@@ -2233,7 +2238,7 @@
      * ------- 主程序 --------
      */
     async function main() {
-        const winId = htmlMask.show("assets/index.html");
+        const winId = settings.cover ? htmlMask.show("assets/index.html") : null;
         const pauseHotkey = registerPauseHotkey(winId);
         try {
         if (settings.cover) {
