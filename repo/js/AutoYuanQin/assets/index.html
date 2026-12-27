@@ -903,9 +903,13 @@
             try {
                 if (window.__panelSettingsSave__) {
                     const saved = await window.__panelSettingsSave__.flush();
-                    if (saved === false) return; // 保存失败：面板保持打开，已由后端提示用户重试
+                    // 保存失败/超时/接口不可用：flush 已提示用户重试，这里不关闭面板
+                    if (saved !== true) return;
                 }
-            } catch (e) { }
+            } catch (e) {
+                showToast('设置保存失败，请重试', 2500);
+                return;
+            }
             if (window.chrome && window.chrome.webview) {
                 window.chrome.webview.postMessage(JSON.stringify({
                     url: "/window/close",
@@ -963,26 +967,63 @@
     let backendMusicQueue = null;
     // 本地是否有尚未保存成功的编辑（防抖计时中或已发出未确认）
     let panelSettingsDirty = false;
-    // 关闭面板前等待保存结果的通知回调
+    // 本地编辑版本号：每次用户改动递增；只有回执覆盖到最新版本才清除 dirty
+    let panelEditRevision = 0;
+    let panelSavedRevision = 0;
+    // 保存请求递增标识，用于把 /config/save/result 回执和对应请求关联起来
+    let panelSaveRequestSeq = 0;
+    // 已发出但尚未收到回执的保存请求：requestId -> { revision }
+    let pendingSaveRequests = {};
+    // 关闭面板前等待保存结果的通知者：{ targetRevision, finish }
     let pendingSaveWaiters = [];
-    function notifyPanelSaveResult(ok) {
-        if (ok) panelSettingsDirty = false;
-        const waiters = pendingSaveWaiters.slice();
-        pendingSaveWaiters.length = 0;
-        waiters.forEach(function(fn) { try { fn(!!ok); } catch (e) { } });
+    function notifyPanelSaveResult(ok, requestId) {
+        if (requestId === undefined || requestId === null || requestId === '') return;
+        const request = Object.prototype.hasOwnProperty.call(pendingSaveRequests, requestId) ? pendingSaveRequests[requestId] : null;
+        if (!request) return; // 未知/过期请求的回执不改变当前状态
+        delete pendingSaveRequests[requestId];
+        if (ok) {
+            if (request.revision > panelSavedRevision) panelSavedRevision = request.revision;
+            // 只有回执覆盖当前全部本地编辑时才清除 dirty
+            if (panelSavedRevision >= panelEditRevision) panelSettingsDirty = false;
+            if (!panelSettingsDirty) {
+                const waiters = pendingSaveWaiters.slice();
+                pendingSaveWaiters.length = 0;
+                waiters.forEach(function(waiter) {
+                    try { waiter.finish(waiter.targetRevision <= panelSavedRevision); } catch (e) { }
+                });
+            }
+        } else {
+            // 保存失败：只让依赖这份（或其之前版本）的等待者失败，不影响更新编辑的等待者
+            const waiters = pendingSaveWaiters.slice();
+            waiters.forEach(function(waiter) {
+                if (waiter.targetRevision <= request.revision) {
+                    try { waiter.finish(false); } catch (e) { }
+                }
+            });
+        }
     }
 
     (function initPanelSettingsPersist() {
         let timer = null;
-        function push() {
+        function postSave(revision) {
             try {
-                if (!window.chrome || !window.chrome.webview) return false;
-                window.chrome.webview.postMessage(JSON.stringify({ url: '/config/save', data: getUISettingsForBackend() }));
-                return true;
-            } catch (e) { return false; }
+                if (!window.chrome || !window.chrome.webview) return null;
+                const requestId = 'save-' + (++panelSaveRequestSeq);
+                window.chrome.webview.postMessage(JSON.stringify({
+                    url: '/config/save',
+                    data: getUISettingsForBackend(),
+                    requestId: requestId
+                }));
+                pendingSaveRequests[requestId] = { revision: revision };
+                return requestId;
+            } catch (e) { return null; }
+        }
+        function push() {
+            return !!postSave(panelEditRevision);
         }
         function schedule() {
             if (autoSaveSuspended) return;
+            panelEditRevision++;
             panelSettingsDirty = true;
             if (timer) clearTimeout(timer);
             timer = setTimeout(function() { timer = null; push(); }, 700);
@@ -990,25 +1031,37 @@
         function flush() {
             if (autoSaveSuspended) return Promise.resolve(true);
             if (timer) { clearTimeout(timer); timer = null; }
-            if (!window.chrome || !window.chrome.webview) return Promise.resolve(true);
+            if (!panelSettingsDirty && panelSavedRevision >= panelEditRevision) return Promise.resolve(true);
+            if (!window.chrome || !window.chrome.webview) {
+                showToast('设置保存接口不可用，保存未确认，请重试', 2500);
+                return Promise.resolve(false);
+            }
+            const targetRevision = panelEditRevision;
             return new Promise(function(resolve) {
                 let settled = false;
-                function finish(ok) {
-                    if (settled) return;
-                    settled = true;
-                    const index = pendingSaveWaiters.indexOf(finish);
-                    if (index >= 0) pendingSaveWaiters.splice(index, 1);
-                    resolve(!!ok);
+                const waiter = {
+                    targetRevision: targetRevision,
+                    finish: function(ok) {
+                        if (settled) return;
+                        settled = true;
+                        const index = pendingSaveWaiters.indexOf(waiter);
+                        if (index >= 0) pendingSaveWaiters.splice(index, 1);
+                        resolve(!!ok);
+                    }
+                };
+                pendingSaveWaiters.push(waiter);
+                const requestId = postSave(targetRevision);
+                if (!requestId) {
+                    showToast('保存请求发送失败，请重试', 2500);
+                    waiter.finish(false);
+                    return;
                 }
-                pendingSaveWaiters.push(finish);
-                let posted = false;
-                try {
-                    window.chrome.webview.postMessage(JSON.stringify({ url: '/config/save', data: getUISettingsForBackend() }));
-                    posted = true;
-                } catch (e) { posted = false; }
-                if (!posted) { finish(true); return; }
-                // 宿主没有返回保存结果时不阻塞关闭（兼容旧宿主）
-                setTimeout(function() { finish(true); }, 1500);
+                // 超时不能当作保存成功：返回未确认并保持面板打开，让用户重试
+                setTimeout(function() {
+                    if (settled) return;
+                    showToast('设置保存超时，请重试', 2500);
+                    waiter.finish(false);
+                }, 1500);
             });
         }
         // 关闭面板/重置前需要立刻提交，交给外部处理器调用
@@ -1024,8 +1077,6 @@
         }, true);
         document.addEventListener('change', function(e) {
             if (e.target && e.target.id === 'music_queue') musicQueueDirty = true;
-            // 切换播放模式后以当前可见的队列内容为准，不再复用旧的回显缓存
-            if (e.target && e.target.id === 'type_select') musicQueueDirty = true;
         }, true);
     })();
 
@@ -1161,17 +1212,17 @@
                 try {
                     const parsedResult = typeof data === 'string' ? JSON.parse(data) : data;
                     const ok = !!(parsedResult && parsedResult.ok);
+                    const requestId = parsedResult ? parsedResult.requestId : null;
                     if (!ok) {
                         showToast((parsedResult && parsedResult.message) || '设置保存失败，请重试', 3000);
                     }
-                    notifyPanelSaveResult(ok);
+                    notifyPanelSaveResult(ok, requestId);
                     return JSON.stringify({ status: ok ? 'ok' : 'error' });
                 } catch (e) {
-                    notifyPanelSaveResult(false);
+                    // 无法解析的回执不结算等待者，交由超时返回未确认
                     return JSON.stringify({ status: 'error', message: e.message });
                 }
             }
-
             if (url === '/config/settings') {
                 // 本地有尚未保存成功的编辑时跳过整份回显，避免旧值覆盖刚改的控件
                 if (panelSettingsDirty) {

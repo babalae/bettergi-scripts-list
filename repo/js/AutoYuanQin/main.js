@@ -16,6 +16,8 @@
     try {
         settings_msg = mergePersistedPanelSettings(settings_msg);
     } catch (error) { }
+    // 合并存档后以最终的 debug 设置重新同步全局 DEBUG（get_settings 在合并前设置过一次）
+    DEBUG = !!(settings_msg && settings_msg.debug);
     let playbackTask = null;
     let playbackPaused = false;
     let playbackCanceled = false;
@@ -1309,26 +1311,30 @@
     }
 
     /** 把面板设置的保存结果反馈给页面：写入失败时页面会提示并保留面板供重试 */
-    function reportPanelSaveResult(winId, ok, message) {
+    function reportPanelSaveResult(winId, ok, message, requestId) {
         try {
             const target = (winId !== undefined && winId !== null) ? winId : activePlaybackWindowId;
             if (target === null || target === undefined) return;
             if (!htmlMask.exists(target)) return;
-            htmlMask.send(target, "/config/save/result", JSON.stringify({ ok: !!ok, message: message || "" }));
+            const payload = { ok: !!ok, message: message || "" };
+            if (requestId !== undefined && requestId !== null && requestId !== "") payload.requestId = requestId;
+            htmlMask.send(target, "/config/save/result", JSON.stringify(payload));
         } catch (error) { }
     }
-
     /** 只概括「这次跑什么」的字段，开关类面板设置不参与比较 */
     function panelSelectionSignature(value) {
         const source = value && typeof value === "object" ? value : {};
         const queue = Array.isArray(source.musicQueue) ? source.musicQueue : [];
+        const asFiniteNumber = (v) => (typeof v === "number" && isFinite(v)) ? v : null;
         return JSON.stringify({
-            musicQueue: queue.slice(0, 32),
+            musicQueue: queue.slice(),
             playType: typeof source.playType === "number" ? source.playType : null,
-            musicStart: typeof source.musicStart === "string" ? source.musicStart : ""
+            musicStart: typeof source.musicStart === "string" ? source.musicStart : "",
+            queueInterval: asFiniteNumber(source.queueInterval),
+            repeatTimes: asFiniteNumber(source.repeatTimes),
+            repeatInterval: asFiniteNumber(source.repeatInterval)
         });
     }
-
     function mergePersistedPanelSettings(base) {
         panelBaseSignature = panelSelectionSignature(base);
         const persisted = loadPanelSettingsFile();
@@ -2460,29 +2466,33 @@
             instrument = instrument.split(",")[0]
         }
         // 确认是否已在正确的乐器界面
-        let sRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(`assets/setting.png`), 1578, 10, 80, 80);
+        let sRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync('assets/setting.png'), 1578, 10, 80, 80);
         let gameRegion = captureGameRegion();
         let result = gameRegion.Find(sRo);
         gameRegion.dispose();
         if (result.isExist()) { // 当前处于乐器演奏界面
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             click(1618, 48);
             for (let i = 0; i < 30; i++) {
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 let gameRegion = captureGameRegion();
                 let result = gameRegion.Find(sRo);
                 if (!(result.isExist())) {
                     let insName = await Ocr(1035, 166, 254, 109);
                     if (insName && insName.text.includes(instrument)) {  // 当前乐器正确
                         log.info(`当前乐器：${insName.text} （期望：${instrument}）`);
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         keyPress("Escape");
                         switchFlag = false;
                         break;
                     } else if (insName && !(insName.text.includes(instrument))) {  // 当前乐器错误
                         log.info(`当前乐器：${insName.text} （期望：${instrument}）`);
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         await genshin.returnMainUi();
                         break;
                     } else {
                         log.debug(`设置界面未识别到乐器文本... - ${i}`);
-                        await sleep(300);
+                        await sleepUnlessCanceled(300);
                         if (i === 29) {
                             log.error("打开设置界面超时...");
                         }
@@ -2490,24 +2500,34 @@
                 }
             }
         } else { // 不处于乐器界面则退回到主界面
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             await genshin.returnMainUi();
         }
 
         if (switchFlag) {
             // 确保在主界面
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             await genshin.returnMainUi();
             // 检查当前世界是提瓦特还是千星奇域
-            await sleep(500);
+            await sleepUnlessCanceled(500);
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             keyPress("Escape");
-            await sleep(1000);
+            await sleepUnlessCanceled(1000);
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             let ocrResult_btn = await Ocr(1663, 997, 168, 47);
+            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
             await genshin.returnMainUi();
             if (ocrResult_btn && ocrResult_btn.text.includes("提瓦特")) { // 千星奇域
                 // 进入乐器选择界面
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 keyDown("Z");
-                await sleep(1500);
-                keyUp("Z");
-                await sleep(1000);
+                try {
+                    await sleepUnlessCanceled(1500);
+                } finally {
+                    keyUp("Z");
+                }
+                await sleepUnlessCanceled(1000);
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 // 查找乐器
                 let insRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(`assets/instruments/${instrument}.png`), 97, 75, 1191, 891);
                 insRo.threshold = 0.8;
@@ -2515,15 +2535,19 @@
                 result = gameRegion.Find(insRo);
                 let ocrResult = await Ocr(1333, 122, 441, 48);
                 gameRegion.dispose();
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 if (result.isExist()) {
-                    await sleep(500);
+                    await sleepUnlessCanceled(500);
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     result.click();
-                    await sleep(500);
+                    await sleepUnlessCanceled(500);
                     let ocrText = await Ocr(1633, 985, 142, 67);
                     if (ocrText && ocrText.text.includes("装备")) {
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         click(1692, 1016);
-                        await sleep(300);
+                        await sleepUnlessCanceled(300);
                     }
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     keyPress("Escape");
                     log.info(`乐器更换完成(${instrument})，将在7s后开始演奏...`);
                     await sleepUnlessCanceled(5000);
@@ -2532,6 +2556,7 @@
                     await sleepUnlessCanceled(2000);
                     return true;
                 } else if (ocrResult && ocrResult.text.includes(instrument)) {
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     keyPress("Escape");
                     log.info(`已经装备乐器(${instrument})，将在7s后开始演奏...`);
                     await sleepUnlessCanceled(5000);
@@ -2541,57 +2566,66 @@
                     return true;
                 }else {
                     log.error(`未找到乐器，请确保千星奇域支持该乐器：(${instrument})...`);
-                    await sleep(10000);
+                    await sleepUnlessCanceled(10000);
                     return false;
 
                 }
             } else { // 提瓦特
                 // 打开背包-小道具
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 keyPress("B");
-                await sleep(1000);
+                await sleepUnlessCanceled(1000);
+                if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                 click(1054, 48);
-                await sleep(1000);
+                await sleepUnlessCanceled(1000);
                 // 查找乐器
                 let insRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(`assets/instruments/${instrument}.png`), 97, 75, 1191, 891);
                 for (let i = 0; i < 5; i++) {
+                    if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                     gameRegion = captureGameRegion();
                     result = gameRegion.Find(insRo);
                     gameRegion.dispose();
                     if (result.isExist()) {
-                        await sleep(500);
+                        await sleepUnlessCanceled(500);
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         result.click();
-                        await sleep(500);
+                        await sleepUnlessCanceled(500);
                         let ocrText = await Ocr(1656, 993, 92, 47);
                         if (ocrText && ocrText.text.includes("替换")) {
+                            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                             click(1686, 1016);
-                            await sleep(300);
+                            await sleepUnlessCanceled(300);
                         }
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         keyPress("Escape");
                         log.info(`乐器更换完成(${instrument})，将在7s后开始演奏...`);
                         // 等待期间允许取消：否则用户暂停换曲后，这里还会继续按 Z 打开乐器界面
                         await sleepUnlessCanceled(5000);
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         keyPress("Z");
                         await sleepUnlessCanceled(2000);
                         // 检测是否需要选择 联机合奏
+                        if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                         let ocrResult = await Ocr(867, 272, 185, 57);
                         if (ocrResult && ocrResult.text.includes("联机合奏")) {
+                            if (playbackCanceled) throw new Error("__PLAYBACK_ABORT__");
                             click(758, 761);
                             await sleepUnlessCanceled(2000);
                         }
                         return true;
                     } else {
                         await scroll_page(1283, 113, 11, 837, 133, 931, 1288, "Down");
-                        await sleep(200);
+                        await sleepUnlessCanceled(200);
                     }
                 }
                 log.error(`未找到乐器，请确保已经购买了乐器: ${instrument}`);
-                await sleep(10000);
+                await sleepUnlessCanceled(10000);
                 return false;
             }
 
         } else {
             log.info("将在3s后开始演奏...");
-            await sleep(3000);
+            await sleepUnlessCanceled(3000);
         }
     }
 
@@ -2804,9 +2838,9 @@
                             // 面板改动即时落盘，重启/定时启动时按这份记录恢复
                             settings_msg = Object.assign({}, settings_msg, parsed.data || {});
                             if (savePanelSettings(settings_msg)) {
-                                reportPanelSaveResult(winId, true);
+                                reportPanelSaveResult(winId, true, "", parsed.requestId);
                             } else {
-                                reportPanelSaveResult(winId, false, "设置保存失败，请重试");
+                                reportPanelSaveResult(winId, false, "设置保存失败，请重试", parsed.requestId);
                             }
                             break;
                         case "/debug":
