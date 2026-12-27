@@ -33,6 +33,8 @@ let furinaDetectedMap = "";
 let lastRollTime = new Date();
 let blacklist = [];
 let blacklistSet = new Set();
+let blacklistWritable = false;
+let unloadedRouteRecords = [];
 const routeFailures = new Map();
 let state;
 let pathings;
@@ -51,7 +53,7 @@ const HTML_RUNTIME_FIELDS = [
     "openHtmlConfig", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
     "sortMode", "pickup_Mode", "onlyRelatedItems", "disableSecondCheck", "activeDumperMode", "eatBuff",
     "detectRevival", "detectHealthBar", "timeRule", "findFInterval", "pickupDelay", "rollingDelay", "timeMove",
-    "enableCoordCheck", "useCrystalflyCatcher", "logMonsterCount"
+    "enableCoordCheck", "useCrystalflyCatcher", "logMonsterCount", "targetMonsters"
 ];
 const HTML_ROUTE_FIELDS = [
     "accountName", "tagsForGroup2", "tagsForGroup3", "tagsForGroup4", "tagsForGroup5", "tagsForGroup6",
@@ -203,7 +205,7 @@ const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(
     }
     targetItems = await loadTargetItems();
     dispatcher.AddTrigger(new RealtimeTimer("AutoSkip"));
-    await loadBlacklist(true);
+    await loadBlacklist();
     await rotateWarnIfAccountEmpty();
 
 
@@ -323,7 +325,7 @@ async function loadConfig() {
             checkForbidden(cfgStr);
 
             const filePath = `settings/${accountName}.json`;
-            file.writeText(filePath, cfgStr, false);
+            await writeTextChecked(filePath, cfgStr);
         } else if (settings.groupIndex) {
             let cfg;
             try {
@@ -564,12 +566,48 @@ async function getHtmlRouteCache() {
     return htmlRouteCachePromise;
 }
 
+// BGI 普通读取失败和空文件都返回空串。仅在回调明确报告文件或目录不存在时初始化。
+async function readAccountArray(path) {
+    let readError;
+    const raw = await file.readText(path, error => { readError = error; });
+    if (readError) {
+        if (/^System\.IO\.(FileNotFoundException|DirectoryNotFoundException):/.test(readError)) return [];
+        throw new Error(`无法读取 ${path}，请检查文件占用和访问权限`);
+    }
+    if (!raw || !raw.trim()) throw new Error(`${path} 为空`);
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        throw new Error(`${path} 不是有效的 JSON`);
+    }
+    if (!Array.isArray(data)) throw new Error(`${path} 的内容应为数组`);
+    return data;
+}
+
+async function writeTextChecked(path, content) {
+    if (!await file.writeText(path, content, false)) {
+        throw new Error(`写入文件失败：${path}`);
+    }
+}
+
+async function readRouteRecords(account) {
+    const path = `records/${account}.json`;
+    const records = await readAccountArray(path);
+    if (records.some(r => !r || typeof r.fileName !== "string" || !r.fileName ||
+        (r.records != null && (!Array.isArray(r.records) || !r.records.every(Number.isFinite))) ||
+        (r.items != null && !Array.isArray(r.items)))) {
+        throw new Error(`${path} 中的路线记录格式错误`);
+    }
+    return records;
+}
+
 async function readHtmlRouteRecords(account) {
     try {
-        const raw = await file.readText(`records/${account}.json`);
-        const value = JSON.parse(raw);
-        return Array.isArray(value) ? value : [];
-    } catch {
+        return await readRouteRecords(account);
+    } catch (error) {
+        // 预览允许继续打开面板，写回前必须重新读取，避免用空预览覆盖原记录。
+        log.warn(`${error.message}，预览暂不显示历史`);
         return [];
     }
 }
@@ -694,9 +732,11 @@ async function collectHoeingHtmlInformation(account, preview) {
     const records = await readHtmlRouteRecords(account);
     let blacklistValues = [];
     try {
-        const value = JSON.parse(await file.readText(`blacklists/${account}.json`));
-        if (Array.isArray(value)) blacklistValues = value.map(item => String(item)).filter(Boolean);
-    } catch { /* 首次运行可能还没有黑名单文件 */ }
+        const value = await readAccountArray(`blacklists/${account}.json`);
+        blacklistValues = value.map(item => String(item)).filter(Boolean);
+    } catch (error) {
+        log.warn(`${error.message}，预览暂不显示黑名单`);
+    }
     const currentNames = new Set((preview?.routes || []).map(route => route.fileName));
     const staleRecords = records.filter(record => !currentNames.has(String(record.fileName || ""))).length;
     const duplicateMap = new Map();
@@ -709,7 +749,7 @@ async function collectHoeingHtmlInformation(account, preview) {
             routeRecords: records.length,
             staleRecords,
             duplicateRouteNames: [...duplicateMap.values()].filter(count => count > 1).length,
-            historyEntries: records.reduce((sum, record) => sum + (Array.isArray(record.records) ? record.records.length : 0), 0),
+            historyEntries: records.reduce((sum, record) => sum + (record.records || []).filter(v => Number.isFinite(v) && v > 0).length, 0),
             blacklistCount: blacklistValues.length
         }
     };
@@ -759,21 +799,19 @@ function validateHoeingHtmlConfig(payload, model) {
 async function applyHoeingHtmlConfig(payload, model) {
     const data = payload.settings || {};
     const isGroupOne = String(data.groupIndex) === "路径组一";
+    if (isGroupOne) {
+        const account = String(data.accountName || "默认账户").trim();
+        const shared = {};
+        HTML_SHARED_ROUTE_FIELDS.forEach(name => { shared[name] = data[name] ?? ""; });
+        await writeTextChecked(`settings/${account}.json`, JSON.stringify(shared, null, 2));
+        HTML_SHARED_ROUTE_FIELDS.forEach(name => { settings[name] = shared[name]; });
+        settings.accountName = account;
+    }
     HTML_RUNTIME_FIELDS.forEach(name => {
         if (name === "openHtmlConfig") return;
         if (Object.prototype.hasOwnProperty.call(data, name)) settings[name] = data[name];
     });
     settings.operationMode = data.operationMode === "强制刷新所有运行记录" ? "运行锄地路线" : String(data.operationMode || "运行锄地路线");
-    if (isGroupOne) {
-        const account = String(data.accountName || "默认账户").trim();
-        const shared = {};
-        HTML_SHARED_ROUTE_FIELDS.forEach(name => {
-            shared[name] = data[name] ?? "";
-            settings[name] = data[name] ?? "";
-        });
-        settings.accountName = account;
-        await file.writeText(`settings/${account}.json`, JSON.stringify(shared, null, 2), false);
-    }
     applyRouteFailureSettings(parseNonNegativeIntegerSetting(data.routeFailureLimit), payload.removedRoutes || []);
     return { groupIndex: String(data.groupIndex), routeConfigSaved: isGroupOne };
 }
@@ -785,17 +823,21 @@ function defaultHoeingCdTime() {
 
 async function refreshHoeingRecords(account, mode) {
     const cached = await getHtmlRouteCache();
-    const existing = await readHtmlRouteRecords(account);
-    const recordMap = new Map(existing.map(record => [String(record.fileName || ""), record]));
+    if (!cached.length) throw new Error("未读取到有效路线，已取消记录操作");
+    const existing = mode === "clearHistory" ? [] : await readRouteRecords(account);
+    const recordMap = new Map(existing.map(record => [record.fileName, record]));
     const cd = defaultHoeingCdTime();
     const result = cached.map(route => {
         const old = recordMap.get(route.fileName) || {};
+        recordMap.delete(route.fileName);
         if (mode === "clearHistory") {
             return { fileName: route.fileName, 标签: route.tags, 预计用时: Number(route.t).toFixed(2), cdTime: cd, records: new Array(RUN_RECORD_LIMIT).fill(-1), items: [] };
         }
         return { fileName: route.fileName, 标签: old.标签 || route.tags, 预计用时: old.预计用时 || Number(route.t).toFixed(2), cdTime: cd, records: Array.isArray(old.records) ? old.records : [], items: Array.isArray(old.items) ? old.items : [] };
     });
-    await file.writeText(`records/${account}.json`, JSON.stringify(result, null, 2), false);
+    // 仅刷新 CD 时，未加载的路线也要保留历史。
+    for (const record of recordMap.values()) result.push({ ...record, cdTime: cd });
+    await writeTextChecked(`records/${account}.json`, JSON.stringify(result, null, 2));
     return result.length;
 }
 
@@ -946,7 +988,7 @@ async function processPathings() {
 
     //加载路线cd信息
     log.info("路径文件读取完成，开始加载cd信息");
-    await initializeCdTime(pathings, accountName);
+    const previousRecords = await initializeCdTime(pathings, accountName);
 
     // 定义解析 description 的函数
     function parseDescription(desc) {
@@ -1080,6 +1122,9 @@ async function processPathings() {
         validPathings.push(pathing);
     }
     pathings = validPathings;
+    // 目录枚举或个别路线解析失败时，后续写回仍保留这些路线的历史。
+    const loadedNames = new Set(pathings.map(p => p.fileName));
+    unloadedRouteRecords = previousRecords.filter(record => !loadedNames.has(record.fileName));
 
     for (const pathing of pathings) {
         if (pathing.records) {
@@ -1497,7 +1542,7 @@ async function printGroupSummary() {
     // 写入文件
     const filePath = "调试结果/路线分配结果.txt";
     try {
-        await file.writeText(filePath, resultText, false);
+        await writeTextChecked(filePath, resultText);
         log.info(`路线分配结果已保存至: ${filePath}`);
     } catch (error) {
         log.error(`保存路线分配结果文件失败: ${error.message}`);
@@ -1522,7 +1567,15 @@ async function copyPathingsByGroup(pathings) {
             const groupFolder = `调试结果/group${pathing.group}`;
             const targetPath = `${groupFolder}/${pathing.fullPath}`;
             // 写入文件内容
-            await file.writeText(targetPath, content, false);
+            if (!content.trim()) {
+                log.error(`读取调试路线失败，跳过导出：${pathing.fullPath}`);
+                continue;
+            }
+            try {
+                await writeTextChecked(targetPath, content);
+            } catch (error) {
+                log.error(`导出调试路线失败：${error.message}`);
+            }
         }
     }
 }
@@ -1944,13 +1997,14 @@ async function runPath(fullPath, map_name, pm, pe) {
                                 .sort(); // 排序方便日志
 
                             log.warn(`以下物品匹配度最高且≥${ITEM_OCR_MATCH_THRESHOLD * 100}%（${(maxRatio * 100).toFixed(1)}%），加入黑名单：${names.join('、')}`);
+                            const previousSize = blacklistSet.size;
                             for (const nm of names) {
                                 if (!blacklistSet.has(nm)) {
                                     blacklistSet.add(nm);
                                     blacklist.push(nm);
                                 }
                             }
-                            await loadBlacklist(false);
+                            if (blacklistSet.size > previousSize) await saveBlacklist();
                         }
                     }
                 }
@@ -2656,53 +2710,23 @@ async function processPathingsByGroup(pathings, accountName) {
  * 依赖：file、accountName、localeTimeSupported
  */
 async function initializeCdTime(pathings, accountName) {
-    try {
-        const filePath = `records/${accountName}.json`;
-        const fileContent = await file.readText(filePath);
-        const cdTimeData = JSON.parse(fileContent);
-
-        pathings.forEach(pathing => {
-            let entry = null;
-            for (let i = 0; i < cdTimeData.length; i++) {
-                if (cdTimeData[i].fileName === pathing.fileName) {
-                    entry = cdTimeData[i];
-                    break;
-                }
-            }
-            // 读取 cdTime
-            pathing.cdTime = entry
-                ? new Date(entry.cdTime).toLocaleString()
-                : new Date(0).toLocaleString();
-
-            if (!localeTimeSupported) pathing.cdTime = entry
-                ? new Date(entry.cdTime).toISOString()
-                : new Date(0).toISOString();
-            // 确保当前 records 是数组
-            const current = Array.isArray(pathing.records) ? pathing.records : new Array(RUN_RECORD_LIMIT).fill(-1);
-
-            // 读取文件中的 records（若缺失则为空数组）
-            const loaded = (entry && Array.isArray(entry.records)) ? entry.records : [];
-
-            // 合并：文件中的 records（倒序最新在前）→ 追加到当前数组末尾
-            // 再整体倒序恢复正确顺序，截取最新 7 项
-            pathing.records = [...current, ...loaded.reverse()].slice(-RUN_RECORD_LIMIT);
-            // 读取历史拾取名单，只保留最后 20 个不重复
-            const rawItems = (entry && Array.isArray(entry.items)) ? entry.items : [];
-            pathing.items = [...new Set(rawItems)].slice(-PICKUP_HISTORY_LIMIT);   // 去重 + 截断
-        });
-    } catch (error) {
-        // 文件不存在或解析错误，初始化运行记录与拾取历史
-        pathings.forEach(pathing => {
-            pathing.cdTime = new Date(0).toLocaleString();
-            pathing.records = new Array(RUN_RECORD_LIMIT).fill(-1);
-            pathing.items = [];
-        });
-        if (!localeTimeSupported) pathings.forEach(pathing => {
-            pathing.cdTime = new Date(0).toISOString();
-            pathing.records = new Array(RUN_RECORD_LIMIT).fill(-1);
-            pathing.items = [];
-        });
-    }
+    const records = await readRouteRecords(accountName);
+    const recordMap = new Map(records.map(record => [record.fileName, record]));
+    pathings.forEach(pathing => {
+        const entry = recordMap.get(pathing.fileName);
+        const date = new Date(entry?.cdTime ?? 0);
+        if (Number.isNaN(date.getTime())) {
+            log.warn(`路线 ${pathing.fileName} 的 CD 时间无效，仅重置该路线的 CD`);
+            pathing.cdTime = defaultHoeingCdTime();
+        } else {
+            pathing.cdTime = localeTimeSupported ? date.toLocaleString() : date.toISOString();
+        }
+        // 磁盘记录最新在前，内存记录最新在后。
+        const loaded = (entry?.records || []).slice(0, RUN_RECORD_LIMIT).reverse();
+        pathing.records = [...new Array(RUN_RECORD_LIMIT - loaded.length).fill(-1), ...loaded];
+        pathing.items = [...new Set(entry?.items || [])].slice(-PICKUP_HISTORY_LIMIT);
+    });
+    return records;
 }
 
 /**
@@ -2713,6 +2737,10 @@ async function initializeCdTime(pathings, accountName) {
  * 依赖：file、accountName
  */
 async function updateRecords(pathings, accountName) {
+    if (!pathings.length) {
+        log.warn("没有有效路线，跳过运行记录写入");
+        return;
+    }
     try {
         const filePath = `records/${accountName}.json`;
 
@@ -2727,34 +2755,34 @@ async function updateRecords(pathings, accountName) {
                 .map(v => Number(v.toFixed(2))),
             items: pathing.items
         }));
-        await file.writeText(filePath, JSON.stringify(cdTimeData, null, 2), false);
+        cdTimeData.push(...unloadedRouteRecords);
+        await writeTextChecked(filePath, JSON.stringify(cdTimeData, null, 2));
     } catch (error) {
-        log.error(`更新 cdTime 时出错: ${error.message}`);
+        log.error(`更新运行记录失败，断点续跑可能受影响：${error.message}`);
     }
 }
 
-/**
- * 黑名单加载/保存
- * @param {boolean} merge  true 时先与本地文件合并再去重；false 仅重写内存到磁盘
- * 内存结构：blacklist 数组 + blacklistSet Set 用于O(1)查询
- * 文件路径：blacklists/{accountName}.json
- * 依赖：file、accountName、blacklist/blacklistSet
- */
-async function loadBlacklist(merge = false) {
+// 加载时只更新内存。未能完整读取旧名单时，本轮新增项也仅在内存中生效。
+async function loadBlacklist() {
+    blacklistWritable = false;
     try {
-        if (merge) {
-            const raw = await file.readText(`blacklists/${accountName}.json`);
-            const arr = JSON.parse(raw);
-            blacklist = [...new Set([...blacklist, ...arr])];
-        }
-        blacklistSet.clear();
-        blacklist.forEach(item => blacklistSet.add(item));
-    } catch (err) {
-        log.error(`读取黑名单失败: ${err.message}`);
-        blacklist = [];
-        blacklistSet.clear();
+        const items = await readAccountArray(`blacklists/${accountName}.json`);
+        if (items.some(item => typeof item !== "string")) throw new Error("物品黑名单应为字符串数组");
+        blacklistSet = new Set(items);
+        blacklist = [...blacklistSet];
+        blacklistWritable = true;
+    } catch (error) {
+        log.error(`读取物品黑名单失败，本轮禁止覆盖原文件：${error.message}`);
     }
-    await file.writeText(`blacklists/${accountName}.json`, JSON.stringify(blacklist, null, 2), false);
+}
+
+async function saveBlacklist() {
+    if (!blacklistWritable) return;
+    try {
+        await writeTextChecked(`blacklists/${accountName}.json`, JSON.stringify(blacklist, null, 2));
+    } catch (error) {
+        log.error(`保存物品黑名单失败，新增项暂时仅在内存中生效：${error.message}`);
+    }
 }
 
 /* ========================= ⑥ 底层工具 =========================
