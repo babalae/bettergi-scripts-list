@@ -2979,7 +2979,7 @@ async function hasScroll(maxDuration = MAIN_UI_CHECK_TIMEOUT_MS) {
 /**
  * 加载拾取物模板图片
  * 根据 pickup_Mode 决定加载的目录：完整狗粮+材料 / 仅狗粮 / 其他
- * @returns {Promise<Object[]|null>} 模板对象数组，加载失败返回 null
+ * @returns {Promise<Object[]|null>} 初始化成功的模板数组，非模板拾取模式返回 null
  */
 async function loadTargetItems() {
     let targetItemPath;
@@ -2992,11 +2992,13 @@ async function loadTargetItems() {
     }
     log.info("开始加载模板图片");
     const items = await readFolder(targetItemPath, "png");
+    const validItems = [];
 
     // 统一预加载模板
     for (const it of items) {
         try {
             it.template = file.ReadImageMatSync(it.fullPath);
+            if (!it.template || it.template.empty()) throw new Error("图片为空或无法解码");
             it.itemName = it.fileName.replace(/\.png$/i, '');
             it.roi = RecognitionObject.TemplateMatch(it.template);
             it.enabled = true;
@@ -3013,11 +3015,14 @@ async function loadTargetItems() {
             }
             it.roi.Threshold = itsThreshold;
             it.roi.InitTemplate();
-
-        } catch (error) { }
+            validItems.push(it);
+        } catch (error) {
+            it.template?.dispose();
+            log.warn(`跳过无效拾取模板 ${it.fullPath}：${error.message}`);
+        }
     }
     log.info("模板图片加载完成");
-    return items;
+    return validItems;
 }
 
 /**
