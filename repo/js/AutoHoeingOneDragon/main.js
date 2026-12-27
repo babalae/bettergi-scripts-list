@@ -93,13 +93,9 @@ const ACCOUNT_WARNING_INTERVAL_MS = 500;
 
 // ② 路线预处理与组合选择参数
 const DEFAULT_ROUTE_TIME_SECONDS = 60;
-const ELITE_TARGET_RESERVE = 5;
-const MONSTER_TARGET_RESERVE = 25;
-const ELITE_SELECTION_MARGIN = 2;
-const MONSTER_SELECTION_MARGIN = 5;
-const MAX_ROUTE_SELECTION_ITERATIONS = 100;
-const ELITE_TOLERANCE_DIVISOR = 20;
-const MONSTER_TOLERANCE_DIVISOR = 4;
+// 限制单层状态和累计回溯节点，避免异常路线库占满脚本宿主的内存。
+const ROUTE_PLAN_STATE_LIMIT = 30000;
+const ROUTE_PLAN_WORK_LIMIT = 250000;
 
 // ④ 路线执行、拾取与药品参数
 const BUFF_COOLDOWN_MS = 300 * 1000;
@@ -228,13 +224,13 @@ const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(
         //按照用户配置标记路线
         await markPathings(pathings, priorityTags, excludeTags);
         //找出最优组合
-        await findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum);
+        const estimatedGain = await findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum);
         //分配到不同路径组
         await assignGroups(pathings, groupTags);
 
         //根据操作模式选择不同的处理方式
         if (operationMode === "调试路线分配") {
-            await printGroupSummary();
+            await printGroupSummary(estimatedGain);
             log.info("开始复制并输出地图追踪文件\n请前往js文件夹查看");
             log.info(`交互或拾取："调试路线分配"`);
             await copyPathingsByGroup(pathings);
@@ -375,10 +371,9 @@ async function loadConfig() {
 
     efficiencyIndex = parseNumericSetting(settings.efficiencyIndex, 0.25);
 
-    let parsedElite = parseNumericSetting(settings.targetEliteNum, DEFAULT_ELITE_TARGET_NUM);
-    if (parsedElite === 0) parsedElite = DEFAULT_ELITE_TARGET_NUM;
-    targetEliteNum = Math.max(0, parsedElite) + ELITE_TARGET_RESERVE; // 预留漏怪
-    targetMonsterNum = Math.max(0, parseNumericSetting(settings.targetMonsterNum, DEFAULT_MONSTER_TARGET_NUM)) + MONSTER_TARGET_RESERVE; // 预留漏怪
+    const targets = routeSelectionTargets(settings);
+    targetEliteNum = targets.elite;
+    targetMonsterNum = targets.monster;
     curiosityFactor = parseNumericSetting(settings.curiosityFactor, 0);
     ignoreRate = parseNumericSetting(settings.ignoreRate, -1);
 
@@ -513,8 +508,8 @@ async function getHtmlRouteCache() {
     if (htmlRouteCachePromise) return htmlRouteCachePromise;
     htmlRouteCachePromise = (async () => {
         const monsterRaw = await file.readText("assets/monsterInfo.json");
-        const monsters = JSON.parse(monsterRaw);
-        const monsterMap = new Map(monsters.map(item => [item.name, item]));
+        monsterInfoObject = JSON.parse(monsterRaw);
+        const monsterMap = new Map(monsterInfoObject.map(item => [item.name, item]));
         const files = await readFolder("pathing", "json");
         const routes = [];
         for (const entry of files) {
@@ -667,8 +662,7 @@ async function buildHtmlRoutePreview(payload) {
         htmlPreviewMode = true;
         try {
             await markPathings(routes, priorities, excludes, restoredPaths);
-            const elite = Math.max(0, parseNumericSetting(source.targetEliteNum, DEFAULT_ELITE_TARGET_NUM)) + ELITE_TARGET_RESERVE;
-            const monster = Math.max(0, parseNumericSetting(source.targetMonsterNum, DEFAULT_MONSTER_TARGET_NUM)) + MONSTER_TARGET_RESERVE;
+            const { elite, monster } = routeSelectionTargets(source);
             await findBestRouteGroups(routes, parseNumericSetting(source.efficiencyIndex, 0.25), elite, monster);
             await assignGroups(routes, Array.from({ length: 10 }, (_, index) => htmlStringList(source[`tagsForGroup${index + 1}`])));
         } finally {
@@ -1190,25 +1184,234 @@ async function markPathings(pathings, priorityTags, excludeTags, restoredPaths =
     });
 }
 
+// 运行和预览共用配置目标。精英填 0 恢复默认值，小怪填 0 则不设数量下限。
+function routeSelectionTargets(source) {
+    const elite = parseNumericSetting(source.targetEliteNum, DEFAULT_ELITE_TARGET_NUM);
+    const monster = parseNumericSetting(source.targetMonsterNum, DEFAULT_MONSTER_TARGET_NUM);
+    return {
+        elite: Math.max(0, elite === 0 ? DEFAULT_ELITE_TARGET_NUM : elite),
+        monster: Math.max(0, monster)
+    };
+}
+
+// 精英和小怪分别封顶。选线不依赖分组或执行顺序，按同类怪物中倍率较高的部分估算。
+// 例如 3 倍怪先算 1 倍基础收益，再在 2 倍、3 倍这两档各计一次差额。
+function selectRoutePlan(pathings, k, eliteTarget, monsterTarget) {
+    const options = pathings.filter(p => p.available && (p.e > 0 || p.m > 0) &&
+        Number.isSafeInteger(p.e) && p.e >= 0 && Number.isSafeInteger(p.m) && p.m >= 0 &&
+        Number.isFinite(p.t) && p.t >= 0)
+        .map(p => ({ route: p, cost: p.t, counts: [] }));
+    const goals = [], rewards = [];
+    const monsters = new Map(monsterInfoObject.map(m => [m.name, m]));
+
+    function addGoal(counts, limit, penalty) {
+        let available = 0, fixed = 0;
+        options.forEach((item, i) => {
+            available += counts[i];
+            if (item.route.prioritized) fixed += counts[i];
+        });
+        const need = Math.min(limit, available) - fixed;
+        if (need <= 0 || penalty === 0) return;
+        if (penalty !== Infinity && available <= limit) {
+            // 这一档即使全选也不会封顶，直接从用时中扣掉等价收益。
+            options.forEach((item, i) => { item.cost -= penalty * counts[i]; });
+            return;
+        }
+        goals.push({ need, penalty, price: 0 });
+        options.forEach((item, i) => item.counts.push(Math.min(counts[i], need)));
+    }
+
+    function addType(field, type, unit, target) {
+        const cap = Math.max(0, Math.floor(target));
+        const counts = options.map(item => item.route[field]);
+        // 按配置目标选取整条路线。可用数量不足时，尽量满足该类目标。
+        addGoal(counts, Math.ceil(target), Infinity);
+        rewards.push({ counts, cap, unit });
+        if (!cap) return;
+        const rates = new Set();
+        const premiums = options.map(({ route }) => {
+            const list = [];
+            if (route[field] && route["mora_" + field] > unit * route[field]) {
+                for (const [name, count] of Object.entries(route.monsterInfo)) {
+                    const m = monsters.get(name);
+                    if (m?.type === type && m.moraRate > 1 && count > 0) {
+                        list.push({ rate: m.moraRate, count });
+                        rates.add(m.moraRate);
+                    }
+                }
+            }
+            return list;
+        });
+        let previous = 1;
+        for (const rate of [...rates].sort((a, b) => a - b)) {
+            const amounts = premiums.map(list => list.reduce((n, m) => n + (m.rate >= rate ? m.count : 0), 0));
+            const extra = (rate - previous) * unit;
+            rewards.push({ counts: amounts, cap, unit: extra });
+            addGoal(amounts, cap, k * extra);
+            previous = rate;
+        }
+    }
+
+    addType("e", "精英", 200, eliteTarget);
+    addType("m", "普通", 40.5, monsterTarget);
+    const picked = solveRouteCover(options.filter(item => !item.route.prioritized), goals);
+    options.forEach(item => { item.route.selected = item.route.prioritized || picked.has(item); });
+
+    let gain = 0;
+    for (const { counts, cap, unit } of rewards) {
+        const total = counts.reduce((sum, n, i) => sum + (options[i].route.selected ? n : 0), 0);
+        gain += unit * Math.min(total, cap);
+    }
+    return gain;
+}
+
+// 最小化「用时 + 未拿到的倍率奖励折算的秒数」。数量下限不能放弃，故缺额代价为 Infinity。
+// 给目标估算单位时间后：路线剩余代价 = 路线成本 - 各项数量 × 单价之和。
+// 每项单价限制在 [0, 缺额代价] 内，估价的精度只影响搜索规模。
+function priceRouteGoals(items, goals) {
+    for (const item of items) item.reduced = item.cost;
+    for (let pass = 0; pass < 12; pass++) {
+        let changed = false;
+        // 先估高倍率档，再估包含它的低倍率档。
+        for (let j = goals.length - 1; j >= 0; j--) {
+            const goal = goals[j];
+            const sorted = items.filter(item => item.counts[j]);
+            for (const item of sorted) item.ratio = item.reduced / item.counts[j] + goal.price;
+            sorted.sort((a, b) => a.ratio - b.ratio);
+            let need = goal.need;
+            for (const item of sorted) {
+                need -= item.counts[j];
+                if (need > 0) continue;
+                const price = Math.max(0, Math.min(goal.penalty, item.ratio));
+                const delta = price - goal.price;
+                if (Math.abs(delta) > 1e-8) {
+                    for (const other of sorted) other.reduced -= other.counts[j] * delta;
+                    goal.price = price;
+                    changed = true;
+                }
+                break;
+            }
+        }
+        if (!changed) break;
+    }
+}
+
+// 从全选开始，先移除能够省时且不降低目标值的路线，得到满足数量要求的可行解。
+function initialRouteCover(items, goals) {
+    items.sort((a, b) => b.reduced - a.reduced);
+    const picked = new Set(items);
+    const surplus = goals.map((goal, j) => items.reduce((sum, item) => sum + item.counts[j], 0) - goal.need);
+    let gap = 0;
+    for (const item of items) {
+        let saving = item.cost;
+        for (let j = 0; j < goals.length; j++) {
+            const missing = item.counts[j] - Math.max(0, surplus[j]);
+            if (missing > 0) saving -= goals[j].penalty * missing;
+        }
+        if (saving >= 0) {
+            picked.delete(item);
+            for (let j = 0; j < goals.length; j++) surplus[j] -= item.counts[j];
+            gap += Math.max(0, -item.reduced);
+        } else {
+            gap += Math.max(0, item.reduced);
+        }
+    }
+    // 与理论下界的差距由选线损失和数量偏差组成，两者都非负。
+    goals.forEach((goal, j) => {
+        gap += surplus[j] >= 0 ? surplus[j] * goal.price : -surplus[j] * (goal.penalty - goal.price);
+    });
+    return { picked, gap };
+}
+
+function solveRouteCover(items, goals) {
+    priceRouteGoals(items, goals);
+    const initial = initialRouteCover(items, goals);
+    if (!Number.isFinite(initial.gap)) {
+        log.warn("路线权衡计算超出数值范围，保留满足可用数量下限的初始组合");
+        return initial.picked;
+    }
+    if (initial.gap <= 1e-8) return initial.picked;
+
+    // 选入正代价路线、放弃负代价路线，损失至少为剩余代价的绝对值。
+    // 从小到大扩展允许的损失。只要找到预算内的最优组合，预算外就不可能有更好的解。
+    let work = 0;
+    for (let budget = 1; ; budget *= 2) {
+        const limit = Math.min(budget, initial.gap);
+        const picked = new Set(), free = [];
+        const need = goals.map(g => g.need);
+        for (const item of items) {
+            if (Math.abs(item.reduced) <= limit) {
+                free.push(item);
+            } else if (item.reduced < 0) {
+                picked.add(item);
+                for (let j = 0; j < goals.length; j++) need[j] -= item.counts[j];
+            }
+        }
+        free.sort((a, b) => Math.abs(b.reduced) - Math.abs(a.reduced));
+        const left = goals.map((_, j) => free.reduce((n, item) => n + item.counts[j], 0));
+
+        // 已超额和剩余路线无法填补的部分都已确定，结算后将需求压缩到 [0, left]。
+        function settle(remaining, loss) {
+            for (let j = 0; j < goals.length; j++) {
+                const goal = goals[j];
+                if (remaining[j] < 0) {
+                    loss -= goal.price * remaining[j];
+                    remaining[j] = 0;
+                } else if (remaining[j] > left[j]) {
+                    loss += (remaining[j] - left[j]) * (goal.penalty - goal.price);
+                    remaining[j] = left[j];
+                }
+            }
+            return loss;
+        }
+
+        // 逐条做 0/1 背包，需求相同的组合只留损失最小的一个。
+        const loss = settle(need, 0);
+        let states = new Map();
+        if (loss <= limit) states.set(need.join(), { need, loss });
+        for (const item of free) {
+            if (!states.size) break;
+            for (let j = 0; j < goals.length; j++) left[j] -= item.counts[j];
+            const next = new Map();
+            for (const state of states.values()) {
+                for (const take of [false, true]) {
+                    const cost = state.loss + Math.max(0, take ? item.reduced : -item.reduced);
+                    if (cost > limit) continue;
+                    const remaining = state.need.slice();
+                    if (take) {
+                        for (let j = 0; j < goals.length; j++) remaining[j] -= item.counts[j];
+                    }
+                    const loss = settle(remaining, cost);
+                    if (loss > limit) continue;
+                    const key = remaining.join();
+                    if (next.has(key) && next.get(key).loss <= loss) continue;
+                    const path = take ? { item, prev: state.path } : state.path;
+                    next.set(key, { need: remaining, loss, path });
+                }
+            }
+            work += next.size;
+            if (next.size > ROUTE_PLAN_STATE_LIMIT || work > ROUTE_PLAN_WORK_LIMIT) {
+                log.warn("路线组合过多，使用已满足可用数量下限的初始组合，未保证最优");
+                return initial.picked;
+            }
+            states = next;
+        }
+        // 路线耗尽后 left 全为 0，所有可行解已合并到同一状态。
+        if (states.size) {
+            for (let node = states.values().next().value.path; node; node = node.prev) picked.add(node.item);
+            return picked;
+        }
+        if (limit >= initial.gap) return initial.picked;
+    }
+}
+
 /**
- * 最优路线组合生成器
- * 1. 为每条可用路线计算精英收益效率 E1 与小怪收益效率 E2（含好奇系数修正）
- * 2. 先按 E1 降序选够 targetEliteNum，再按 E2 降序补够 targetMonsterNum
- * 3. 迭代微调精英门槛，并贪心剔除非优先路线，使总量恰好落在目标区间
- * 4. 按 settings.sortMode 重排最终路线顺序，输出总精英/小怪/收益/用时
- * 返回：pathings[] 各元素新增 selected（bool）及排序
- * 依赖：pathings（已含 mora_e/mora_m/t/e/available/prioritized）
+ * 在满足数量目标和可用优先路线的前提下，最大化「有效摩拉 × 权衡因数 - 预计秒数」。
+ * E1、E2 仅用于组内效率排序，不参与组合选择。返回整轮封顶后的预计收益。
  */
 async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum) {
     log.info("开始根据配置寻找路线组合");
-    /* ========== 0. 原初始化不动 ========== */
-    let nextTargetEliteNum = targetEliteNum;
-    let iterationCount = 0;
-
-    let totalSelectedElites = 0;
-    let totalSelectedMonsters = 0;
-    let totalGainCombined = 0;
-    let totalTimeCombined = 0;
+    if (!Number.isFinite(efficiencyIndex) || efficiencyIndex < 0) efficiencyIndex = 0.25;
 
     let maxE1 = -Infinity, maxE2 = -Infinity;
     let minE1 = Infinity, minE2 = Infinity;
@@ -1247,84 +1450,16 @@ async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, ta
         }
     });
 
-    /* ========== 1. 原两轮选择逻辑照搬，只是去掉“提前 break” ========== */
-    function selectRoutesByEliteTarget(targetEliteNum) {
-        pathings.forEach(p => p.selected = false);
-        totalSelectedElites = 0; totalSelectedMonsters = 0;
-        totalGainCombined = 0; totalTimeCombined = 0;
-
-        pathings.sort((a, b) => b.E1 - a.E1);
-        for (const p of pathings) {
-            if (p.e > 0 && p.available &&
-                (totalSelectedElites + p.e <= targetEliteNum + ELITE_SELECTION_MARGIN)) { // 留一点余量
-                p.selected = true;
-                totalSelectedElites += p.e;
-                totalSelectedMonsters += p.m;
-                totalGainCombined += p.mora_e + p.mora_m;
-                totalTimeCombined += p.t;
-            }
-        }
+    const totalGainCombined = selectRoutePlan(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum);
+    let totalSelectedElites = 0, totalSelectedMonsters = 0, totalTimeCombined = 0;
+    for (const p of pathings) {
+        if (!p.selected) continue;
+        totalSelectedElites += p.e;
+        totalSelectedMonsters += p.m;
+        totalTimeCombined += p.t;
     }
 
-    function selectRoutesByMonsterTarget(targetMonsterNum) {
-        pathings.sort((a, b) => b.E2 - a.E2);
-        for (const p of pathings) {
-            if (p.m > 0 && p.available && !p.selected &&
-                (totalSelectedMonsters + p.m < targetMonsterNum + MONSTER_SELECTION_MARGIN)) {
-                p.selected = true;
-                totalSelectedElites += p.e;
-                totalSelectedMonsters += p.m;
-                totalGainCombined += p.mora_m;
-                totalTimeCombined += p.t;
-            }
-        }
-    }
-
-    /* ========== 2. 迭代：直到“双达标”才停 ========== */
-
-    while (iterationCount < MAX_ROUTE_SELECTION_ITERATIONS) {
-        selectRoutesByEliteTarget(nextTargetEliteNum);
-        selectRoutesByMonsterTarget(targetMonsterNum);
-
-        // 总量达到目标，且超出量在当前迭代允许的范围内
-        if (totalSelectedElites >= targetEliteNum &&
-            totalSelectedElites <= targetEliteNum + iterationCount / ELITE_TOLERANCE_DIVISOR &&
-            totalSelectedMonsters >= targetMonsterNum &&
-            totalSelectedMonsters <= targetMonsterNum + iterationCount / MONSTER_TOLERANCE_DIVISOR) {
-            break;
-        }
-
-        // 只调精英目标：若当前选多了就降门槛，选少了就抬门槛
-        const eliteGap = targetEliteNum - totalSelectedElites;
-        nextTargetEliteNum += Math.round(0.7 * eliteGap);   // 可正可负，自动收敛
-        iterationCount++;
-    }
-
-    /* ========== 3. 最小不可再减集合（贪心逆筛，不碰优先路线） ========== */
-    // 1. 只留非优先的已选路线，按E1升序、E2升序排（差的先删）
-    const selectedList = pathings
-        .filter(p =>
-            p.selected &&
-            !p.prioritized &&
-            !p.tags.includes('精英高收益')
-        )
-        .sort((a, b) => a.E1 - b.E1 || a.E2 - b.E2);
-
-    // 2. 试删
-    for (const p of selectedList) {
-        const newE = totalSelectedElites - p.e;
-        const newM = totalSelectedMonsters - p.m;
-        if (newE >= targetEliteNum && newM >= targetMonsterNum) {
-            //log.info("调试-删掉了一条路线")
-            p.selected = false;
-            totalSelectedElites = newE;
-            totalSelectedMonsters = newM;
-            totalGainCombined -= p.mora_e + p.mora_m;
-            totalTimeCombined -= p.t;
-        }
-    }
-
-    /* ========== 4. 小怪标签 & 排序 & 日志，保持原样 ========== */
+    // 按原规则更新小怪标签并排序。
     pathings.forEach(p => {
         // 1. 统一先删掉旧的小怪标签（不管之前有没有）
         p.tags = p.tags.filter(t => t !== '小怪');
@@ -1358,15 +1493,16 @@ async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, ta
     log.info("路线组合结果如下：");
     log.info(`总精英怪数量: ${totalSelectedElites.toFixed(0)}`);
     log.info(`总普通怪数量: ${totalSelectedMonsters.toFixed(0)}`);
-    log.info(`总收益: ${(totalGainCombined - 5 * 200 - 25 * 40.5).toFixed(0)} 摩拉`);
+    log.info(`总收益: ${totalGainCombined.toFixed(0)} 摩拉`);
     const h = Math.floor(totalTimeCombined / 3600);
     const m = Math.floor((totalTimeCombined % 3600) / 60);
     const s = totalTimeCombined % 60;
     log.info(`预计总用时: ${h} 时 ${m} 分 ${s.toFixed(0)} 秒`);
-    if (totalSelectedElites < targetEliteNum - ELITE_TARGET_RESERVE || totalSelectedMonsters < targetMonsterNum - MONSTER_TARGET_RESERVE || totalSelectedElites > targetEliteNum * 1.1) {
+    if (totalSelectedElites < targetEliteNum || totalSelectedMonsters < targetMonsterNum || totalSelectedElites > targetEliteNum * 1.1) {
         log.warn("警告，可能条件填写不合理，分配结果与目标存在较大差异");
         if (!htmlPreviewMode) await sleep(WARNING_DISPLAY_DELAY_MS);
     }
+    return totalGainCombined;
 }
 
 /**
@@ -1452,7 +1588,7 @@ async function filterPathingsByTargetMonsters() {
  * 将汇总结果写入 调试结果/路线分配结果.txt 文件
  * 依赖全局：pathings
  */
-async function printGroupSummary() {
+async function printGroupSummary(estimatedGain) {
     // 创建结果字符串
     let resultText = "路线分配结果汇总\n";
     resultText += "=".repeat(50) + "\n\n";
@@ -1461,7 +1597,7 @@ async function printGroupSummary() {
     const selectedPathings = pathings.filter(p => p.selected);
     resultText += `总选中路线数: ${selectedPathings.length} 条\n\n`;
 
-    let totalElites = 0, totalMonsters = 0, totalGain = 0, totalTime = 0, totalIgnoredElites = 0;
+    let totalElites = 0, totalMonsters = 0, totalTime = 0, totalIgnoredElites = 0;
 
     for (let g = 1; g <= 10; g++) {
         const groupPath = pathings.filter(p => p.group === g && p.selected);
@@ -1480,7 +1616,6 @@ async function printGroupSummary() {
         // 累加到总计
         totalElites += elites;
         totalMonsters += monsters;
-        totalGain += gain;
         totalTime += time;
         totalIgnoredElites += ignoredElites;
 
@@ -1525,7 +1660,7 @@ async function printGroupSummary() {
     resultText += `  总精英怪: ${totalElites.toFixed(0)}\n`;
     resultText += `  被忽视精英怪数: ${totalIgnoredElites.toFixed(0)}\n`;
     resultText += `  总小怪数: ${totalMonsters.toFixed(0)}\n`;
-    resultText += `  总收益  : ${(totalGain - 5 * 200 - 25 * 40.5).toFixed(0)} 摩拉\n`;
+    resultText += `  总收益  : ${estimatedGain.toFixed(0)} 摩拉\n`;
     resultText += `  总用时  : ${totalH} 时 ${totalM} 分 ${totalS.toFixed(0)} 秒\n`;
     resultText += "=".repeat(50) + "\n\n";
 
