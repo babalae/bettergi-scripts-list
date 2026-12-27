@@ -4,7 +4,12 @@ const scriptVersion = manifest.version;
 const headers = JSON.stringify({ "Content-Type": "application/json", "User-Agent": `BetterGI-Script TCG-Weekly-Player/${scriptVersion}` });
 const PENDING_FILE_PATH = "牌组策略/待上报的对战结果.json";
 
-const API_ENDPOINT = "https://api.ayaka20.ggff.net/tcg";
+const API_ENDPOINT = "https://ayaka.oever.link/tcg";
+
+/** 失败重试时等待 1~3 秒之间的随机时间 */
+function randomRetryDelay() {
+    return 1000 + Math.floor(Math.random() * 2000);
+}
 
 /** ClearScript 没有crypto库，手动实现一个普通的uuid函数 */
 function generateUUID() {
@@ -41,6 +46,7 @@ function saveFailedReport(data) {
  * @param {number|boolean} is_win - 是否获胜（`1` 或 `true` 表示胜利，`0` 或 `false` 表示失败）
  * @param {number} duration - 任务耗时（单位：秒）
  * @param {string} [script_name=null] - 脚本名称，若不传或为 null 则默认使用 manifest.json 中的 name
+ * @param {number} [max_retries=3] - 网络请求失败时的最大重试次数
  * @returns {Promise<object>} API 响应的 body 数据
  */
 async function reportEffiency(task_name, task_config, is_win, duration, script_name = null, max_retries = 3) {
@@ -67,7 +73,7 @@ async function reportEffiency(task_name, task_config, is_win, duration, script_n
         } catch (err) {
             log.warn(`向云端汇报统计数据失败 (第${attempt}/${max_retries}次尝试): {0}`, err.toString());
             if (attempt < max_retries) {
-                await sleep(1000);
+                await sleep(randomRetryDelay());
             } else {
                 log.error("向云端汇报统计数据失败，已达最大重试次数: {0}", err.toString());
             }
@@ -105,15 +111,33 @@ async function retryFailedReports() {
         const response = await http.request("POST", `${API_ENDPOINT}/logs`, JSON.stringify(item), headers);
         log.info("单条补报成功 (UUID: {0})", item.uuid);
 
-        // 成功后移除第一条
-        pendingList.shift();
+        // 上报期间可能有并发调用（如上一局上报失败）写入了新记录，
+        // 因此成功后必须重新读取当前队列，仅按 UUID 删除已上传的记录，避免回写请求前的过期快照丢失数据
+        let currentList = null;
+        try {
+            const currentContent = file.readTextSync(PENDING_FILE_PATH);
+            if (currentContent && currentContent.trim() !== "") {
+                currentList = JSON.parse(currentContent);
+            }
+        } catch (e) {
+            log.warn("补报成功后重新读取待上报文件失败，保留文件原样: {0}", e.toString());
+            return;
+        }
 
-        // 根据剩余数量更新或删除文件
-        if (pendingList.length === 0) {
-            file.writeTextSync(PENDING_FILE_PATH, JSON.stringify([], null, 2));
+        if (!Array.isArray(currentList)) {
+            currentList = [];
+        }
+        const remainingList = currentList.filter((entry) => entry.uuid !== item.uuid);
+
+        if (remainingList.length === currentList.length) {
+            // 该记录已被并发流程移除（或文件被清空重写），无需写入
+            log.debug("待上报记录已被并发处理 (UUID: {0})，跳过回写", item.uuid);
+            return;
+        }
+
+        file.writeTextSync(PENDING_FILE_PATH, JSON.stringify(remainingList, null, 2));
+        if (remainingList.length === 0) {
             log.info("待上报队列已清空");
-        } else {
-            file.writeTextSync(PENDING_FILE_PATH, JSON.stringify(pendingList, null, 2));
         }
     } catch (err) {
         log.warn("单条补报失败 (UUID: {0}): {1}，保留记录下次重试", item.uuid, err.toString());
@@ -126,14 +150,32 @@ async function retryFailedReports() {
  *
  * @param {string} task_name - 要查询的任务/对手名称（例如："神里绫华"）
  * @param {string|null} [script_name=null] - 脚本名称，若不传或为 null 则默认使用全局变量 scriptName
+ * @param {number} [max_retries=3] - 网络请求失败时的最大重试次数
  * @returns {Promise<{success: boolean, data: Array<object>}>} 解析后的排行榜 JSON 对象；若解析失败则返回 `{ success: false, data: [] }`
  */
-async function queryEffiency(task_name, script_name = null) {
+async function queryEffiency(task_name, script_name = null, max_retries = 3) {
     if (script_name === null) {
         script_name = scriptName;
     }
     const url = `${API_ENDPOINT}/rankings?task_name=${task_name}&sort_by=win_efficiency`;
-    const response = await http.request("GET", url, null, headers);
+    let response = null;
+    for (let attempt = 1; attempt <= max_retries; attempt++) {
+        try {
+            response = await http.request("GET", url, null, headers);
+            break;
+        } catch (err) {
+            if (err.message && err.message.includes("JS HTTP权限")) {
+                log.error("请在调度器通用设置中启用JS HTTP权限");
+                return { success: false, data: [] };
+            }
+            if (attempt < max_retries) {
+                await sleep(randomRetryDelay());
+            } else {
+                log.warn("查询云端排行榜数据失败，已达最大重试次数: {0}", err.toString());
+                return { success: false, data: [] };
+            }
+        }
+    }
     try {
         return JSON.parse(response.body);
     } catch (err) {

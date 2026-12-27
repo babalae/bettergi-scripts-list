@@ -262,14 +262,14 @@ const usefulAttr = {
   },
   "安娜丝塔夏": {
     "hp": 0,
-    "atk": 85,
+    "atk": 100,
     "def": 0,
     "cpct": 100,
     "cdmg": 100,
-    "mastery": 60,
+    "mastery": 100,
     "dmg": 0,
     "phy": 0,
-    "recharge": 75,
+    "recharge": 45,
     "heal": 0
   },
   "奥黛塔": {
@@ -2642,6 +2642,29 @@ const charSpecialRules = {
       particularAttr.cpct = 100
       particularAttr.cdmg = 100
       particularAttr.dmg = 100
+    }
+    if (title.length > 0) {
+      return null
+    }
+    return null
+  },
+  '达妮卡': ({ cons, charAttrs }) => {
+    let title = []
+    let particularAttr = { ...usefulAttr['达妮卡'] }
+    let recharge = particularAttr.recharge
+    if (cons > 0) {
+      recharge -= 50
+    }
+    if (recharge != particularAttr.recharge) {
+      title.push('高配')
+      particularAttr.recharge = recharge
+    }
+    if ((charAttrs?.cpct || 0) * 2 + (charAttrs?.cdmg || 0) >= 240) {
+      title.push('战斗')
+      particularAttr.atk = 75
+      particularAttr.cpct = 100
+      particularAttr.cdmg = 100
+      particularAttr.mastery = 75
     }
     if (title.length > 0) {
       return null

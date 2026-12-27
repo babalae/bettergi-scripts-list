@@ -7,7 +7,7 @@
 - 可设置一个或多个不运行的时间段
 - 采集过程自动切换合适的队伍
 
-**若脚本有问题，可[点击此处进行反馈](https://github.com/babalae/bettergi-scripts-list/issues/new?template=bug_report.yml&script-name=CD-Aware-AutoGather:2.9.0&additional-info=保留此行以便通知作者:%20@Patrick-Ze%0A%0A---%0A)**
+**若脚本有问题，可[点击此处进行反馈](https://github.com/babalae/bettergi-scripts-list/issues/new?template=bug_report.yml&script-name=CD-Aware-AutoGather:2.10.0&additional-info=保留此行以便通知作者:%20@Patrick-Ze%0A%0A---%0A)**
 
 # 使用前准备
 
@@ -63,15 +63,15 @@
 
 比如勾选 `按大类选择`的矿物 + `按地区选择地方特产`里的蒙德 + `单独选择地方特产`下的稻妻地区的绯樱绣球。
 
-![pic-1](https://ayaka20.ggff.net/CD-Aware-AutoGather/assets/pic-1.png)
+![pic-1](https://ayaka.oever.link/CD-Aware-AutoGather/assets/pic-1.png)
 
 **【单独选择地方特产】**
 
-![pic-2](https://ayaka20.ggff.net/CD-Aware-AutoGather/assets/pic-2.png)
+![pic-2](https://ayaka.oever.link/CD-Aware-AutoGather/assets/pic-2.png)
 
 **【食材与炼金】**
 
-![pic-3](https://ayaka20.ggff.net/CD-Aware-AutoGather/assets/pic-3.png)
+![pic-3](https://ayaka.oever.link/CD-Aware-AutoGather/assets/pic-3.png)
 
 **【对于具有多版本路线的物品，选择要使用的路线】**
 
@@ -79,7 +79,7 @@
 
 如果你没有指定路线，会默认执行第一项的路线。
 
-![pic-4](https://ayaka20.ggff.net/CD-Aware-AutoGather/assets/pic-4.png)
+![pic-4](https://ayaka.oever.link/CD-Aware-AutoGather/assets/pic-4.png)
 
 ### 队伍配置推荐
 
@@ -171,4 +171,4 @@
 
 没有她就没有今天的这个脚本。
 
-![in-a-league-of-her-own](https://ayaka20.ggff.net/img/ayaka.png)
+![in-a-league-of-her-own](https://ayaka.oever.link/img/ayaka.png)

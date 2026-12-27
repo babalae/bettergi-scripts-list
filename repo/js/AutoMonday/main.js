@@ -1806,13 +1806,16 @@
                 return;
             }
 
-            // 读一下实际文字便于排查（可能是“已领取”或界面未就绪）
+            // 读一下实际文字便于排查（可能是“已领取”“次周解锁”或界面未就绪）
             const fuliText = await textOCREnhanced("", 1, 0, 3, FULI_TEXT_X, FULI_TEXT_Y, FULI_TEXT_W, FULI_TEXT_H);
             const fuliRaw = (fuliText.text || "").replace(/\s/g, "");
-            if (fuliRaw.indexOf("已领取") >= 0) {
-                // 已领取同样记录CD，避免重复进入界面
-                log.info(`砺行复礼本周已领取（识别结果：“${fuliRaw}”）`);
-                notification.send("砺行复礼：本周已领取过，仅记录冷却");
+            const fuliClaimed = fuliRaw.indexOf("已领取") >= 0;
+            const fuliNextWeek = fuliRaw.indexOf("次周解锁") >= 0;
+            if (fuliClaimed || fuliNextWeek) {
+                // 已领取 / 次周解锁都记录CD，避免重复进入界面
+                const reason = fuliClaimed ? "本周已领取" : "次周解锁";
+                log.info(`砺行复礼${reason}（识别结果：“${fuliRaw}”），记录冷却`);
+                notification.send(`砺行复礼：${reason}，仅记录冷却`);
                 await recordLixingCD(routeName);
             } else {
                 log.warn(`未识别到“本周可领取”（当前识别结果：“${fuliRaw}”），本次不领取砺行复礼，也不记录CD`);

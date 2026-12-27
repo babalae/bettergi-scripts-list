@@ -19,7 +19,7 @@
   },
   "positions": [
     {
-      "action": "force_tp",
+      "action": "",
       "action_params": "",
       "id": 1,
       "move_mode": "walk",
@@ -38,7 +38,7 @@
     },
     {
       "action": "",
-      "action_params": "",
+      "action_params": "wait(0.3)",
       "id": 3,
       "move_mode": "fly",
       "type": "path",
@@ -47,7 +47,7 @@
     },
     {
       "action": "combat_script",
-      "action_params": "w(0.3),wait(0.5)",
+      "action_params": "w(0.35),wait(0.7),a(0.07),wait(0.3)",
       "id": 4,
       "move_mode": "walk",
       "type": "path",

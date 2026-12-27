@@ -1,0 +1,85 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "https://github.com/this-Fish",
+        "name": "蜜柑魚"
+      }
+    ],
+    "bgi_version": "0.52.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797695026620,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "04-澄晶实-祖遗庙宇地下三-4个",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 7647.88,
+      "y": -2113.06
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "run",
+      "type": "path",
+      "x": 7625.8809,
+      "y": -2110.9014
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": 7613.9395,
+      "y": -2115.3955
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 7585.207,
+      "y": -2137.8066
+    },
+    {
+      "action": "combat_script",
+      "action_params": ";迪希雅 wait(0.3),keypress(VK_E),wait(0.3),keypress(VK_E),wait(0.2);",
+      "id": 5,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7586.5537,
+      "y": -2139.5635
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "target",
+      "x": 7586.5537,
+      "y": -2139.5635
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.1);纳西妲 w(0.2),click(middle),wait(0.5),keydown(e),wait(0.3),moveby(-50,300),wait(0.3),moveby(0,-350),wait(0.3),moveby(950,0),wait(0.3),moveby(0,200),wait(0.3),moveby(-300,0),wait(0.3),moveby(600,0),wait(0.3),keyup(e),click(middle);迪希雅 s(0.1);",
+      "id": 7,
+      "move_mode": "walk",
+      "type": "orientation",
+      "x": 7579.9756,
+      "y": -2129.1533
+    }
+  ]
+}

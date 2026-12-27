@@ -372,6 +372,7 @@ function updateNativeSupportedJson(newItems) {
     const today = new Date().toISOString().split('T')[0];
     newItems.forEach(item => {
         registry[item] = today;
+        // 查看资源文件更新历史: https://github.com/babalae/bettergi-libraries
         log.info(`发现{0}已被内置接口支持，未来将跳过它的补充OCR`, item);
     });
 
