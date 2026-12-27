@@ -339,18 +339,9 @@
       "y": -1810.02
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 36,
-      "move_mode": "dash",
-      "type": "orientation",
-      "x": 8975.29,
-      "y": -1810.02
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 37,
+      "id": 36,
       "move_mode": "walk",
       "type": "teleport",
       "x": 8978.32,
@@ -359,7 +350,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 38,
+      "id": 37,
       "move_mode": "dash",
       "type": "path",
       "x": 8949.95,
@@ -368,7 +359,7 @@
     {
       "action": "stop_flying",
       "action_params": "",
-      "id": 39,
+      "id": 38,
       "move_mode": "fly",
       "type": "path",
       "x": 8934.26,
@@ -377,7 +368,7 @@
     {
       "action": "combat_script",
       "action_params": "attack(0.3)",
-      "id": 40,
+      "id": 39,
       "move_mode": "dash",
       "type": "path",
       "x": 8907.06,
@@ -386,18 +377,9 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 41,
+      "id": 40,
       "move_mode": "dash",
       "type": "path",
-      "x": 8901.88,
-      "y": -1883.71
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 42,
-      "move_mode": "dash",
-      "type": "orientation",
       "x": 8901.88,
       "y": -1883.71
     }

@@ -105,18 +105,9 @@
       "y": -1451.53
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 10,
-      "move_mode": "dash",
-      "type": "orientation",
-      "x": 9960.32,
-      "y": -1451.53
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 11,
+      "id": 10,
       "move_mode": "walk",
       "type": "teleport",
       "x": 9989.54,
@@ -125,7 +116,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 12,
+      "id": 11,
       "move_mode": "dash",
       "type": "path",
       "x": 9906.72,
@@ -134,7 +125,7 @@
     {
       "action": "stop_flying",
       "action_params": "",
-      "id": 13,
+      "id": 12,
       "move_mode": "fly",
       "type": "path",
       "x": 9898.84,
@@ -143,7 +134,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 14,
+      "id": 13,
       "move_mode": "dash",
       "type": "path",
       "x": 9873.25,
@@ -152,7 +143,7 @@
     {
       "action": "stop_flying",
       "action_params": "2000",
-      "id": 15,
+      "id": 14,
       "move_mode": "fly",
       "type": "path",
       "x": 9857.23,
@@ -161,8 +152,17 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 16,
+      "id": 15,
       "move_mode": "walk",
+      "type": "path",
+      "x": 9855.86,
+      "y": -1549.86
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 16,
+      "move_mode": "dash",
       "type": "path",
       "x": 9855.86,
       "y": -1549.86
@@ -173,22 +173,13 @@
       "id": 17,
       "move_mode": "dash",
       "type": "path",
-      "x": 9855.86,
-      "y": -1549.86
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 18,
-      "move_mode": "dash",
-      "type": "path",
       "x": 9830.67,
       "y": -1507.95
     },
     {
       "action": "",
       "action_params": "",
-      "id": 19,
+      "id": 18,
       "move_mode": "dash",
       "type": "path",
       "x": 9836.5,
@@ -197,7 +188,7 @@
     {
       "action": "stop_flying",
       "action_params": "",
-      "id": 20,
+      "id": 19,
       "move_mode": "fly",
       "type": "path",
       "x": 9848.87,
@@ -206,7 +197,7 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 21,
+      "id": 20,
       "move_mode": "dash",
       "type": "path",
       "x": 9850.31,
@@ -215,7 +206,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 22,
+      "id": 21,
       "move_mode": "dash",
       "type": "path",
       "x": 9850.31,
@@ -224,18 +215,9 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 23,
+      "id": 22,
       "move_mode": "dash",
       "type": "path",
-      "x": 9815.35,
-      "y": -1435.15
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 24,
-      "move_mode": "dash",
-      "type": "orientation",
       "x": 9815.35,
       "y": -1435.15
     }

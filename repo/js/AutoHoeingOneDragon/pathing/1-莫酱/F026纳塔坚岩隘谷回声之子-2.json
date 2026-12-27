@@ -73,18 +73,9 @@
       "y": -1432.22
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 6,
-      "move_mode": "walk",
-      "type": "orientation",
-      "x": 7769.77,
-      "y": -1432.22
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 7,
+      "id": 6,
       "move_mode": "walk",
       "type": "teleport",
       "x": 7632.17,
@@ -93,7 +84,7 @@
     {
       "action": "stop_flying",
       "action_params": "1800",
-      "id": 8,
+      "id": 7,
       "move_mode": "fly",
       "type": "path",
       "x": 7660.01,
@@ -102,25 +93,16 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 9,
+      "id": 8,
       "move_mode": "walk",
       "type": "path",
       "x": 7660.01,
       "y": -1645.53
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 10,
-      "move_mode": "walk",
-      "type": "orientation",
-      "x": 7660.01,
-      "y": -1645.53
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 11,
+      "id": 9,
       "move_mode": "walk",
       "type": "teleport",
       "x": 7632.17,
@@ -129,7 +111,7 @@
     {
       "action": "stop_flying",
       "action_params": "1800",
-      "id": 12,
+      "id": 10,
       "move_mode": "fly",
       "type": "path",
       "x": 7623.99,
@@ -138,25 +120,25 @@
     {
       "action": "fight",
       "action_params": "",
+      "id": 11,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7618.5,
+      "y": -1570.06
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 12,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7618.5,
+      "y": -1570.06
+    },
+    {
+      "action": "",
+      "action_params": "",
       "id": 13,
-      "move_mode": "dash",
-      "type": "path",
-      "x": 7618.5,
-      "y": -1570.06
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 14,
-      "move_mode": "dash",
-      "type": "path",
-      "x": 7618.5,
-      "y": -1570.06
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 15,
       "move_mode": "dash",
       "type": "path",
       "x": 7580.62,
@@ -165,7 +147,7 @@
     {
       "action": "combat_script",
       "action_params": "attack(0.3);伊涅芙 e;芙宁娜 e;爱可菲 e;哥伦比娅 e;",
-      "id": 16,
+      "id": 14,
       "move_mode": "dash",
       "type": "path",
       "x": 7491.55,
@@ -174,18 +156,9 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 17,
+      "id": 15,
       "move_mode": "dash",
       "type": "path",
-      "x": 7511.62,
-      "y": -1575.31
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 18,
-      "move_mode": "dash",
-      "type": "orientation",
       "x": 7511.62,
       "y": -1575.31
     }

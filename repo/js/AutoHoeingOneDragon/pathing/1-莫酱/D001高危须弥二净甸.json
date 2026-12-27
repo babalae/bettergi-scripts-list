@@ -52,18 +52,9 @@
       "y": -375.25537109375
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 4,
-      "move_mode": "dash",
-      "type": "orientation",
-      "x": 3150.986328125,
-      "y": -375.25537109375
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 5,
+      "id": 4,
       "move_mode": "walk",
       "type": "teleport",
       "x": 3097.1800000000003,
@@ -72,7 +63,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 6,
+      "id": 5,
       "move_mode": "dash",
       "type": "path",
       "x": 3069.73046875,
@@ -80,6 +71,15 @@
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 3025.099609375,
+      "y": -345.34228515625
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 7,
       "move_mode": "dash",
@@ -93,20 +93,20 @@
       "id": 8,
       "move_mode": "dash",
       "type": "path",
-      "x": 3025.099609375,
-      "y": -345.34228515625
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 9,
-      "move_mode": "dash",
-      "type": "path",
       "x": 2994,
       "y": -383.115234375
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 9,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 3011.544921875,
+      "y": -435.123046875
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 10,
       "move_mode": "dash",
@@ -118,15 +118,6 @@
       "action": "",
       "action_params": "",
       "id": 11,
-      "move_mode": "dash",
-      "type": "path",
-      "x": 3011.544921875,
-      "y": -435.123046875
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 12,
       "move_mode": "swim",
       "type": "path",
       "x": 3003.9619140625,
@@ -135,7 +126,7 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 13,
+      "id": 12,
       "move_mode": "dash",
       "type": "path",
       "x": 2976.08984375,
@@ -144,7 +135,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 14,
+      "id": 13,
       "move_mode": "dash",
       "type": "path",
       "x": 2976.08984375,
@@ -152,6 +143,15 @@
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 14,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 2947.8076171875,
+      "y": -452.3134765625
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 15,
       "move_mode": "dash",
@@ -165,22 +165,13 @@
       "id": 16,
       "move_mode": "dash",
       "type": "path",
-      "x": 2947.8076171875,
-      "y": -452.3134765625
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 17,
-      "move_mode": "dash",
-      "type": "path",
       "x": 2956.4375,
       "y": -469.912109375
     },
     {
       "action": "combat_script",
       "action_params": "keypress(t),wait(0.1),keypress(t),",
-      "id": 18,
+      "id": 17,
       "move_mode": "dash",
       "type": "orientation",
       "x": 2967.15625,
@@ -188,6 +179,15 @@
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 18,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 2925.0859375,
+      "y": -553.43310546875
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 19,
       "move_mode": "dash",
@@ -201,22 +201,13 @@
       "id": 20,
       "move_mode": "dash",
       "type": "path",
-      "x": 2925.0859375,
-      "y": -553.43310546875
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 21,
-      "move_mode": "dash",
-      "type": "path",
       "x": 2927.970703125,
       "y": -533.67138671875
     },
     {
       "action": "",
       "action_params": "",
-      "id": 22,
+      "id": 21,
       "move_mode": "dash",
       "type": "path",
       "x": 2944.5859375,
@@ -225,7 +216,7 @@
     {
       "action": "combat_script",
       "action_params": "keypress(t),wait(0.1),keypress(t),wait(1.7),keypress(t),wait(0.1),keypress(t),wait(0.1),keypress(t)",
-      "id": 23,
+      "id": 22,
       "move_mode": "walk",
       "type": "orientation",
       "x": 3001.431640625,
@@ -233,6 +224,15 @@
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 23,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 3022.693359375,
+      "y": -502.3662109375
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 24,
       "move_mode": "dash",
@@ -244,15 +244,6 @@
       "action": "",
       "action_params": "",
       "id": 25,
-      "move_mode": "dash",
-      "type": "path",
-      "x": 3022.693359375,
-      "y": -502.3662109375
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 26,
       "move_mode": "jump",
       "type": "path",
       "x": 3025.197265625,
@@ -261,7 +252,7 @@
     {
       "action": "combat_script",
       "action_params": "attack(0.3);茜特菈莉 e;莱依拉 e;伊涅芙 e;芙宁娜 e;爱可菲 e;",
-      "id": 27,
+      "id": 26,
       "move_mode": "dash",
       "type": "path",
       "x": 3036.6728515625,
@@ -270,7 +261,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 28,
+      "id": 27,
       "move_mode": "dash",
       "type": "path",
       "x": 3059.6806640625,
@@ -279,18 +270,9 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 29,
+      "id": 28,
       "move_mode": "dash",
       "type": "path",
-      "x": 3110.9404296875,
-      "y": -466.14404296875
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 30,
-      "move_mode": "dash",
-      "type": "orientation",
       "x": 3110.9404296875,
       "y": -466.14404296875
     }
