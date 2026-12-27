@@ -209,7 +209,6 @@ const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(
 
     if (operationMode === "启用仅指定怪物模式") {
         await filterPathingsByTargetMonsters();
-        await updateRecords(pathings, accountName);
         if (!settings.disableAsync) {
             const switchSuccess = await switchPartyTask;
             if (!switchSuccess) {
@@ -217,6 +216,7 @@ const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync(
                 return;
             }
         }
+        await updateRecords(pathings, accountName);
         await processPathingsByGroup(pathings, accountName);
         return;
 
@@ -2826,30 +2826,13 @@ function parseNonNegativeIntegerSetting(value) {
  * @returns {Promise<boolean>} true 表示成功，false 表示失败
  */
 async function switchPartyIfNeeded(partyName) {
-    if (!partyName) {
+    if (!partyName || !partyName.trim()) {
         await genshin.returnMainUi();
         return true;
     }
 
-    // 如果没有配置队伍校验，使用原有逻辑
-    if (!validateTeamMembers || validateTeamMembers.length === 0) {
-        try {
-            log.info("正在尝试切换至" + partyName);
-            if (!await genshin.switchParty(partyName)) {
-                log.info("切换队伍失败，前往七天神像重试");
-                await genshin.tpToStatueOfTheSeven();
-                await genshin.switchParty(partyName);
-            }
-        } catch {
-            log.error("队伍切换失败，可能处于联机模式或其他不可切换状态");
-            notification.error(`队伍切换失败，可能处于联机模式或其他不可切换状态`);
-            await genshin.returnMainUi();
-        }
-        return true;
-    }
-
-    // 有队伍校验配置，执行校验逻辑
-    const maxRetries = 3;
+    const checkMembers = validateTeamMembers && validateTeamMembers.length > 0;
+    const maxRetries = checkMembers ? 3 : 1;
     let lastValidationResult = null;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
@@ -2857,10 +2840,25 @@ async function switchPartyIfNeeded(partyName) {
             if (!await genshin.switchParty(partyName)) {
                 log.info("切换队伍失败，前往七天神像重试");
                 await genshin.tpToStatueOfTheSeven();
-                await genshin.switchParty(partyName);
+                if (!await genshin.switchParty(partyName)) {
+                    log.warn("神像处切换队伍失败，1 秒后进行最后一次重试");
+                    await sleep(1000);
+                    if (!await genshin.switchParty(partyName)) {
+                        throw new Error("在七天神像重试两次后仍未切换成功");
+                    }
+                }
             }
+        } catch (error) {
+            const message = `切换队伍「${partyName}」失败，脚本终止：${error.message}`;
+            log.error(message);
+            notification.error(message);
+            await genshin.returnMainUi();
+            return false;
+        }
 
-            // 校验队伍成员
+        if (!checkMembers) return true;
+        try {
+            // 只有切队成功后才校验成员，不能用旧队伍的成员抵消切队失败。
             const validationResult = await validateTeamMembersInParty(validateTeamMembers);
             lastValidationResult = validationResult;
             if (validationResult.success) {
@@ -2876,7 +2874,7 @@ async function switchPartyIfNeeded(partyName) {
                 }
             }
         } catch (error) {
-            log.error(`队伍切换或校验异常（第${attempt}次）：${error.message}`);
+            log.error(`队伍校验异常（第${attempt}次）：${error.message}`);
             if (attempt < maxRetries) {
                 await sleep(1000);
             }
