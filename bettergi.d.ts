@@ -74,21 +74,21 @@ declare const keyMouseScript: {
 
 /** 地图追踪脚本执行器（AutoPathingScript）。 */
 declare const pathingScript: {
-    /** 执行地图追踪 JSON；返回本次追踪是否成功完成。 */
-    run(json: string): Promise<boolean>;
-    /** 执行相对于脚本根目录的追踪文件（同目录/订阅资源）；返回是否成功。 */
-    runFile(path: string): Promise<boolean>;
-    /** 执行 User\AutoPathing 下用户已订阅的追踪文件；返回是否成功。 */
-    runFileFromUser(path: string): Promise<boolean>;
+    /** 执行地图追踪 JSON；等待本次追踪执行结束。 */
+    run(json: string): Promise<void>;
+    /** 执行相对于脚本根目录的追踪文件（同目录/订阅资源）；等待执行结束。 */
+    runFile(path: string): Promise<void>;
+    /** 执行 User\AutoPathing 下用户已订阅的追踪文件；等待执行结束。 */
+    runFileFromUser(path: string): Promise<void>;
     isExists(subPath: string): boolean;
     isFile(subPath: string): boolean;
     isFolder(subPath: string): boolean;
     /** 列出子目录（默认 "./"）的非递归路径。 */
     readPathSync(subPath?: string): string[];
     readTextSync(subPath: string): string;
-    Run(json: string): Promise<boolean>;
-    RunFile(path: string): Promise<boolean>;
-    RunFileFromUser(path: string): Promise<boolean>;
+    Run(json: string): Promise<void>;
+    RunFile(path: string): Promise<void>;
+    RunFileFromUser(path: string): Promise<void>;
     IsExists(subPath: string): boolean;
     IsFile(subPath: string): boolean;
     IsFolder(subPath: string): boolean;
