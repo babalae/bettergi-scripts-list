@@ -49,6 +49,7 @@ const HTML_CONFIG_ID = "auto-hoeing-config";
 const HTML_CONFIG_PATH = "assets/config.html";
 const HTML_CONFIG_IDLE_DELAY_MS = 60 * 1000;
 const HTML_CONFIG_COUNTDOWN_MS = 10 * 1000;
+const FORBIDDEN_ROUTE_KEYWORDS = ['莫酱', '汐酱'];
 const HTML_RUNTIME_FIELDS = [
     "openHtmlConfig", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
     "sortMode", "pickup_Mode", "onlyRelatedItems", "disableSecondCheck", "activeDumperMode", "eatBuff",
@@ -282,8 +283,6 @@ async function loadConfig() {
     }
     accountName = settings.accountName || "默认账户";
     if (operationMode !== '启用仅指定怪物模式') {
-        const FORBIDDEN = ['莫酱', '汐酱'];
-
         /* -------- 1. 构造 10 个分组标签 + 其它字段的默认值 -------- */
         const buildCfgObj = () => ({
             tagsForGroup2: settings.tagsForGroup2 ?? '',
@@ -306,7 +305,7 @@ async function loadConfig() {
 
         /* -------- 2. 关键词黑名单检查 -------- */
         const checkForbidden = (cfgStr) => {
-            FORBIDDEN.forEach(word => {
+            FORBIDDEN_ROUTE_KEYWORDS.forEach(word => {
                 if (cfgStr.includes(word)) {
                     log.error(`路线选择与分组配置中包含关键词（${word}），强制终止！`);
                     throw new Error('禁止以汐酱或莫酱作为关键词');
@@ -504,6 +503,14 @@ function htmlApplyHistoryTime(route, record, routeConfig) {
     if (trimmed.length) route.t = trimmed.reduce((sum, value) => sum + value, 0) / trimmed.length;
 }
 
+// 预览和运行都按怪物图鉴中的可能掉落补充标签，沿用路线的统一去重逻辑。
+function appendMonsterDropTags(tags, monster) {
+    if (!Array.isArray(monster.item)) return;
+    for (const item of monster.item) {
+        if (typeof item === "string" && item.trim()) tags.push(item.trim());
+    }
+}
+
 async function getHtmlRouteCache() {
     if (htmlRouteCachePromise) return htmlRouteCachePromise;
     htmlRouteCachePromise = (async () => {
@@ -534,6 +541,7 @@ async function getHtmlRouteCache() {
                         if (monster.type === "精英") tags.push("精英高收益");
                     }
                     if (Array.isArray(monster.tags)) tags.push(...monster.tags);
+                    appendMonsterDropTags(tags, monster);
                 }
                 routes.push({
                     fullPath: entry.fullPath,
@@ -749,6 +757,25 @@ async function collectHoeingHtmlInformation(account, preview) {
     };
 }
 
+// 仅在面板初始化时从原始路线构建词库，避免把分组输入临时生成的标签当成候选。
+function buildHtmlRouteKeywords(routes) {
+    const tags = new Set(["水免", "次数盾", "高危", "传奇", "蕈兽", "小怪", "沙暴", "狭窄地形",
+        "环境伤害", "高收益", "精英高收益", "水下"]);
+    const drops = new Set(), monsters = new Set(), folders = new Set(), files = new Set();
+    const materials = new Set(monsterInfoObject.flatMap(m => Array.isArray(m.item) ? m.item : []));
+    for (const route of routes) {
+        for (const tag of route.tags) (materials.has(tag) ? drops : tags).add(tag);
+        for (const name of Object.keys(route.monsterInfo)) monsters.add(name);
+        const parts = route.relativePath.split("/");
+        files.add(parts.pop().replace(/\.json$/i, ""));
+        for (const part of parts) folders.add(part);
+    }
+    // 不推荐运行时会被关键词黑名单拦截的文件夹或其他词。
+    const allowed = words => [...words].filter(value => typeof value === "string" && value.trim() &&
+        !FORBIDDEN_ROUTE_KEYWORDS.some(word => value.includes(word)));
+    return { tags: allowed(tags), drops: allowed(drops), monsters: allowed(monsters), folders: allowed(folders), files: allowed(files) };
+}
+
 async function collectHoeingHtmlModel() {
     const settingsSnapshot = htmlSettingSnapshot();
     const preview = await buildHtmlRoutePreview({ settings: settingsSnapshot });
@@ -759,6 +786,7 @@ async function collectHoeingHtmlModel() {
         routeFields: HTML_ROUTE_FIELDS,
         runtimeFields: HTML_RUNTIME_FIELDS,
         selects: HTML_CONFIG_SELECTS,
+        keywords: buildHtmlRouteKeywords(await getHtmlRouteCache()),
         preview,
         information,
         startupDiagnostics: { hostModelReadyAt: Date.now() }
@@ -1082,6 +1110,7 @@ async function processPathings() {
                 if (monster.tags && monster.tags.length > 0) {
                     pathing.tags.push(...monster.tags);
                 }
+                appendMonsterDropTags(pathing.tags, monster);
             }
         }
 

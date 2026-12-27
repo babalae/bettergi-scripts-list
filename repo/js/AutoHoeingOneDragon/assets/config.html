@@ -124,6 +124,57 @@
                 min-height: 64px;
                 resize: vertical;
             }
+            .keyword-input {
+                position: relative;
+                min-width: 0;
+            }
+            .keyword-options {
+                position: absolute;
+                z-index: 20;
+                inset: 100% 0 auto;
+                margin-top: 3px;
+                padding: 3px;
+                max-height: min(200px, 42vh);
+                overflow: auto;
+                border: 1px solid #a9cde3;
+                border-radius: 9px;
+                background: #fff;
+                box-shadow: 0 8px 22px rgba(27, 68, 98, 0.16);
+            }
+            .keyword-option {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 7px 9px;
+                border-radius: 6px;
+                font-size: 13px;
+                line-height: 20px;
+                color: var(--ink);
+                cursor: pointer;
+            }
+            .keyword-option:first-child, .keyword-option:hover {
+                background: var(--blue2);
+            }
+            .keyword-option > span {
+                flex: 1;
+                overflow-wrap: anywhere;
+            }
+            .keyword-option strong {
+                color: #106ca5;
+            }
+            .keyword-option small {
+                color: #506f85;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            .keyword-option kbd {
+                padding: 0 4px;
+                border: 1px solid #b7d5e7;
+                border-radius: 4px;
+                background: #fff;
+                color: #30668c;
+                font: 12px/17px 'Segoe UI', sans-serif;
+            }
             .check {
                 display: flex !important;
                 align-items: center;
@@ -681,14 +732,14 @@
                                         <label>优先关键词</label>
                                         <textarea data-field="priorityTags"></textarea>
                                         <div class="help">
-                                            命中文件路径、路线描述或标签的路线会被优先保留，多个关键词使用中文逗号分隔。
+                                            匹配文件路径、怪物名或标签（含掉落物）。多个词用中文逗号分隔，按 Tab 补全首项或点击候选。
                                         </div>
                                     </div>
                                     <div class="field">
                                         <label>排除关键词</label>
                                         <textarea data-field="excludeTags"></textarea>
                                         <div class="help">
-                                            命中文件路径、路线描述或标签的路线会被排除，默认包含蕈兽、传奇、狭窄地形。
+                                            匹配文件路径、怪物名或标签（含掉落物）。排除优先于保留，多个词用中文逗号分隔。
                                         </div>
                                     </div>
                                 </div>
@@ -696,7 +747,7 @@
                             <div class="card">
                                 <h3>路径组标签（路径组一为未命中其他组的兜底组）</h3>
                                 <div class="help">
-                                    填写各组要选择的标签，多个标签使用中文逗号分隔；可用标签包括水免、次数盾、高危、传奇、蕈兽、小怪、沙暴、狭窄地形、环境伤害，也支持自定义标签。命中多个组时按路径组二到十的顺序分配。
+                                    填写各组要选择的标签，多个标签使用中文逗号分隔；可用标签包括水免、次数盾、高危、传奇、蕈兽、小怪、沙暴、狭窄地形、环境伤害，也支持完整掉落物名称和自定义标签。按 Tab 补全首项或点击候选。命中多个组时按路径组二到十的顺序分配。
                                 </div>
                                 <div class="grid" id="group-tags"></div>
                             </div>
@@ -1042,6 +1093,120 @@
                     )
                     .join('');
             }
+            function bindKeywordSuggestions() {
+                const library = model.keywords;
+                if (!library) return;
+                const words = new Map();
+                for (const [key, label] of Object.entries({
+                    tags: '标签', drops: '掉落物', monsters: '怪物', folders: '文件夹', files: '路线'
+                })) {
+                    for (const word of library[key] || []) {
+                        if (typeof word !== 'string' || !word.trim() || word.includes('，')) continue;
+                        if (!words.has(word)) words.set(word, { word, label, lower: word.toLowerCase() });
+                    }
+                }
+                const all = [...words.values()];
+                const names = (library.monsters || []).map((word) => words.get(word)).filter(Boolean);
+                const selector = '[data-field="priorityTags"], [data-field="excludeTags"], [data-field^="tagsForGroup"], [data-field="targetMonsters"]';
+                document.querySelectorAll(selector).forEach((input) => {
+                    const choices = input.dataset.field === 'targetMonsters' ? names : all;
+                    const wrap = document.createElement('div');
+                    const list = document.createElement('div');
+                    wrap.className = 'keyword-input';
+                    list.className = 'keyword-options';
+                    list.id = 'suggest-' + input.dataset.field;
+                    list.setAttribute('role', 'listbox');
+                    list.setAttribute('aria-label', '补全候选');
+                    input.autocomplete = 'off';
+                    input.setAttribute('aria-label', input.closest('.field').querySelector('label').textContent.trim());
+                    input.setAttribute('aria-controls', list.id);
+                    input.setAttribute('aria-autocomplete', 'list');
+                    input.before(wrap);
+                    wrap.append(input, list);
+                    let composing = false, filling = false;
+
+                    function close() {
+                        list.hidden = true;
+                        list.replaceChildren();
+                        input.removeAttribute('aria-activedescendant');
+                    }
+                    function segment() {
+                        const text = input.value;
+                        const caret = input.selectionStart;
+                        const start = text.slice(0, caret).lastIndexOf('，') + 1;
+                        const next = text.indexOf('，', caret);
+                        const end = next < 0 ? text.length : next;
+                        return { start, end, key: text.slice(start, end).trim().toLowerCase() };
+                    }
+                    function fill(word) {
+                        const { start, end } = segment();
+                        close();
+                        input.setRangeText(word, start, end, 'end');
+                        input.focus();
+                        filling = true;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        filling = false;
+                    }
+                    function update() {
+                        close();
+                        if (filling || composing || input.disabled || document.activeElement !== input) return;
+                        const { start, end, key } = segment();
+                        if (!key || input.selectionEnd > end) return;
+                        const other = input.value.slice(0, start) + input.value.slice(end);
+                        const used = new Set(other.split('，').map((word) => word.trim()));
+                        const matches = choices.filter((item) => item.lower.includes(key) && !used.has(item.word));
+                        // 先列前缀命中，再按补全长度排序。相同长度保留词库顺序。
+                        matches.sort((a, b) => Number(b.lower.startsWith(key)) - Number(a.lower.startsWith(key)) ||
+                            a.word.length - b.word.length);
+                        if (!matches.length || (matches.length === 1 && matches[0].word === input.value.slice(start, end))) return;
+                        matches.slice(0, 5).forEach(({ word, lower, label }, index) => {
+                            const row = document.createElement('div');
+                            row.className = 'keyword-option';
+                            row.id = list.id + '-' + index;
+                            row.setAttribute('role', 'option');
+                            row.setAttribute('aria-selected', String(index === 0));
+                            row.dataset.word = word;
+                            const title = document.createElement('span');
+                            const hit = document.createElement('strong');
+                            const source = document.createElement('small');
+                            const offset = lower.indexOf(key);
+                            hit.textContent = word.slice(offset, offset + key.length);
+                            title.append(word.slice(0, offset), hit, word.slice(offset + key.length));
+                            source.textContent = label;
+                            row.append(title, source);
+                            if (index === 0) {
+                                const keyHint = document.createElement('kbd');
+                                keyHint.textContent = 'Tab';
+                                row.append(keyHint);
+                                input.setAttribute('aria-activedescendant', row.id);
+                            }
+                            row.onmousedown = (event) => event.preventDefault();
+                            row.onclick = () => fill(word);
+                            list.append(row);
+                        });
+                        list.hidden = false;
+                        list.scrollTop = 0;
+                        list.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                    close();
+                    input.addEventListener('compositionstart', () => { composing = true; close(); });
+                    input.addEventListener('compositionend', () => { composing = false; update(); });
+                    input.addEventListener('input', (e) => { if (!e.isComposing) update(); });
+                    input.addEventListener('click', update);
+                    input.addEventListener('keyup', (e) => {
+                        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) update();
+                    });
+                    input.addEventListener('blur', close);
+                    input.addEventListener('keydown', (e) => {
+                        if (list.hidden || composing || e.isComposing) return;
+                        if (e.key === 'Escape') close();
+                        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                            e.preventDefault();
+                            fill(list.firstElementChild.dataset.word);
+                        }
+                    });
+                });
+            }
             function bindFields() {
                 document.querySelectorAll('[data-field]').forEach((el) => {
                     el.oninput = () => {
@@ -1090,6 +1255,7 @@
             function render() {
                 renderFields();
                 bindFields();
+                bindKeywordSuggestions();
                 renderData();
                 renderBlockedRoutes();
             }
