@@ -319,6 +319,9 @@
 <details>
 <summary>点击展开</summary>
 
+- ver 3.8.8
+  1. 新增两首风物之诗琴曲谱：《Da Capo（完整编配）》《Cry For Me（完整编配）》。由 wifeskadi520 根据指尖灬旋律丿公开的原琴键盘谱转制为 MIDI 事件谱。
+
 - ver 3.8.7
   1. 修复了取消勾选遮罩窗口时仍会显示默认遮罩窗口的bug
 
