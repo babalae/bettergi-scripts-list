@@ -51,7 +51,7 @@ const HTML_CONFIG_IDLE_DELAY_MS = 60 * 1000;
 const HTML_CONFIG_COUNTDOWN_MS = 10 * 1000;
 const FORBIDDEN_ROUTE_KEYWORDS = ['莫酱', '汐酱'];
 const HTML_RUNTIME_FIELDS = [
-    "openHtmlConfig", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
+    "openHtmlConfig", "htmlTheme", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
     "sortMode", "pickup_Mode", "onlyRelatedItems", "disableSecondCheck", "activeDumperMode", "eatBuff",
     "detectRevival", "detectHealthBar", "timeRule", "findFInterval", "pickupDelay", "rollingDelay", "timeMove",
     "enableCoordCheck", "useCrystalflyCatcher", "logMonsterCount", "targetMonsters"
@@ -63,6 +63,7 @@ const HTML_ROUTE_FIELDS = [
     "targetMonsters"
 ];
 const HTML_CONFIG_SELECTS = Object.freeze({
+    htmlTheme: ["浅蓝", "粉红", "深灰", "绿色"],
     operationMode: ["运行锄地路线", "调试路线分配", "启用仅指定怪物模式"],
     groupIndex: ["路径组一", "路径组二", "路径组三", "路径组四", "路径组五", "路径组六", "路径组七", "路径组八", "路径组九", "路径组十"],
     sortMode: ["原文件顺序", "效率降序", "高收益优先"],
@@ -724,6 +725,7 @@ async function buildHtmlRoutePreview(payload) {
 function htmlSettingSnapshot() {
     const result = {};
     [...HTML_RUNTIME_FIELDS, ...HTML_ROUTE_FIELDS].forEach(name => { result[name] = settings[name] ?? ""; });
+    if (!HTML_CONFIG_SELECTS.htmlTheme.includes(result.htmlTheme)) result.htmlTheme = "浅蓝";
     result.routeFailureLimit = parseNonNegativeIntegerSetting(settings.routeFailureLimit);
     if (!result.operationMode || result.operationMode === "强制刷新所有运行记录") result.operationMode = "运行锄地路线";
     if (!result.openHtmlConfig && result.openHtmlConfig !== false) result.openHtmlConfig = true;
@@ -759,8 +761,9 @@ async function collectHoeingHtmlInformation(account, preview) {
 
 // 仅在面板初始化时从原始路线构建词库，避免把分组输入临时生成的标签当成候选。
 function buildHtmlRouteKeywords(routes) {
-    const tags = new Set(["水免", "次数盾", "高危", "传奇", "蕈兽", "小怪", "沙暴", "狭窄地形",
-        "环境伤害", "高收益", "精英高收益", "水下"]);
+    const builtInTags = ["水免", "次数盾", "高危", "传奇", "蕈兽", "小怪", "沙暴", "狭窄地形",
+        "环境伤害", "高收益", "精英高收益", "水下"];
+    const tags = new Set(builtInTags);
     const drops = new Set(), monsters = new Set(), folders = new Set(), files = new Set();
     const materials = new Set(monsterInfoObject.flatMap(m => Array.isArray(m.item) ? m.item : []));
     for (const route of routes) {
@@ -773,7 +776,7 @@ function buildHtmlRouteKeywords(routes) {
     // 不推荐运行时会被关键词黑名单拦截的文件夹或其他词。
     const allowed = words => [...words].filter(value => typeof value === "string" && value.trim() &&
         !FORBIDDEN_ROUTE_KEYWORDS.some(word => value.includes(word)));
-    return { tags: allowed(tags), drops: allowed(drops), monsters: allowed(monsters), folders: allowed(folders), files: allowed(files) };
+    return { builtInTags, tags: allowed(tags), drops: allowed(drops), monsters: allowed(monsters), folders: allowed(folders), files: allowed(files) };
 }
 
 async function collectHoeingHtmlModel() {
@@ -831,6 +834,7 @@ async function applyHoeingHtmlConfig(payload, model) {
     }
     HTML_RUNTIME_FIELDS.forEach(name => {
         if (name === "openHtmlConfig") return;
+        if (name === "htmlTheme" && !HTML_CONFIG_SELECTS.htmlTheme.includes(data[name])) return;
         if (Object.prototype.hasOwnProperty.call(data, name)) settings[name] = data[name];
     });
     settings.operationMode = data.operationMode === "强制刷新所有运行记录" ? "运行锄地路线" : String(data.operationMode || "运行锄地路线");
