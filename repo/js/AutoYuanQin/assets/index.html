@@ -761,8 +761,13 @@
             if (schemaItem && item.options !== undefined) {
                 schemaItem.options = item.options;
             }
+        });
+        // 首次加载补齐面板还没有的键；已有键一律保留面板当前值，
+        // 否则后端保存的旧值会把用户刚改的开关重置成默认值
+        newSettings.forEach(function(item) {
+            const name = item.name;
             if (name === 'music_selector') return;
-            if (settings.hasOwnProperty(name)) {
+            if (!settings.hasOwnProperty(name)) {
                 settings[name] = item.value !== undefined ? item.value : getDefaultValue(item);
             }
         });
@@ -806,7 +811,7 @@
         isPaused = isPlaying && !!state.paused;
         const hotkey = state.hotkey || settings.pause_hotkey || 'F8';
 
-        btnPlay.disabled = isPlaying;
+        btnPlay.disabled = isPlaying && !isPaused;
         btnPause.disabled = !isPlaying;
         btnPause.textContent = isPaused ? `▶ 继续（${hotkey}）` : `⏸ 暂停（${hotkey}）`;
         // playbackControl.textContent = isPaused ? '继续' : hotkey;
@@ -830,9 +835,9 @@
     }
 
     btnPlay.addEventListener('click', function() {
-        if (isPlaying) return;
+        if (isPlaying && !isPaused) return;
         collectSettingsFromDOM();
-        showToast('开始运行');
+        showToast(isPaused ? '重新开始演奏' : '开始运行');
         const settingsObj = getUISettingsForBackend();
         if (window.chrome && window.chrome.webview) {
             window.chrome.webview.postMessage(JSON.stringify({
@@ -881,6 +886,10 @@
         });
         selectedMusic = null;
         renderForm();
+        // 重置结果也要落盘，否则重启后会加载重置前的旧配置
+        try {
+            if (window.__panelSettingsSave__) window.__panelSettingsSave__.schedule();
+        } catch (e) { }
         showToast('已重置为默认配置');
     });
 
@@ -889,14 +898,27 @@
     });
 
     btnClose.addEventListener('click', function() {
-        if (window.chrome && window.chrome.webview) {
-            window.chrome.webview.postMessage(JSON.stringify({
-                url: "/window/close",
-                data: "close"
-            }));
-        } else {
-            minimizePanel();
-        }
+        // 关闭前把 700ms 防抖里的改动立刻提交，并等后端确认写入成功后再关闭面板
+        (async function() {
+            try {
+                if (window.__panelSettingsSave__) {
+                    const saved = await window.__panelSettingsSave__.flush();
+                    // 保存失败/超时/接口不可用：flush 已提示用户重试，这里不关闭面板
+                    if (saved !== true) return;
+                }
+            } catch (e) {
+                showToast('设置保存失败，请重试', 2500);
+                return;
+            }
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage(JSON.stringify({
+                    url: "/window/close",
+                    data: "close"
+                }));
+            } else {
+                minimizePanel();
+            }
+        })();
     });
 
     floatBall.addEventListener('click', function() {
@@ -933,6 +955,130 @@
         const localDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, seconds);
         return localDate.getTime();
     }
+
+    // ================================================================
+    //  ★★ 面板配置自动保存（改动即回传后端，重启/定时启动不再回默认） ★★
+    // ================================================================
+    // 后端回显配置期间不自动保存：否则回显出来的曲目文本会被重新解析后写回去
+    let autoSaveSuspended = false;
+    // 用户是否真的编辑过队列输入框；没编辑过就沿用后端给的曲目 ID，不做模糊匹配
+    let musicQueueDirty = false;
+    // 后端最近一次下发的曲目队列（原始 ID 数组）
+    let backendMusicQueue = null;
+    // 本地是否有尚未保存成功的编辑（防抖计时中或已发出未确认）
+    let panelSettingsDirty = false;
+    // 本地编辑版本号：每次用户改动递增；只有回执覆盖到最新版本才清除 dirty
+    let panelEditRevision = 0;
+    let panelSavedRevision = 0;
+    // 保存请求递增标识，用于把 /config/save/result 回执和对应请求关联起来
+    let panelSaveRequestSeq = 0;
+    // 已发出但尚未收到回执的保存请求：requestId -> { revision }
+    let pendingSaveRequests = {};
+    // 关闭面板前等待保存结果的通知者：{ targetRevision, finish }
+    let pendingSaveWaiters = [];
+    function notifyPanelSaveResult(ok, requestId) {
+        if (requestId === undefined || requestId === null || requestId === '') return;
+        const request = Object.prototype.hasOwnProperty.call(pendingSaveRequests, requestId) ? pendingSaveRequests[requestId] : null;
+        if (!request) return; // 未知/过期请求的回执不改变当前状态
+        delete pendingSaveRequests[requestId];
+        if (ok) {
+            if (request.revision > panelSavedRevision) panelSavedRevision = request.revision;
+            // 只有回执覆盖当前全部本地编辑时才清除 dirty
+            if (panelSavedRevision >= panelEditRevision) panelSettingsDirty = false;
+            if (!panelSettingsDirty) {
+                const waiters = pendingSaveWaiters.slice();
+                pendingSaveWaiters.length = 0;
+                waiters.forEach(function(waiter) {
+                    try { waiter.finish(waiter.targetRevision <= panelSavedRevision); } catch (e) { }
+                });
+            }
+        } else {
+            // 保存失败：只让依赖这份（或其之前版本）的等待者失败，不影响更新编辑的等待者
+            const waiters = pendingSaveWaiters.slice();
+            waiters.forEach(function(waiter) {
+                if (waiter.targetRevision <= request.revision) {
+                    try { waiter.finish(false); } catch (e) { }
+                }
+            });
+        }
+    }
+
+    (function initPanelSettingsPersist() {
+        let timer = null;
+        function postSave(revision) {
+            try {
+                if (!window.chrome || !window.chrome.webview) return null;
+                const requestId = 'save-' + (++panelSaveRequestSeq);
+                window.chrome.webview.postMessage(JSON.stringify({
+                    url: '/config/save',
+                    data: getUISettingsForBackend(),
+                    requestId: requestId
+                }));
+                pendingSaveRequests[requestId] = { revision: revision };
+                return requestId;
+            } catch (e) { return null; }
+        }
+        function push() {
+            return !!postSave(panelEditRevision);
+        }
+        function schedule() {
+            if (autoSaveSuspended) return;
+            panelEditRevision++;
+            panelSettingsDirty = true;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function() { timer = null; push(); }, 700);
+        }
+        function flush() {
+            if (autoSaveSuspended) return Promise.resolve(true);
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (!panelSettingsDirty && panelSavedRevision >= panelEditRevision) return Promise.resolve(true);
+            if (!window.chrome || !window.chrome.webview) {
+                showToast('设置保存接口不可用，保存未确认，请重试', 2500);
+                return Promise.resolve(false);
+            }
+            const targetRevision = panelEditRevision;
+            return new Promise(function(resolve) {
+                let settled = false;
+                const waiter = {
+                    targetRevision: targetRevision,
+                    finish: function(ok) {
+                        if (settled) return;
+                        settled = true;
+                        const index = pendingSaveWaiters.indexOf(waiter);
+                        if (index >= 0) pendingSaveWaiters.splice(index, 1);
+                        resolve(!!ok);
+                    }
+                };
+                pendingSaveWaiters.push(waiter);
+                const requestId = postSave(targetRevision);
+                if (!requestId) {
+                    showToast('保存请求发送失败，请重试', 2500);
+                    waiter.finish(false);
+                    return;
+                }
+                // 超时不能当作保存成功：返回未确认并保持面板打开，让用户重试
+                setTimeout(function() {
+                    if (settled) return;
+                    showToast('设置保存超时，请重试', 2500);
+                    waiter.finish(false);
+                }, 1500);
+            });
+        }
+        // 关闭面板/重置前需要立刻提交，交给外部处理器调用
+        window.__panelSettingsSave__ = { push: push, schedule: schedule, flush: flush, hasPending: function() { return panelSettingsDirty; } };
+
+        document.addEventListener('change', schedule, true);
+        document.addEventListener('input', schedule, true);
+
+        // 只有用户真的编辑过队列输入框，才允许按文本重新解析曲目
+        // 委托到 document：renderForm() 重建表单后监听仍然有效
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.id === 'music_queue') musicQueueDirty = true;
+        }, true);
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.id === 'music_queue') musicQueueDirty = true;
+        }, true);
+    })();
 
     // ================================================================
     //  ★★ 读取 UI 配置，返回与后端 Settings 一致的对象 ★★
@@ -972,11 +1118,16 @@
         result.debug = settings.debug_mode === '启用';
         result.pauseHotkey = settings.pause_hotkey || 'F8';
         result.instrument = settings.instrument || '风物之诗琴';
+        // 后端持久化用：跨天重新计算定时启动时间
+        result.musicStart = settings.music_start || '00:00:00';
 
         const isSingleMode = (result.playType === 0 || result.playType === 1);
         if (isSingleMode) {
             const selector = settings.music_selector || '';
             result.musicQueue = selector ? [selector] : [];
+        } else if (!musicQueueDirty && Array.isArray(backendMusicQueue)) {
+            // 队列没被用户编辑过：直接用后端给的曲目 ID，避免把回显文本重新模糊匹配成别的曲子
+            result.musicQueue = backendMusicQueue.slice();
         } else {
             const queueInput = settings.music_queue || '';
             const tokens = queueInput.split(/\s+/).filter(s => s !== '');
@@ -1058,7 +1209,28 @@
                 }
             }
 
+            if (url === '/config/save/result') {
+                try {
+                    const parsedResult = typeof data === 'string' ? JSON.parse(data) : data;
+                    const ok = !!(parsedResult && parsedResult.ok);
+                    const requestId = parsedResult ? parsedResult.requestId : null;
+                    if (!ok) {
+                        showToast((parsedResult && parsedResult.message) || '设置保存失败，请重试', 3000);
+                    }
+                    notifyPanelSaveResult(ok, requestId);
+                    return JSON.stringify({ status: ok ? 'ok' : 'error' });
+                } catch (e) {
+                    // 无法解析的回执不结算等待者，交由超时返回未确认
+                    return JSON.stringify({ status: 'error', message: e.message });
+                }
+            }
             if (url === '/config/settings') {
+                // 本地有尚未保存成功的编辑时跳过整份回显，避免旧值覆盖刚改的控件
+                if (panelSettingsDirty) {
+                    return JSON.stringify({ status: 'ok', message: '存在未保存的本地修改，跳过回显' });
+                }
+                // 回显期间禁止自动保存：下面会改 DOM，change/input 不能把回显结果当成用户编辑
+                autoSaveSuspended = true;
                 try {
                     const parsedData = typeof data === 'string' ? JSON.parse(data) : data;
 
@@ -1094,6 +1266,11 @@
                         pauseHotkey: {
                             target: 'pause_hotkey',
                             transform: (val) => val || 'F8'
+                        },
+                        // 放在最后：后端带了时间字符串就用它覆盖 startTime 推算出来的值
+                        musicStart: {
+                            target: 'music_start',
+                            transform: (val) => (typeof val === 'string' && val.trim() !== '') ? val.trim() : '00:00:00'
                         }
                     };
 
@@ -1121,10 +1298,11 @@
                             el.value = value;
                             settings[fieldName] = value;
                         }
-                        el.dispatchEvent(new Event('change', { bubbles: true }));
                     });
 
                     // ★★★ 新增：处理 musicQueue，更新单曲选择或队列输入 ★★★
+                    backendMusicQueue = null;
+                    musicQueueDirty = false;
                     if (parsedData.musicQueue !== undefined && Array.isArray(parsedData.musicQueue)) {
                         const musicQueue = parsedData.musicQueue;
                         // 使用已更新的 playType（或直接从 parsedData 获取）
@@ -1153,7 +1331,6 @@
                             const hiddenEl = document.getElementById('music_selector');
                             if (hiddenEl) {
                                 hiddenEl.value = settings.music_selector;
-                                hiddenEl.dispatchEvent(new Event('change'));
                             }
                         } else {
                             // 队列模式：将数组转为空格分隔的字符串
@@ -1162,16 +1339,19 @@
                             if (queueInput) {
                                 queueInput.value = queueStr;
                                 settings.music_queue = queueStr;
+                                // 只有真正填充了队列输入框才缓存队列 ID；单曲回显不算队列输入
+                                backendMusicQueue = musicQueue.slice();
                             }
                         }
                     }
-
                     showToast('本地设置已加载', 1500);
                     return JSON.stringify({ status: 'ok', message: '本地设置已加载' });
 
                 } catch (e) {
                     console.error('[onMessage] /config/settings 处理失败:', e);
                     return JSON.stringify({ status: 'error', message: e.message });
+                } finally {
+                    autoSaveSuspended = false;
                 }
             }
 
@@ -1204,6 +1384,157 @@
             return JSON.stringify({ status: 'unknown', url: url });
         };
     }
+
+    // ================================================================
+    //  ★★ 面板交互上报（配合后端做点击穿透智能切换）★★
+    // ================================================================
+    (function initMaskPointerBridge() {
+        const SELECTORS = ".panel, .float-ball, .playback-control, .toast, button, input, select, textarea, a[href]";
+        const MAX_RECTS = 12;
+        let rectSig = "";
+        let lastPointerAt = 0;
+        let rectTimer = null;
+
+        function post(url, data) {
+            try {
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage(JSON.stringify({ url: url, data: data }));
+                    return true;
+                }
+            } catch (e) { }
+            return false;
+        }
+
+        function isVisible(el) {
+            if (!el || !el.getBoundingClientRect) return false;
+            if (el.closest && el.closest(".panel.hidden")) return false;
+            const style = window.getComputedStyle(el);
+            if (!style) return false;
+            if (style.display === "none" || style.visibility === "hidden") return false;
+            if (parseFloat(style.opacity) <= 0.05) return false;
+            if (style.pointerEvents === "none") return false;
+            const r = el.getBoundingClientRect();
+            if (r.width < 6 || r.height < 6) return false;
+            if (r.right < -8 || r.bottom < -8) return false;
+            if (r.left > window.innerWidth + 8 || r.top > window.innerHeight + 8) return false;
+            return true;
+        }
+
+        function collectRects() {
+            const nodes = document.querySelectorAll(SELECTORS);
+            const rects = [];
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (!isVisible(el)) continue;
+                const r = el.getBoundingClientRect();
+                rects.push({
+                    l: Math.round(r.left),
+                    t: Math.round(r.top),
+                    r: Math.round(r.right),
+                    b: Math.round(r.bottom),
+                    area: Math.round(r.width * r.height)
+                });
+            }
+            rects.sort(function (a, b) { return b.area - a.area; });
+            const kept = [];
+            for (let i = 0; i < rects.length && kept.length < MAX_RECTS; i++) {
+                kept.push({ l: rects[i].l, t: rects[i].t, r: rects[i].r, b: rects[i].b });
+            }
+            return kept;
+        }
+
+        function publishGeometry() {
+            post("/mask/geometry", {
+                dpr: window.devicePixelRatio || 1,
+                w: window.innerWidth,
+                h: window.innerHeight
+            });
+        }
+
+        function publishRects(force) {
+            const rects = collectRects();
+            const sig = JSON.stringify(rects);
+            if (!force && sig === rectSig) return;
+            const posted = post("/mask/rects", { rects: rects, w: window.innerWidth, h: window.innerHeight });
+            if (posted) rectSig = sig;
+        }
+
+        function publishAll() {
+            publishGeometry();
+            publishRects(true);
+        }
+
+        function scheduleRects() {
+            if (rectTimer) return;
+            rectTimer = setTimeout(function () {
+                rectTimer = null;
+                publishRects(true);
+            }, 120);
+        }
+
+        // 页面自己判定这一下点在不在可交互元素上（比后端按矩形推算更可靠）
+        function isUiPoint(x, y) {
+            try {
+                if (!document.elementFromPoint) return null;
+                const el = document.elementFromPoint(x, y);
+                if (!el) return false;
+                if (el === document.documentElement || el === document.body) return false;
+                if (el.closest && el.closest(".panel.hidden")) return false;
+                return true;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function reportPointer(x, y, down, onUi) {
+            const now = Date.now();
+            if (!down && now - lastPointerAt < 60) return;
+            lastPointerAt = now;
+            const payload = { x: Math.round(x), y: Math.round(y), down: !!down };
+            if (typeof onUi === "boolean") payload.onUi = onUi;
+            post("/mask/pointer", payload);
+        }
+
+        function onMove(event) {
+            reportPointer(event.clientX, event.clientY, false);
+        }
+
+        window.addEventListener("pointermove", onMove, true);
+        window.addEventListener("mousemove", onMove, true);
+        window.addEventListener("pointerdown", function (event) {
+            reportPointer(event.clientX, event.clientY, true, isUiPoint(event.clientX, event.clientY));
+        }, true);
+        document.addEventListener("pointerleave", function () {
+            post("/mask/pointer", { out: true });
+        }, true);
+        window.addEventListener("blur", function () {
+            post("/mask/pointer", { out: true });
+        });
+        window.addEventListener("resize", function () {
+            publishAll();
+        });
+
+        if (window.MutationObserver) {
+            const observer = new MutationObserver(function () { scheduleRects(); });
+            observer.observe(document.body, {
+                attributes: true,
+                attributeFilter: ["class", "style", "hidden"],
+                childList: true,
+                subtree: true
+            });
+        }
+
+        publishAll();
+        window.addEventListener("load", function () {
+            publishAll();
+            setTimeout(publishAll, 800);
+            setTimeout(publishAll, 2500);
+        });
+        setInterval(function () { publishRects(false); }, 1000);
+        // 心跳：即使鼠标离开窗口，也让后端消息循环持续唤醒，从而能及时交还游戏
+        setInterval(function () { post("/mask/tick", { t: Date.now() }); }, 250);
+        window.__maskBridge__ = { publishAll: publishAll, publishRects: publishRects, collectRects: collectRects };
+    })();
 
     // ================================================================
     //  ★★ 初始化 ★★
