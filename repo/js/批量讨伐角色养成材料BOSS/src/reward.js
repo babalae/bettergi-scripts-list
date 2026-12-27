@@ -145,6 +145,7 @@ async function takeReward(isInsufficientResin) {
         const useRect = new Rect(850, 740, 250, 35);    //补充原粹树脂 or 使用原粹树脂
         const closeRect = new Rect(850, 960, 220, 35);    //关闭掉落奖励列表
         const mainUiRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("assets/RecognitionObject/mainUi.png"));
+        mainUiRo.Name = "主界面";
 
         try {
             await page.Locator("使用原粹树脂", useRect).ClickUntilDisappears(3000)
@@ -160,13 +161,11 @@ async function takeReward(isInsufficientResin) {
             log.debug("错误信息：{message}", error.message);
             log.debug("错误栈：{stack}", error.stack);
         }
-        if (await page.Locator(mainUiRo).isExist()) {
-            log.info("已回到主界面，领取奖励结束");
-            return isInsufficientResin;
-        }
 
-        throw new Error('未成功回到主界面');
-        
+        await page.Locator(mainUiRo).WaitFor(3000);
+        log.info("已回到主界面，领取奖励结束");
+        return isInsufficientResin;
+
     } catch (error) {
         // 先检查是否为取消异常
         if (isCancellationError(error)) {

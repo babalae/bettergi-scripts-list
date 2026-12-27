@@ -141,6 +141,7 @@ const csvText = `物品,刷新机制,背包分类
 雪球花,每天0点,材料
 冰醋栗,每天0点,材料
 笼酸浆,每天0点,材料
+幽光萤石,每天0点,材料
 纳塔食材一条龙,每天0点,材料
 提瓦特食材一条龙,每天0点,材料
 瓦雷莎家的果园,每天0点,材料
@@ -371,6 +372,7 @@ function updateNativeSupportedJson(newItems) {
     const today = new Date().toISOString().split('T')[0];
     newItems.forEach(item => {
         registry[item] = today;
+        // 查看资源文件更新历史: https://github.com/babalae/bettergi-libraries
         log.info(`发现{0}已被内置接口支持，未来将跳过它的补充OCR`, item);
     });
 

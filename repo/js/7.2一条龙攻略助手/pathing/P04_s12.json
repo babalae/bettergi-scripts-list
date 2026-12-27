@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第12段（按审核表切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438153,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s12",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "fly",
+      "point_ext_params": {
+        "description": "【普通的宝箱#130240】\n在此处【房顶】直接开启【普通的宝箱】内有【原石x2、冰之印x1】、[冒险阅历+30】。 [P04-12]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3843.9141,
+      "y": 10249.7344
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+[
+    {
+        "name": "disableGoStatue",
+        "type": "checkbox",
+        "label": "关闭前往七天神像"
+    },
+    {
+        "name": "appointFriendName",
+        "type": "input-text",
+        "label": "指定好友名称"
+    },
+    {
+        "name": "pageCount",
+        "type": "input-text",
+        "label": "翻页次数（默认3）",
+        "default": "3"
+    },
+    {
+        "name": "route",
+        "type": "input-text",
+        "label": "进入尘歌壶后走向阿圆的路径\n方向键+空格+时间(毫秒)，多段用英文逗号隔开，例如：W 1000,S 1500,S 500"
+    },
+    {
+        "name": "enableDebug",
+        "type": "checkbox",
+        "label": "开启Debug模式（输出识别位置）"
+    }
+]

@@ -1,0 +1,72 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P03 第2段（自整P路线切分，含2点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634098,
+    "map_match_method": "",
+    "map_name": "Teyvat",
+    "name": "P03_s02",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 4442.3506,
+      "y": 9980.0869,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【精致的宝箱#130794】\n在此处进入【臻冰凝造模式】拆除【霜精】手中【矿镐】出现【精致的宝箱】，内有【原石x5、冰之印x2】、【纹路精巧的纽扣x2】、【冒险阅历+30】。 [P03-02]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 4420.5508,
+      "y": 9987.251
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "烤鱼"
+      }
+    ],
+    "bgi_version": "0.67.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1795573725746,
+    "map_match_method": "TemplateMatch",
+    "map_name": "Teyvat",
+    "name": "04-狼肉-明冠峡东部-5只",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": -748.8242,
+      "y": 2887.7539
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -717.543,
+      "y": 2862.5293
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -673.6328,
+      "y": 2801.7988
+    },
+    {
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
+      "id": 4,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -673.6328,
+      "y": 2801.7988
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(5)",
+      "id": 5,
+      "move_mode": "dash",
+      "type": "path",
+      "x": -673.6328,
+      "y": 2801.7988
+    },
+    {
+      "action": "combat_script",
+      "action_params": "枫原万叶  wait(4),e(hold),wait(0.2),attack",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -673.6328,
+      "y": 2801.7988
+    },
+    {
+      "action": "fight",
+      "action_params": "",
+      "id": 7,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -673.6328,
+      "y": 2801.7988
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 8,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -672.6172,
+      "y": 2808.8359
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 9,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -681.9844,
+      "y": 2802.5625
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 10,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -671.6719,
+      "y": 2806.9453
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 11,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -680.8672,
+      "y": 2800.5859
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 12,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -669.7812,
+      "y": 2805.6563
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 13,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -679.8359,
+      "y": 2798.8672
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 14,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -669.2656,
+      "y": 2803.7656
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 15,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -678.7187,
+      "y": 2796.7188
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 16,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -667.2891,
+      "y": 2802.2188
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 17,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -677.3437,
+      "y": 2794.7422
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 18,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -665.9141,
+      "y": 2800.5
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 19,
+      "move_mode": "walk",
+      "type": "path",
+      "x": -676.0547,
+      "y": 2793.1953
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "",
+      "id": 20,
+      "move_mode": "fly",
+      "type": "path",
+      "x": -657.7129,
+      "y": 2784.9004
+    }
+  ]
+}

@@ -1,7 +1,55 @@
 [
+  {
+    "name": "partyName",
+    "type": "input-text",
+    "label": "需要充能的队伍名称"
+  },
+  {
+    "name": "disableGoStatue",
+    "type": "checkbox",
+    "label": "关闭前往传送神像"
+  },
+  {
+    "name": "monsterName",
+    "type": "select",
+    "label": "预定地点",
+    "options": [
+      "副本门口",
+      "枫丹利亚姆/拳王",
+      "沉玉谷双龙蜥",
+      "纳塔莎孚",
+      "纳塔莉莱",
+      "纳塔铜锁",
+      "最后的特诺奇兹托克人",
+      "诺德卡莱西格德",
+      "诺德卡莱曼陀草",
+      "旧日之海龙蜥"
+    ],
+    "default": "副本门口"
+  },
     {
-        "name": "partyName",
-        "type": "input-text",
-        "label": "需要充能的队伍名称"
-    }
+    "name": "opensecretParty",
+    "type": "checkbox",
+    "label": "开启周本挑战前换队"
+  },
+    {
+    "name": "ChargeDelay",
+    "type": "input-text",
+    "label": "充能完成后传送延迟(ms)"
+  },
+    {
+    "name": "userName",
+    "type": "input-text",
+    "label": "账号名（每天只跑一次要按账号分开记）\n换小号就把这里改成小号的名字，各记各的\n留空按「默认账号」算",
+    "default": "默认账号"
+  },
+  {
+    "name": "enableDailyLimit",
+    "type": "checkbox",
+    "label": "启用每日 CD 去重（推荐）\n按北京时间 04:00 刷新；同一 CD 窗口内重复运行会直接结束\n记录文件：record/账号名.txt，一个账号一份",
+    "default": "false"
+  },
+  {
+    "type": "separator"
+  }
 ]

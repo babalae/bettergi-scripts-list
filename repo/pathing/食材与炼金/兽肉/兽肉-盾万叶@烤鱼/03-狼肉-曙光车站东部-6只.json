@@ -1,0 +1,166 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "烤鱼"
+      }
+    ],
+    "bgi_version": "0.67.0",
+    "description": "",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1795573716122,
+    "map_match_method": "TemplateMatch",
+    "map_name": "Teyvat",
+    "name": "03-狼肉-曙光车站东部-6只",
+    "tags": [],
+    "type": "collect",
+    "version": "1.0"
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 7387.7012,
+      "y": 8341.3643
+    },
+    {
+      "action": "combat_script",
+      "action_params": "尼可 e;茜特菈莉 e;伊涅芙 e;钟离  s(0.2), e(hold), wait(0.2), w(0.2), click(middle);莱依拉 e;绮良良 e;托马 e",
+      "id": 2,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 7389.6094,
+      "y": 8407.1924
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(5)",
+      "id": 3,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7389.6094,
+      "y": 8407.1924
+    },
+    {
+      "action": "combat_script",
+      "action_params": "枫原万叶  wait(4),e(hold),wait(0.2),attack",
+      "id": 4,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7389.6094,
+      "y": 8407.1924
+    },
+    {
+      "action": "fight",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7389.6094,
+      "y": 8407.1924
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7394.5078,
+      "y": 8409.125
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 7,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7387.8906,
+      "y": 8413.3359
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 8,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7394.1641,
+      "y": 8407.5781
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 9,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7386.7734,
+      "y": 8411.875
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 10,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7393.6484,
+      "y": 8405.5156
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 11,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7385.5703,
+      "y": 8410.0703
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 12,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7393.3047,
+      "y": 8403.3672
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 13,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7384.7109,
+      "y": 8408.6094
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 14,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7393.3906,
+      "y": 8401.3906
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 15,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7383.8516,
+      "y": 8407.0625
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 16,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 7392.4453,
+      "y": 8399.4141
+    }
+  ]
+}

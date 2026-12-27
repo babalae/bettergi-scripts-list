@@ -40,6 +40,7 @@
 - 确保你充分了解自动战斗的完整机制（如战斗结束检查的触发）和每个动作的具体内容再开始编写战斗策略
 - 由 AI 生成的策略不会被接受  
 - 提交前请进行充分的实战测试与优化，提供战斗耗时数据。存在已有策略时，请提供多项对比数据  
+- 提交时请提供**录屏**视频（请勿拍屏，并确保画面完整，视频大小合理），直观展示你的战斗策略运行效果
 
 ### 地图追踪
 
@@ -182,11 +183,8 @@ repo/pathing/矿物
 
 ## Contributors
 
-<a href="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors?repo_id=866958830&limit=30" target="_blank" style="display: block" align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors/thumbnail.png?repo_id=866958830&limit=30&image_size=auto&color_scheme=dark" width="655" height="auto">
-    <img alt="Active Contributors of babalae/bettergi-scripts-list - Last 28 days" src="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors/thumbnail.png?repo_id=866958830&limit=30&image_size=auto&color_scheme=light" width="655" height="auto">
-  </picture>
+<a href="https://github.com/babalae/bettergi-scripts-list/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=babalae/bettergi-scripts-list" />
 </a>
 
 ## 相关源码

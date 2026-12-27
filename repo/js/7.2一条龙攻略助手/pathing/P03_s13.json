@@ -1,0 +1,92 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.66.2",
+    "description": "P03 第13段（自整P路线切分，含3点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634118,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P03_s13",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 4005.4324,
+      "y": 10046.2998,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 4010.7136,
+      "y": 10075.0654,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【精致的宝箱#130179】\n在此处击败【冰结镜映体】、【史莱姆】解锁【精致的宝箱】，内有【原石x5、冰之印x2】、【冒险阅历+30】。 [P03-13]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 4005.8819,
+      "y": 10102.7075
+    }
+  ]
+}

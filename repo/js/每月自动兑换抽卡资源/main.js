@@ -209,6 +209,73 @@ function positiveIntegerJudgment(testNumber) {
     return testNumber;
 }
 
+/**
+ * 在当前画面里找模板，返回左上角坐标；找不到返回 null
+ * @param {string} templatePath - 模板图片路径
+ */
+function findTemplate(templatePath) {
+    const ro = RecognitionObject.TemplateMatch(file.ReadImageMatSync(templatePath));
+    const capture = captureGameRegion();
+    try {
+        const res = capture.find(ro);
+        return res.isExist() ? {x: res.x, y: res.y} : null;
+    } finally {
+        capture.dispose();
+    }
+}
+
+/**
+ * OCR 指定区域，去掉空白
+ */
+function ocrText(x, y, w, h) {
+    const capture = captureGameRegion();
+    try {
+        const res = capture.find(RecognitionObject.ocr(x, y, w, h));
+        return (res.text || "").replace(/\s+/g, "");
+    } finally {
+        capture.dispose();
+    }
+}
+
+/**
+ * 兑换一种抽卡资源：重新找球 → 打开兑换弹窗 → 核对弹窗里的商品名 → 加到最多 → 兑换。
+ * 弹窗里不是要买的东西就按 Esc 取消并报错（会触发重试），不会买错。
+ * @param {{name: string, template: string}} fate
+ */
+async function exchangeFate(fate) {
+    // 调用前已经确认它待兑换，这里找不到多半是界面还没刷新好：等一下再找，
+    // 还找不到就报错走重试，不能当成兑换完了（否则会写入本月完成记录）
+    let ball = null;
+    for (let i = 0; i < 3 && !ball; i++) {
+        if (i > 0) await sleep(1000);
+        ball = findTemplate(fate.template);
+    }
+    if (!ball) {
+        throw new Error(`重新识别时没找到${fate.name}`);
+    }
+    click(ball.x, ball.y);
+    await sleep(1000);
+
+    // 兑换弹窗：标题「兑换物品」在 (884,256)，商品名在 (747,330)
+    const title = ocrText(800, 240, 320, 70);
+    const itemName = ocrText(700, 320, 600, 70);
+    if (!title.includes("兑换") || !itemName.includes(fate.name)) {
+        keyPress("ESCAPE");
+        await sleep(1000);
+        throw new Error(`要兑换${fate.name}，打开的弹窗是「${title}」「${itemName}」，已取消`);
+    }
+
+    for (let i = 0; i < 4; i++) {
+        click(1290, 604);
+        await sleep(500);//增加
+    }
+    click(1164, 782);
+    await sleep(500);//确认兑换
+    click(960, 754);
+    await sleep(1000);//点击空白处继续
+    log.info(`已兑换${fate.name}`);
+}
+
 async function exchangeGoods() {
     await toMainUi();
     await sleep(1000);
@@ -233,89 +300,30 @@ async function exchangeGoods() {
         }
     }
 
-    const pinkBallRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("assets/pinkBall.png"));
-    let ro1 = captureGameRegion();
-    let pinkBallExist = false
-    let pinkBall
-    try {
-        let pinkBallFind = ro1.find(pinkBallRo);
-        pinkBallExist = pinkBallFind.isExist();
-        pinkBall = {
-            x: pinkBallFind.x,
-            y: pinkBallFind.y
-        }
-    } finally {
-        if (ro1) {
-            ro1.dispose();
-        }
-    }
+    // 每次兑换前重新找球：纠缠之缘兑换完会售罄并挪到列表最后，后面的商品前移一格，
+    // 开头找好的坐标会点到别的商品上（实测点到了「冒险家的经验x3」）。
+    const fates = [
+        {name: "纠缠之缘", template: "assets/pinkBall.png"},
+        {name: "相遇之缘", template: "assets/blueBall.png"},
+    ].filter(fate => findTemplate(fate.template));
 
-    const blueBallRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("assets/blueBall.png"));
-    let ro2 = captureGameRegion();
-    let blueBallExist = false
-    let blueBall
-    try {
-        let blueBallFind = ro2.find(blueBallRo);
-        blueBallExist = blueBallFind.isExist();
-        blueBall = {
-            x: blueBallFind.x,
-            y: blueBallFind.y
-        }
-    } finally {
-        if (ro2) {
-            ro2.dispose();
-        }
-    }
-
-    if (!pinkBallExist && !blueBallExist) {
+    if (fates.length === 0) {
         log.info(`没有粉球和蓝球，跳过兑换`);
         return
     }
 
     let validatedMaterialQuantity = positiveIntegerJudgment(materialQuantity);
-    if (validatedMaterialQuantity < 750) {
+    const required = 75 * 5 * fates.length;
+    if (validatedMaterialQuantity < required) {
         config.user.insufficient_exchange=true
         throwError(`星尘数量为：${validatedMaterialQuantity}，数量不足，无法全部兑换`, config.send_notification)
-        // notification.send(`星尘数量为：${validatedMaterialQuantity}，无法全部兑换`);
-        // throw new Error(`星尘数量为：${validatedMaterialQuantity}，不能完全兑换`);
     }
     log.info(`星尘数量为：${validatedMaterialQuantity}，数量充足，可以全部兑换`);
 
-    if (pinkBallExist && pinkBall) {
-        // pinkBall.click();
-        click(pinkBall.x, pinkBall.y)
-        await sleep(1000);
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1164, 782);
-        await sleep(500);//确认兑换
-        click(960, 754);
-        await sleep(1000);//点击空白处继续
+    for (const fate of fates) {
+        await exchangeFate(fate);
     }
 
-    if (blueBallExist && blueBall) {
-        // blueBall.click();
-        click(blueBall.x, blueBall.y)
-        await sleep(1000);
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1290, 604);
-        await sleep(500);//增加
-        click(1164, 782);
-        await sleep(500);//确认兑换
-        click(960, 754);
-        await sleep(1000);//点击空白处继续
-    }
     const message = `商城抽卡资源兑换完成`;
     log.info(message)
     if (config.send_notification) {

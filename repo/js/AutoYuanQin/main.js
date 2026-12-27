@@ -9,6 +9,14 @@
     };
     const lowest_latency = 30;
     let DEBUG;
+    // 未保存过自定义配置时，BetterGI 传入的 settings 可能是空对象；补齐面板所需默认值。
+    if (typeof settings === "object" && settings !== null) {
+        if (typeof settings.cover === "undefined") settings.cover = true;
+        if (typeof settings.auto_switch === "undefined") settings.auto_switch = true;
+        if (typeof settings.pause_hotkey === "undefined") settings.pause_hotkey = "F8";
+        if (typeof settings.type_select === "undefined") settings.type_select = "单曲单次执行";
+        if (typeof settings.music_selector === "undefined") settings.music_selector = "小星星 - 20i9ia3Z";
+    }
     let settings_msg = get_settings();
     let playbackTask = null;
     let playbackPaused = false;
@@ -2121,10 +2129,18 @@
             for (let i = 0; i < music_infos.length; i++) {
                 let music_info = music_infos[i];
 
+                // 优先使用控制面板里手动选择的乐器；未选择时才回落到曲谱推荐乐器。
+                const selectedInstrument = (typeof settings_msg.instrument === "string" && settings_msg.instrument.trim() !== "")
+                    ? settings_msg.instrument.trim()
+                    : music_info.instrument;
                 if (settings_msg.autoSwitch) {
-                    await autoSwitchInstrument(music_info.instrument);  // 检测并切换乐器
+                    const switched = await autoSwitchInstrument(selectedInstrument);
+                    if (switched === false) {
+                        log.error(`乐器切换失败（目标：${selectedInstrument}），已跳过《${music_info.name}》`);
+                        continue;
+                    }
                 } else {
-                    log.info(`建议演奏乐器：${music_info.instrument}`);
+                    log.info(`当前使用乐器：${selectedInstrument}（自动切换已关闭）`);
                 }
 
                 // 检查是否处于乐器界面
