@@ -1802,20 +1802,17 @@ async function runPath(fullPath, map_name, pm, pe) {
         }
         furinaDetectedMap = "";
     }
-    if (settings.eatBuff) {
-        if (new Date() - lastBuffTime > BUFF_COOLDOWN_MS) {
-            // 1. 数据预处理：分割、去空、去重
-            let res = settings.eatBuff
-                .split('，')
-                .map(item => item.trim())
-                .filter(item => item.length > 0)
-                .filter((item, index, arr) => arr.indexOf(item) === index);
+    const eatBuff = settings.eatBuff;
+    if (typeof eatBuff === "string" && eatBuff && new Date() - lastBuffTime > BUFF_COOLDOWN_MS) {
+        // 1. 数据预处理：分割、去空、去重
+        let res = eatBuff
+            .split('，')
+            .map(item => item.trim())
+            .filter(item => item.length > 0)
+            .filter((item, index, arr) => arr.indexOf(item) === index);
 
-            // 无有效数据时提前返回
-            if (res.length === 0) {
-                log.error("无有效的食物配置");
-                return;
-            }
+        // 未配置有效料理时跳过背包操作，继续执行当前路线。
+        if (res.length > 0) {
             // 2. 优化排序：currentFood 置顶以减少筛选操作
             if (currentFood && res.includes(currentFood)) {
                 res = [currentFood, ...res.filter(item => item !== currentFood)];
@@ -1848,7 +1845,6 @@ async function runPath(fullPath, map_name, pm, pe) {
             await genshin.returnMainUi();
             lastBuffTime = new Date();
         }
-
     }
     /* ===== 1. 取得当前路线对象 ===== */
     let currentPathing = null;
