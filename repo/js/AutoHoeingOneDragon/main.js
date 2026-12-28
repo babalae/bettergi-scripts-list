@@ -1969,7 +1969,7 @@ async function runPath(fullPath, map_name, pm, pe) {
         } catch (e) {
             doLogMonsterCount = false;
         }
-        if (settings.logMonsterCount && doLogMonsterCount) {
+        if (settings.logMonsterCount && doLogMonsterCount && returned) {
             const m = Math.floor(pm);
             const e = Math.floor(pe);
             const lines = [];
@@ -2775,17 +2775,22 @@ async function processPathingsByGroup(pathings, accountName) {
 
             // 调用 runPath 函数处理路径
             const attempt = await runPath(pathing.fullPath, pathing.map_name, pathing.m, pathing.e);
-            const pathRes = attempt?.result;
-            // 旧版宿主正常完成也会返回 undefined，只有实际调用返回后才采纳后续校验结论。
-            const hasHostResult = typeof pathRes?.success === "boolean";
-            const skippedByHost = hasHostResult && !pathRes.success &&
-                /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
-            const trackOutcome = attempt?.returned && (pathRes == null || hasHostResult) && !skippedByHost;
             try {
                 await sleep(1);
             } catch (error) {
                 break;
             }
+            // 旧版宿主正常执行也可能返回 undefined，必须先确认地图追踪调用已正常返回。
+            if (!attempt?.returned) {
+                log.error(`路线 ${pathing.fileName} 的地图追踪未正常返回，不记录运行数据`);
+                remainingEstimatedTime -= pathing.t;
+                continue;
+            }
+            const pathRes = attempt.result;
+            const hasHostResult = typeof pathRes?.success === "boolean";
+            const skippedByHost = hasHostResult && !pathRes.success &&
+                /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
+            const trackOutcome = (pathRes == null || hasHostResult) && !skippedByHost;
             const pathTime = new Date() - now;
             remainingEstimatedTime -= pathing.t;
             const actualUsedTime = (new Date() - groupStartTime) / 1000;
