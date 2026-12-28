@@ -116,18 +116,9 @@
       "y": 3378.18408203125
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 11,
-      "move_mode": "dash",
-      "type": "orientation",
-      "x": 4049.5576171875,
-      "y": 3378.18408203125
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 12,
+      "id": 11,
       "move_mode": "walk",
       "type": "teleport",
       "x": 4017.365234375,
@@ -136,7 +127,7 @@
     {
       "action": "combat_script",
       "action_params": "keypress(e),keydown(VK_LCONTROL),wait(1),keyup(VK_LCONTROL)",
-      "id": 13,
+      "id": 12,
       "locked": false,
       "move_mode": "dash",
       "type": "path",
@@ -146,7 +137,7 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 14,
+      "id": 13,
       "move_mode": "dash",
       "type": "path",
       "x": 4004.1103515625,

@@ -5,13 +5,127 @@
         <style>
             :root {
                 color-scheme: light;
-                --blue: #4c9bd1;
-                --blue2: #eaf6ff;
+                --accent: #4c9bd1;
+                --tint: #eaf6ff;
+                --accent-ink: #3178aa;
+                --on-accent: #fff;
+                --heading: #245575;
                 --ink: #244b66;
                 --muted: #6d8ba0;
                 --line: #b9dced;
+                --panel-bg: rgba(244, 251, 255, 0.97);
+                --rail-bg: #f8fcff;
+                --surface: #fff;
+                --control-line: #cfe5f1;
+                --button-line: #a9d5ef;
+                --disabled-bg: #edf3f6;
+                --disabled-ink: #8aa0ad;
+                --suggestion-line: #a9cde3;
+                --match: #106ca5;
+                --hint: #506f85;
+                --key-line: #b7d5e7;
+                --key-ink: #30668c;
+                --table-line: #dcecf5;
+                --row-line: #e3f0f6;
+                --excluded: #9aaab3;
                 --danger: #b14a57;
+                --danger-line: #ecc4ca;
+                --warning-line: #e8c58b;
+                --warning: #9a641c;
+                --warning-bg: #fff8e8;
+                --error-line: #efc2c9;
+                --error-ink: #b8324a;
+                --error-bg: #fff1f3;
                 --ok: #27815c;
+                --ok-line: #b5e0cb;
+                --ok-bg: #eefaf3;
+                --selected-bg: #effaf5;
+                --waiting: #b87318;
+                --panel-shadow: rgba(55, 116, 157, 0.18);
+                --menu-shadow: rgba(27, 68, 98, 0.16);
+                --backdrop: rgba(25, 64, 89, 0.34);
+                --dialog-shadow: rgba(35, 86, 121, 0.28);
+            }
+            :root:is([data-theme='粉红'], [data-theme='深灰'], [data-theme='绿色']) {
+                --suggestion-line: var(--button-line);
+                --match: var(--accent-ink);
+                --hint: var(--muted);
+                --key-line: var(--line);
+                --key-ink: var(--heading);
+                --row-line: var(--table-line);
+                --excluded: var(--disabled-ink);
+                --menu-shadow: var(--panel-shadow);
+                --dialog-shadow: var(--panel-shadow);
+            }
+            :root[data-theme='粉红'] {
+                --accent: #c54078;
+                --tint: #ffebf3;
+                --accent-ink: #ab2f65;
+                --heading: #78264e;
+                --ink: #60374b;
+                --muted: #89586f;
+                --line: #efbfd1;
+                --panel-bg: rgba(255, 246, 250, 0.97);
+                --rail-bg: #fff8fb;
+                --control-line: #eacbda;
+                --button-line: #e8b4cb;
+                --disabled-bg: #f6ecf0;
+                --disabled-ink: #946e80;
+                --table-line: #f3d9e5;
+                --panel-shadow: rgba(107, 48, 77, 0.18);
+                --backdrop: rgba(66, 28, 46, 0.34);
+            }
+            :root[data-theme='深灰'] {
+                color-scheme: dark;
+                --accent: #c0c8d4;
+                --tint: #343a43;
+                --accent-ink: #e2e7ef;
+                --on-accent: #21252c;
+                --heading: #f5f6f8;
+                --ink: #e2e6ed;
+                --muted: #b2bac7;
+                --line: #464d58;
+                --panel-bg: #262b32;
+                --rail-bg: #22262d;
+                --surface: #2a2e35;
+                --control-line: #555e6b;
+                --button-line: #646e7d;
+                --disabled-bg: #24282f;
+                --disabled-ink: #a2aab6;
+                --table-line: #424852;
+                --danger: #ff9aaa;
+                --danger-line: #9a5662;
+                --warning-line: #8e713f;
+                --warning: #ffcf86;
+                --warning-bg: #423624;
+                --error-line: #935461;
+                --error-ink: #ffacbc;
+                --error-bg: #422932;
+                --ok: #82dcb4;
+                --ok-line: #448369;
+                --ok-bg: #1f3e35;
+                --selected-bg: #223f38;
+                --waiting: #ffd493;
+                --panel-shadow: rgba(0, 0, 0, 0.32);
+                --backdrop: rgba(0, 0, 0, 0.55);
+            }
+            :root[data-theme='绿色'] {
+                --accent: #197b58;
+                --tint: #e3f6ed;
+                --accent-ink: #146b4f;
+                --heading: #17513e;
+                --ink: #214e40;
+                --muted: #4b7064;
+                --line: #acdcca;
+                --panel-bg: rgba(241, 252, 247, 0.97);
+                --rail-bg: #f6fcf9;
+                --control-line: #bbddcf;
+                --button-line: #95cdb8;
+                --disabled-bg: #e8f1ec;
+                --disabled-ink: #628477;
+                --table-line: #cfe9de;
+                --panel-shadow: rgba(27, 93, 66, 0.18);
+                --backdrop: rgba(20, 62, 46, 0.34);
             }
             * {
                 box-sizing: border-box;
@@ -27,35 +141,70 @@
             }
             body {
                 display: flex;
+                align-items: center;
                 justify-content: center;
-                align-items: flex-start;
                 overflow: hidden;
+                font-size: 14px;
+                line-height: 1.55;
+            }
+            [hidden] {
+                display: none !important;
             }
             .page {
-                width: min(1120px, calc(100% - 36px));
-                max-height: calc(100vh - 56px);
-                margin: 28px auto;
+                --edge: clamp(12px, 2.1vh, 28px);
+                --pad: 25px;
+                --rail: 222px;
+                width: min(1150px, calc(100% - var(--edge) * 2));
+                height: min(880px, calc(100vh - var(--edge) * 2));
             }
+            /* 仅右侧表单滚动，导航、提示和操作栏始终留在可视区域。 */
             .panel {
-                max-height: inherit;
-                overflow: auto;
+                display: grid;
+                grid-template-columns: var(--rail) minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    'rail error'
+                    'rail notice'
+                    'rail content'
+                    'rail actions';
+                height: 100%;
+                overflow: hidden;
                 border: 1px solid var(--line);
-                border-radius: 20px;
-                background: rgba(244, 251, 255, 0.97);
-                box-shadow: 0 18px 48px rgba(55, 116, 157, 0.18);
+                border-radius: 15px;
+                background: var(--panel-bg);
+                box-shadow: 0 18px 48px var(--panel-shadow);
+            }
+            .rail {
+                grid-area: rail;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                overflow-y: auto;
+                border-right: 1px solid var(--line);
+                background: var(--rail-bg);
             }
             header {
-                padding: 22px 26px 14px;
+                padding: 23px 19px;
                 border-bottom: 1px solid var(--line);
             }
             h1 {
-                margin: 0 0 5px;
-                font-size: 23px;
-                color: #245575;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin: 0;
+                font-size: 18px;
+                color: var(--heading);
             }
-            .hint,
+            h1 svg,
+            .tab svg {
+                flex: none;
+                color: var(--accent);
+            }
             .small,
-            .help {
+            .help,
+            .rail-title,
+            .rail-status,
+            .footer-text {
                 font-size: 12px;
                 color: var(--muted);
                 line-height: 1.55;
@@ -65,27 +214,121 @@
             }
             .tabs {
                 display: flex;
-                gap: 3px;
-                flex-wrap: wrap;
-                padding: 10px 18px 0;
-                border-bottom: 1px solid var(--line);
+                flex-direction: column;
+                gap: 4px;
+                padding: 12px;
+            }
+            .rail-title {
+                padding: 13px 13px 5px;
+            }
+            .rail-title:first-child {
+                padding-top: 5px;
             }
             .tab {
-                padding: 9px 14px;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 10px;
                 border: 0;
-                border-bottom: 2px solid transparent;
+                border-left: 3px solid transparent;
+                border-radius: 7px;
                 background: transparent;
-                color: var(--muted);
+                color: var(--ink);
+                font: inherit;
                 cursor: pointer;
-                font-weight: 650;
+            }
+            .tab:hover,
+            .btn:not(.primary):hover {
+                background: var(--tint);
             }
             .tab.active {
-                color: var(--blue);
-                border-bottom-color: var(--blue);
-                background: var(--blue2);
+                border-color: var(--accent);
+                color: var(--accent-ink);
+                background: var(--tint);
+                font-weight: 650;
+            }
+            .theme-picker {
+                --radius: 30px;
+                display: grid;
+                grid-template: repeat(2, var(--radius)) / repeat(2, var(--radius));
+                place-content: center;
+                flex: none;
+                margin-top: auto;
+                padding-block: 8px 18px;
+            }
+            .theme-picker input {
+                appearance: none;
+                display: grid;
+                place-content: center;
+                width: 100%;
+                height: 100%;
+                min-height: 0;
+                margin: 0;
+                border: 0;
+                border-radius: 0;
+                cursor: pointer;
+            }
+            .theme-picker [value='浅蓝'] {
+                padding: 4px 0 0 4px;
+                border-top-left-radius: 100%;
+                background: #4c9bd1;
+            }
+            .theme-picker [value='粉红'] {
+                padding: 4px 4px 0 0;
+                border-top-right-radius: 100%;
+                background: #de5c93;
+            }
+            .theme-picker [value='深灰'] {
+                padding: 0 0 4px 4px;
+                border-bottom-left-radius: 100%;
+                background: #4f5662;
+            }
+            .theme-picker [value='绿色'] {
+                padding: 0 4px 4px 0;
+                border-bottom-right-radius: 100%;
+                background: #239b70;
+            }
+            .theme-picker input:hover {
+                filter: brightness(1.12);
+            }
+            .theme-picker input:checked::after {
+                content: '';
+                width: 4px;
+                height: 9px;
+                border: solid white;
+                border-width: 0 2px 2px 0;
+                transform: translateY(-1px) rotate(45deg);
+            }
+            .theme-picker input:focus-visible {
+                outline: 1px dashed white;
+                outline-offset: -3px;
+            }
+            .rail-status {
+                padding: 16px 22px 18px;
+                border-top: 1px solid var(--line);
+            }
+            .rail-status strong {
+                display: block;
+                font-size: 15px;
+                color: var(--heading);
+                margin-bottom: 2px;
             }
             main {
-                padding: 18px 24px;
+                grid-area: content;
+                min-height: 0;
+                overflow: auto;
+                overscroll-behavior: contain;
+                scroll-padding-block: 14px;
+                padding: 22px var(--pad);
+                background: linear-gradient(145deg, var(--surface), var(--tint));
+            }
+            .field,
+            .grid,
+            .summary,
+            .toolbar > *,
+            .route-layout > *,
+            .kv dd {
+                min-width: 0;
             }
             .section {
                 display: none;
@@ -114,53 +357,253 @@
                 width: 100%;
                 min-height: 36px;
                 padding: 7px 10px;
-                border: 1px solid #cfe5f1;
+                border: 1px solid var(--control-line);
                 border-radius: 8px;
-                background: #fff;
+                background: var(--surface);
                 color: var(--ink);
                 font: inherit;
+            }
+            :root[data-theme='深灰'] input::placeholder {
+                color: var(--disabled-ink);
             }
             textarea {
                 min-height: 64px;
                 resize: vertical;
             }
-            .check {
-                display: flex !important;
+            .keyword-input {
+                position: relative;
+                min-width: 0;
+            }
+            .keyword-options {
+                position: absolute;
+                z-index: 20;
+                inset: 100% 0 auto;
+                margin-top: 3px;
+                padding: 3px;
+                max-height: min(200px, 42vh);
+                overflow: auto;
+                border: 1px solid var(--suggestion-line);
+                border-radius: 9px;
+                background: var(--surface);
+                box-shadow: 0 8px 22px var(--menu-shadow);
+            }
+            .keyword-option {
+                display: flex;
                 align-items: center;
-                min-height: 38px;
-                padding: 7px 10px;
-                margin: 0 !important;
-                border: 1px solid #cfe5f1;
-                border-radius: 8px;
-                background: #fff;
-                color: var(--ink) !important;
-                font-size: 13px !important;
-                font-weight: 600 !important;
+                gap: 8px;
+                padding: 7px 9px;
+                border-radius: 6px;
+                font-size: 13px;
+                line-height: 20px;
+                color: var(--ink);
+                cursor: pointer;
+            }
+            .keyword-option:first-child, .keyword-option:hover {
+                background: var(--tint);
+            }
+            .keyword-option > span {
+                flex: 1;
+                overflow-wrap: anywhere;
+            }
+            .keyword-option strong {
+                color: var(--match);
+            }
+            .keyword-option small {
+                color: var(--hint);
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            .keyword-option kbd {
+                padding: 0 4px;
+                border: 1px solid var(--key-line);
+                border-radius: 4px;
+                background: var(--surface);
+                color: var(--key-ink);
+                font: 12px/17px 'Segoe UI', sans-serif;
+            }
+            .field .check {
+                display: flex;
+                align-items: center;
+                min-height: 24px;
             }
             .check input {
-                width: 20px;
-                height: 20px;
-                min-height: 20px;
+                flex: none;
+                width: 17px;
+                height: 17px;
+                min-height: 17px;
                 margin: 0 8px 0 0;
-                accent-color: var(--blue);
+                accent-color: var(--accent);
             }
             input:disabled,
             select:disabled,
             textarea:disabled {
-                background: #edf3f6;
-                color: #8aa0ad;
+                background: var(--disabled-bg);
+                color: var(--disabled-ink);
             }
-            .card {
-                padding: 14px;
-                margin-bottom: 12px;
-                border: 1px solid var(--line);
-                border-radius: 10px;
-                background: linear-gradient(145deg, #fff, var(--blue2));
+            .card + .card {
+                margin-top: 24px;
             }
             .card h3 {
-                margin: 0 0 10px;
+                margin: 0 0 14px;
+                font-size: 19px;
+                color: var(--accent-ink);
+            }
+            .row-settings h3 {
+                margin-bottom: 4px;
+            }
+            .row-settings .grid {
+                display: block;
+            }
+            .row-settings .field {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(245px, 40%);
+                grid-template-areas:
+                    'label control'
+                    'desc  control';
+                align-items: center;
+                column-gap: clamp(18px, 4vw, 52px);
+                padding: 15px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            .row-settings .field > label {
+                grid-area: label;
+                margin: 0;
                 font-size: 14px;
-                color: #3178aa;
+                color: var(--ink);
+            }
+            .row-settings .field > input,
+            .row-settings .field > select {
+                grid-area: control;
+            }
+            .row-settings .help {
+                grid-area: desc;
+                margin-top: 3px;
+            }
+            .row-settings .field > .check,
+            .row-settings .check + .help {
+                grid-column: 1 / -1;
+            }
+            .row-settings .check + .help {
+                margin-left: 25px;
+            }
+            .preview-line,
+            #blocked-routes {
+                margin-top: 20px;
+                padding: 14px 16px;
+                border: 1px solid var(--line);
+                border-radius: 9px;
+                background: var(--surface);
+                font-size: 13px;
+                overflow-wrap: anywhere;
+            }
+            .preview-line {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px 24px;
+                font-variant-numeric: tabular-nums;
+            }
+            .preview-line strong {
+                font-size: 14px;
+                color: var(--heading);
+            }
+            #go-data {
+                margin-left: auto;
+                border: 0;
+                padding: 2px 0;
+                background: transparent;
+                color: var(--accent-ink);
+                font: inherit;
+                cursor: pointer;
+            }
+            #go-data:hover {
+                text-decoration: underline;
+            }
+            #blocked-routes .toolbar {
+                align-items: center;
+            }
+            #blocked-routes .toolbar span {
+                flex: 1;
+            }
+            #normal-route-config > .card + .card h3 {
+                font-size: 16px;
+            }
+            #normal-route-config > .card:first-child .grid,
+            #group-tags {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .group-heading {
+                display: flex;
+                align-items: baseline;
+                flex-wrap: wrap;
+                gap: 2px 12px;
+            }
+            .group-heading .small {
+                font-weight: 400;
+            }
+            #tag-help {
+                display: inline-block;
+                position: relative;
+            }
+            #tag-help-button {
+                padding: 0;
+                border: 0;
+                background: transparent;
+                color: var(--accent-ink);
+                font: inherit;
+                font-weight: 650;
+                text-decoration: underline dotted;
+                text-underline-offset: 3px;
+                cursor: help;
+            }
+            #tag-help-list {
+                position: absolute;
+                z-index: 21;
+                left: 0;
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 5px;
+                width: min(296px, calc(100vw - 62px));
+                padding: 9px;
+                overflow: auto;
+                overscroll-behavior: contain;
+                background: var(--surface);
+                border: 1px solid var(--suggestion-line);
+                border-radius: 9px;
+                box-shadow: 0 8px 22px var(--menu-shadow);
+            }
+            #tag-help-list span {
+                padding: 3px 0;
+                border-radius: 5px;
+                background: var(--tint);
+                color: var(--ink);
+                text-align: center;
+            }
+            @media (max-height: 450px) {
+                #tag-help-list {
+                    width: min(440px, calc(100vw - 62px));
+                    grid-template-columns: repeat(auto-fit, minmax(63px, 1fr));
+                    padding: 4px;
+                    gap: 2px;
+                    line-height: 18px;
+                }
+                #tag-help-list span {
+                    padding-block: 1px;
+                }
+            }
+            #group-tags {
+                margin-top: 13px;
+            }
+            #route-search {
+                flex: 1 1 210px;
+            }
+            #route-filter {
+                width: 118px;
+            }
+            #group-summary {
+                margin-top: 10px;
+                overflow: auto;
+                font-variant-numeric: tabular-nums;
             }
             .toolbar {
                 display: flex;
@@ -169,11 +612,11 @@
                 flex-wrap: wrap;
             }
             .btn {
-                border: 1px solid #a9d5ef;
+                border: 1px solid var(--button-line);
                 border-radius: 7px;
                 padding: 6px 10px;
-                background: #fff;
-                color: #3178aa;
+                background: var(--surface);
+                color: var(--accent-ink);
                 cursor: pointer;
                 font: inherit;
             }
@@ -182,30 +625,37 @@
                 cursor: not-allowed;
             }
             .btn.primary {
-                color: #fff;
-                background: var(--blue);
+                color: var(--on-accent);
+                background: var(--accent);
             }
             .btn.danger {
                 color: var(--danger);
-                border-color: #ecc4ca;
+                border-color: var(--danger-line);
             }
             .warning {
                 padding: 10px;
-                border: 1px solid #e8c58b;
+                border: 1px solid var(--warning-line);
                 border-radius: 8px;
-                color: #9a641c;
-                background: #fff8e8;
+                color: var(--warning);
+                background: var(--warning-bg);
                 font-size: 12px;
                 margin-bottom: 12px;
             }
-            .error {
+            .error,
+            .notice {
                 display: none;
-                margin: 0 24px 12px;
+                margin: 8px var(--pad) 0;
+                max-height: min(18vh, 100px);
+                overflow: auto;
+                overflow-wrap: anywhere;
+            }
+            .error {
+                grid-area: error;
                 padding: 9px;
-                border: 1px solid #efc2c9;
+                border: 1px solid var(--error-line);
                 border-radius: 8px;
-                color: #b8324a;
-                background: #fff1f3;
+                color: var(--error-ink);
+                background: var(--error-bg);
                 white-space: pre-line;
                 font-size: 12px;
             }
@@ -213,13 +663,12 @@
                 display: block;
             }
             .notice {
-                display: none;
-                margin: 0 24px 12px;
+                grid-area: notice;
                 padding: 9px;
-                border: 1px solid #b5e0cb;
+                border: 1px solid var(--ok-line);
                 border-radius: 8px;
                 color: var(--ok);
-                background: #eefaf3;
+                background: var(--ok-bg);
                 white-space: pre-line;
                 font-size: 12px;
             }
@@ -232,15 +681,16 @@
                 gap: 10px;
             }
             .summary {
+                overflow-wrap: anywhere;
                 padding: 12px;
                 border: 1px solid var(--line);
                 border-radius: 9px;
-                background: #fff;
+                background: var(--surface);
             }
             .summary strong {
                 display: block;
                 font-size: 22px;
-                color: #3178aa;
+                color: var(--accent-ink);
             }
             .table {
                 width: 100%;
@@ -250,22 +700,23 @@
             .table th,
             .table td {
                 padding: 7px;
-                border-bottom: 1px solid #dcecf5;
+                border-bottom: 1px solid var(--table-line);
                 text-align: left;
                 vertical-align: top;
             }
             .route-layout {
                 display: grid;
-                grid-template-columns: 440px 1fr;
+                grid-template-columns: minmax(290px, 43%) minmax(0, 1fr);
+                margin-top: 9px;
                 gap: 14px;
             }
             .route-list,
             .route-detail {
-                max-height: 560px;
+                max-height: clamp(190px, 42vh, 525px);
                 overflow: auto;
                 border: 1px solid var(--line);
                 border-radius: 10px;
-                background: #fff;
+                background: var(--surface);
                 padding: 10px;
             }
             .route-tree details {
@@ -278,19 +729,23 @@
                 padding: 6px;
                 border-radius: 6px;
                 cursor: pointer;
-                color: #3178aa;
+                color: var(--accent-ink);
                 font-weight: 650;
             }
             .route-tree summary:hover {
-                background: var(--blue2);
+                background: var(--tint);
+            }
+            .route-row span:last-child {
+                text-align: right;
             }
             .route-row {
+                overflow-wrap: anywhere;
                 display: flex;
                 justify-content: space-between;
                 gap: 8px;
                 padding: 7px 8px;
                 margin: 2px 0;
-                border-bottom: 1px solid #e3f0f6;
+                border-bottom: 1px solid var(--row-line);
                 font-size: 12px;
                 cursor: pointer;
             }
@@ -298,20 +753,20 @@
                 border-bottom: 0;
             }
             .route-row.selected {
-                background: #effaf5;
+                background: var(--selected-bg);
             }
             .route-row.excluded {
-                color: #9aaab3;
+                color: var(--excluded);
             }
             .status-ok {
                 color: var(--ok);
             }
             .status-wait {
-                color: #b87318;
+                color: var(--waiting);
             }
             .kv {
                 display: grid;
-                grid-template-columns: 130px 1fr;
+                grid-template-columns: 76px minmax(0, 1fr);
                 gap: 6px 10px;
                 font-size: 12px;
             }
@@ -323,15 +778,25 @@
                 word-break: break-all;
             }
             footer {
+                grid-area: actions;
                 display: flex;
+                align-items: center;
                 justify-content: flex-end;
                 gap: 8px;
-                padding: 14px 24px 20px;
+                padding: 13px var(--pad);
                 border-top: 1px solid var(--line);
             }
-            footer button {
+            .footer-text {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                margin-right: auto;
+            }
+            footer .btn {
                 min-height: 38px;
-                padding: 7px 16px;
+                min-width: 120px;
+                padding: 7px 12px;
+                white-space: nowrap;
             }
             .autosave-overlay {
                 position: fixed;
@@ -341,24 +806,26 @@
                 align-items: center;
                 justify-content: center;
                 padding: 20px;
-                background: rgba(25, 64, 89, 0.34);
+                background: var(--backdrop);
                 backdrop-filter: blur(2px);
             }
             .autosave-overlay.show {
                 display: flex;
             }
             .autosave-dialog {
+                max-height: calc(100vh - 32px);
+                overflow: auto;
                 width: min(420px, calc(100vw - 40px));
                 padding: 22px;
                 border: 1px solid var(--line);
                 border-radius: 14px;
-                background: #f8fcff;
-                box-shadow: 0 18px 48px rgba(35, 86, 121, 0.28);
+                background: var(--rail-bg);
+                box-shadow: 0 18px 48px var(--dialog-shadow);
                 text-align: center;
             }
             .autosave-dialog h3 {
                 margin: 0 0 10px;
-                color: #3178aa;
+                color: var(--accent-ink);
             }
             .autosave-dialog p {
                 margin: 8px 0 16px;
@@ -374,17 +841,204 @@
                 gap: 10px;
                 margin-top: 16px;
             }
-            @media (max-width: 850px) {
-                .grid,
-                .route-layout {
-                    grid-template-columns: 1fr;
-                }
-                .summary-grid {
-                    grid-template-columns: 1fr 1fr;
-                }
+            @media (max-height: 690px) {
                 .page {
-                    width: calc(100% - 16px);
-                    margin: 8px auto;
+                    --edge: 8px;
+                }
+                header {
+                    padding-block: 16px;
+                }
+                .tabs {
+                    gap: 2px;
+                    padding-block: 9px;
+                }
+                .tab {
+                    padding-block: 8px;
+                }
+                .rail-status,
+                main,
+                footer {
+                    padding-block: 10px;
+                }
+                .row-settings .field {
+                    padding-block: 9px;
+                }
+                .preview-line {
+                    margin-top: 14px;
+                    padding: 12px 15px;
+                }
+            }
+            @media (max-width: 970px) {
+                .page {
+                    --rail: 175px;
+                    --pad: 15px;
+                    --edge: 8px;
+                }
+                header {
+                    padding-inline: 14px;
+                }
+                h1 {
+                    font-size: 16px;
+                    gap: 7px;
+                }
+                .tab {
+                    gap: 9px;
+                    padding-inline: 7px;
+                }
+                .row-settings .field {
+                    column-gap: 18px;
+                }
+                #normal-route-config > .card:first-child .grid,
+                #group-tags,
+                .summary-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+                .route-layout {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+                footer .btn {
+                    min-width: 104px;
+                }
+            }
+            @media (max-height: 570px) {
+                header {
+                    padding-block: 10px;
+                }
+                .tabs {
+                    padding-block: 5px;
+                }
+                .tab {
+                    padding-block: 5px;
+                }
+                .rail-title {
+                    padding-block: 8px 3px;
+                }
+                .theme-picker {
+                    --radius: 22px;
+                    padding-block: 4px;
+                }
+            }
+            /* 窄窗口或高缩放下，将六个入口移至顶部，主题色留在底栏左侧。 */
+            @media (max-width: 805px), (max-height: 455px) {
+                .panel {
+                    grid-template-columns: auto minmax(0, 1fr);
+                    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+                    grid-template-areas:
+                        'rail rail'
+                        'error error'
+                        'notice notice'
+                        'content content'
+                        'themes actions';
+                }
+                .rail {
+                    display: contents;
+                }
+                .theme-picker {
+                    --radius: 22px;
+                    grid-area: themes;
+                    margin: 0;
+                    padding: 0 0 0 var(--pad);
+                    border-top: 1px solid var(--line);
+                }
+                header,
+                .rail-title,
+                .rail-status,
+                .tab svg,
+                .footer-text {
+                    display: none;
+                }
+                .tabs {
+                    grid-area: rail;
+                    background: var(--rail-bg);
+                    border-bottom: 1px solid var(--line);
+                    display: grid;
+                    grid-template-columns: repeat(6, minmax(0, 1fr));
+                    padding: 6px;
+                    gap: 2px;
+                }
+                .tab {
+                    justify-content: center;
+                    padding: 7px 1px 5px;
+                    font-size: 12px;
+                    border-left: 0;
+                    border-bottom: 2px solid transparent;
+                    white-space: nowrap;
+                }
+                .card h3 {
+                    font-size: 17px;
+                }
+                .card + .card {
+                    margin-top: 13px;
+                }
+                main {
+                    padding-block: 10px;
+                }
+                footer {
+                    padding-block: 8px;
+                }
+            }
+            @media (max-width: 595px) {
+                .page {
+                    --edge: 4px;
+                    --pad: 12px;
+                }
+                .tabs {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+                .tab {
+                    padding-block: 5px 3px;
+                }
+                .grid,
+                #normal-route-config > .card:first-child .grid,
+                #group-tags {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+                .row-settings .field {
+                    grid-template-columns: minmax(0, 1fr);
+                    grid-template-areas: 'label' 'control' 'desc';
+                    padding-block: 10px;
+                    gap: 4px;
+                }
+                .row-settings .help {
+                    margin-top: 0;
+                }
+                .preview-line {
+                    gap: 7px 12px;
+                    padding: 10px;
+                }
+                .summary {
+                    padding: 8px;
+                }
+                .summary strong {
+                    font-size: 17px;
+                }
+                .table td,
+                .table th {
+                    padding: 5px 3px;
+                }
+                .kv {
+                    grid-template-columns: 62px minmax(0, 1fr);
+                }
+                .route-row {
+                    flex-wrap: wrap;
+                }
+                footer .btn {
+                    min-width: 0;
+                    flex: 1;
+                    padding-inline: 6px;
+                }
+                .autosave-dialog {
+                    padding: 15px;
+                }
+            }
+            @media (max-width: 360px) {
+                footer {
+                    padding-inline: 5px 8px;
+                    gap: 4px;
+                }
+                footer .btn {
+                    font-size: 12px;
+                    padding-inline: 2px;
                 }
             }
         </style>
@@ -392,22 +1046,70 @@
     <body>
         <div class="page">
             <div class="panel">
-                <header>
-                    <h1>锄地一条龙配置</h1>
-                    <div class="hint">
-                        配置当前 BetterGI
-                        配置组，并实时预览路线选择与分组结果。路线选择配置只有路径组一可以保存。
+                <aside class="rail">
+                    <header>
+                        <h1>
+                            <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9v4a5 5 0 0 0 5 5h4M10 6h4a4 4 0 0 1 4 4v1M12 3l-3 3 3 3"/>
+                            </svg>
+                            锄地一条龙
+                        </h1>
+                    </header>
+                    <nav class="tabs" aria-label="配置导航">
+                        <span class="rail-title">本组配置</span>
+                        <button class="tab active" data-tab="runtime" aria-current="page">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M14 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM16 4a4 4 0 0 1 0 7m2 4a5 5 0 0 1 4 5v1"/>
+                            </svg>
+                            执行与队伍
+                        </button>
+                        <button class="tab" data-tab="pickup">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+                            </svg>
+                            拾取与排序
+                        </button>
+                        <button class="tab" data-tab="blocked">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M12 2 3 6v5c0 6 4 9 9 11 5-2 9-5 9-11V6L12 2Zm-3 10h6"/>
+                            </svg>
+                            路线黑名单
+                        </button>
+                        <button class="tab" data-tab="assist">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2"/>
+                            </svg>
+                            辅助与时间
+                        </button>
+                        <span class="rail-title">路线与数据</span>
+                        <button class="tab" data-tab="route">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 9v4a5 5 0 0 0 5 5h4M10 6h4a4 4 0 0 1 4 4v1M12 3l-3 3 3 3"/>
+                            </svg>
+                            路线选择
+                        </button>
+                        <button class="tab" data-tab="data">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                                <path d="M4 3v17h17M9 15V9m5 6V5m5 10v-4"/>
+                            </svg>
+                            数据展示
+                        </button>
+                    </nav>
+                    <div class="theme-picker" role="radiogroup" aria-label="主题色">
+                        <input type="radio" name="htmlTheme" value="浅蓝" aria-label="浅蓝" />
+                        <input type="radio" name="htmlTheme" value="粉红" aria-label="粉红" />
+                        <input type="radio" name="htmlTheme" value="深灰" aria-label="深灰" />
+                        <input type="radio" name="htmlTheme" value="绿色" aria-label="绿色" />
                     </div>
-                </header>
-                <nav class="tabs">
-                    <button class="tab active" data-tab="runtime">本组运行配置</button>
-                    <button class="tab" data-tab="route">路线选择配置</button>
-                    <button class="tab" data-tab="data">数据展示</button>
-                </nav>
-                <div id="error" class="error"></div>
-                <div id="notice" class="notice"></div>
+                    <div class="rail-status">
+                        <strong id="now-group"></strong>
+                        <span id="now-mode"></span>
+                    </div>
+                </aside>
+                <div id="error" role="alert" class="error"></div>
+                <div id="notice" role="status" class="notice"></div>
                 <main>
-                    <section class="section active" data-section="runtime">
+                    <section class="section active row-settings" data-section="runtime">
                         <div class="card">
                             <h3>执行与队伍</h3>
                             <div class="grid">
@@ -427,14 +1129,14 @@
                                 </div>
                                 <div class="field">
                                     <label>本路径组使用配队</label>
-                                    <input data-field="partyName" />
+                                    <input data-field="partyName" placeholder="留空使用当前队伍" />
                                     <div class="help">
                                         填写 BetterGI 队伍名称；留空时使用当前配置组的队伍。
                                     </div>
                                 </div>
                                 <div class="field">
                                     <label>队伍校验角色</label>
-                                    <input data-field="validateTeamMembers" />
+                                    <input data-field="validateTeamMembers" placeholder="留空不校验" />
                                     <div class="help">
                                         切换队伍后检查这些角色是否都在队伍中，多个角色使用中文逗号分隔，留空则不校验。
                                     </div>
@@ -450,6 +1152,13 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="preview-line">
+                            <strong id="live-group"></strong>
+                            <span id="live-group-stats"></span>
+                            <button id="go-data">查看分组 →</button>
+                        </div>
+                    </section>
+                    <section class="section row-settings" data-section="pickup">
                         <div class="card">
                             <h3>拾取与路线运行</h3>
                             <div class="grid">
@@ -494,60 +1203,60 @@
                                         拾取列表上下滚动周期，滚动不完整时可适当调大。
                                     </div>
                                 </div>
-                                <div class="field full">
-                                    <div class="grid">
-                                        <div class="field" data-pickup-dep="related">
-                                            <label class="check">
-                                                <input
-                                                    type="checkbox"
-                                                    data-field="onlyRelatedItems"
-                                                />
-                                                只使用路线相关怪物材料识别
-                                            </label>
-                                            <div class="help">
-                                                仅“模板匹配拾取，拾取狗粮和怪物材料”生效，可提高识别性能。
-                                            </div>
+                                <div class="grid">
+                                    <div class="field" data-pickup-dep="related">
+                                        <label class="check">
+                                            <input
+                                                type="checkbox"
+                                                data-field="onlyRelatedItems"
+                                            />
+                                            只使用路线相关怪物材料识别
+                                        </label>
+                                        <div class="help">
+                                            仅“模板匹配拾取，拾取狗粮和怪物材料”生效，可提高识别性能。
                                         </div>
-                                        <div class="field" data-pickup-dep="template">
-                                            <label class="check">
-                                                <input
-                                                    type="checkbox"
-                                                    data-field="disableSecondCheck"
-                                                />
-                                                禁用拾取二次校验
-                                            </label>
-                                            <div class="help">
-                                                关闭识别到物品后的二次确认，可能增加误捡概率。
-                                            </div>
+                                    </div>
+                                    <div class="field" data-pickup-dep="template">
+                                        <label class="check">
+                                            <input
+                                                type="checkbox"
+                                                data-field="disableSecondCheck"
+                                            />
+                                            禁用拾取二次校验
+                                        </label>
+                                        <div class="help">
+                                            关闭识别到物品后的二次确认，可能增加误捡概率。
                                         </div>
-                                        <div class="field">
-                                            <label class="check">
-                                                <input
-                                                    type="checkbox"
-                                                    data-field="enableCoordCheck"
-                                                />
-                                                启用路线坐标校验
-                                            </label>
-                                            <div class="help">
-                                                路线结束时检查坐标，用于避免卡死或异常路线写入 CD。
-                                            </div>
+                                    </div>
+                                    <div class="field">
+                                        <label class="check">
+                                            <input
+                                                type="checkbox"
+                                                data-field="enableCoordCheck"
+                                            />
+                                            启用路线坐标校验
+                                        </label>
+                                        <div class="help">
+                                            路线结束时检查坐标，用于避免卡死或异常路线写入 CD。
                                         </div>
-                                        <div class="field">
-                                            <label class="check">
-                                                <input
-                                                    type="checkbox"
-                                                    data-field="logMonsterCount"
-                                                />
-                                                输出怪物数量日志
-                                            </label>
-                                            <div class="help">
-                                                输出路线中交互或拾取的精英、小怪数量，便于核对路线数据。
-                                            </div>
+                                    </div>
+                                    <div class="field">
+                                        <label class="check">
+                                            <input
+                                                type="checkbox"
+                                                data-field="logMonsterCount"
+                                            />
+                                            输出怪物数量日志
+                                        </label>
+                                        <div class="help">
+                                            输出路线中交互或拾取的精英、小怪数量，便于核对路线数据。
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </section>
+                    <section class="section row-settings" data-section="blocked">
                         <div class="card">
                             <h3>自动路线黑名单</h3>
                             <div class="field">
@@ -567,6 +1276,8 @@
                             </div>
                             <div id="blocked-routes"></div>
                         </div>
+                    </section>
+                    <section class="section row-settings" data-section="assist">
                         <div class="card">
                             <h3>辅助功能与时间限制</h3>
                             <div class="grid">
@@ -632,29 +1343,28 @@
                                         <label>账户名称</label>
                                         <input data-field="accountName" />
                                         <div class="help">
-                                            用于区分不同账户的路线记录；单账户通常保持“默认账户”。
+                                            用于区分不同账户的路线记录和路线分组配置；单账户通常保持“默认账户”。
                                         </div>
                                     </div>
                                     <div class="field">
                                         <label>总目标精英数量</label>
                                         <input data-field="targetEliteNum" />
                                         <div class="help">
-                                            所有选中路线的精英怪总目标，脚本会额外预留少量漏怪数量，不是单个路径组目标。
+                                            所有路径组共用的精英怪总目标。
                                         </div>
                                     </div>
                                     <div class="field">
                                         <label>总目标小怪数量</label>
                                         <input data-field="targetMonsterNum" />
                                         <div class="help">
-                                            所有选中路线的小怪总目标，脚本会额外预留少量漏怪数量，不是单个路径组目标。
+                                            所有路径组共用的小怪总目标。
                                         </div>
                                     </div>
                                     <div class="field">
                                         <label>摩拉/耗时权衡因数</label>
                                         <input data-field="efficiencyIndex" />
                                         <div class="help">
-                                            填写 0 或更大的数字；越大越愿意花费时间提高总收益，默认
-                                            0.25。
+                                            每多赚 1 摩拉，你愿意多花多少秒？填写 0 或更大的数，默认 0.25 秒。
                                         </div>
                                     </div>
                                     <div class="field">
@@ -681,22 +1391,25 @@
                                         <label>优先关键词</label>
                                         <textarea data-field="priorityTags"></textarea>
                                         <div class="help">
-                                            命中文件路径、路线描述或标签的路线会被优先保留，多个关键词使用中文逗号分隔。
+                                            匹配文件路径、怪物名或标签（含掉落物）。多个词用中文逗号分隔，按 Tab 补全首项或点击候选。
                                         </div>
                                     </div>
                                     <div class="field">
                                         <label>排除关键词</label>
                                         <textarea data-field="excludeTags"></textarea>
                                         <div class="help">
-                                            命中文件路径、路线描述或标签的路线会被排除，默认包含蕈兽、传奇、狭窄地形。
+                                            匹配文件路径、怪物名或标签（含掉落物）。排除优先于保留，多个词用中文逗号分隔。
                                         </div>
                                     </div>
                                 </div>
                             </div>
                             <div class="card">
-                                <h3>路径组标签（路径组一为未命中其他组的兜底组）</h3>
+                                <h3 class="group-heading">
+                                    路径组标签
+                                    <span class="small">按组二至组十的顺序归入首个匹配的组，未命中归组一。</span>
+                                </h3>
                                 <div class="help">
-                                    填写各组要选择的标签，多个标签使用中文逗号分隔；可用标签包括水免、次数盾、高危、传奇、蕈兽、小怪、沙暴、狭窄地形、环境伤害，也支持自定义标签。命中多个组时按路径组二到十的顺序分配。
+                                    <span id="tag-help"><button type="button" id="tag-help-button" aria-describedby="tag-help-list">内置标签</button><span id="tag-help-list" role="tooltip" hidden></span></span>、路线或怪物自带的标签、掉落物名需写全。文件夹名、文件名和路线描述（含怪物名）可填片段。多个词用中文逗号分隔。
                                 </div>
                                 <div class="grid" id="group-tags"></div>
                             </div>
@@ -758,6 +1471,12 @@
                     </section>
                 </main>
                 <footer>
+                    <span class="footer-text">
+                        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                            <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-6v-5m0-4h.01"/>
+                        </svg>
+                        <span id="route-access"></span>
+                    </span>
                     <button class="btn" id="cancel">取消本次运行</button>
                     <button class="btn primary" id="save">保存并继续</button>
                 </footer>
@@ -883,6 +1602,31 @@
                 updateMode();
                 updateRouteWriteState();
             }
+            function renderTagHelp() {
+                const help = $('tag-help');
+                const button = $('tag-help-button');
+                const list = $('tag-help-list');
+                const tags = model.keywords?.builtInTags || [];
+                button.disabled = !tags.length;
+                list.replaceChildren(...tags.map((tag) => {
+                    const item = document.createElement('span');
+                    item.textContent = tag;
+                    return item;
+                }));
+                function showTags() {
+                    if (!tags.length) return;
+                    const area = document.querySelector('main').getBoundingClientRect();
+                    const rect = help.getBoundingClientRect();
+                    const above = rect.top - area.top, below = area.bottom - rect.bottom;
+                    list.style.top = above > below ? 'auto' : '100%';
+                    list.style.bottom = above > below ? '100%' : 'auto';
+                    list.style.maxHeight = Math.floor(Math.max(above, below)) + 'px';
+                    list.hidden = false;
+                    activity();
+                }
+                help.onmouseenter = button.onfocus = button.onclick = showTags;
+                help.onmouseleave = button.onblur = () => { list.hidden = true; };
+            }
             function renderGroupTags() {
                 const box = $('group-tags');
                 box.innerHTML = Array.from({ length: 9 }, (_, i) => {
@@ -910,6 +1654,9 @@
             function updateRouteWriteState() {
                 const enabled = model.settings.groupIndex === '路径组一';
                 $('route-warning').hidden = enabled;
+                $('now-group').textContent = model.settings.groupIndex;
+                $('now-mode').textContent = model.settings.operationMode;
+                $('route-access').textContent = enabled ? '路径组一可修改共享选线配置' : '选线配置由路径组一统一设置';
                 document.querySelectorAll('[data-section="route"] [data-field]').forEach((el) => {
                     el.disabled = !enabled;
                 });
@@ -921,6 +1668,12 @@
             function renderData() {
                 preview = preview || model.preview || { total: {}, groups: [], routes: [] };
                 const t = preview.total || {};
+                const activeGroup = preview.groups?.find((g) => g.group === preview.currentGroup);
+                $('live-group').textContent = (activeGroup?.name || '当前路径组') + '预览';
+                $('live-group-stats').textContent = activeGroup
+                    ? [activeGroup.routeCount + ' 条路线', activeGroup.elites + ' 精英',
+                       activeGroup.monsters + ' 小怪', formatSeconds(activeGroup.estimatedTime)].join('　')
+                    : '暂无分组数据';
                 $('summary').innerHTML = [
                     ['选中路线', t.routeCount || 0],
                     ['精英怪', t.elites || 0],
@@ -1042,6 +1795,120 @@
                     )
                     .join('');
             }
+            function bindKeywordSuggestions() {
+                const library = model.keywords;
+                if (!library) return;
+                const words = new Map();
+                for (const [key, label] of Object.entries({
+                    tags: '标签', drops: '掉落物', monsters: '怪物', folders: '文件夹', files: '路线'
+                })) {
+                    for (const word of library[key] || []) {
+                        if (typeof word !== 'string' || !word.trim() || word.includes('，')) continue;
+                        if (!words.has(word)) words.set(word, { word, label, lower: word.toLowerCase() });
+                    }
+                }
+                const all = [...words.values()];
+                const names = (library.monsters || []).map((word) => words.get(word)).filter(Boolean);
+                const selector = '[data-field="priorityTags"], [data-field="excludeTags"], [data-field^="tagsForGroup"], [data-field="targetMonsters"]';
+                document.querySelectorAll(selector).forEach((input) => {
+                    const choices = input.dataset.field === 'targetMonsters' ? names : all;
+                    const wrap = document.createElement('div');
+                    const list = document.createElement('div');
+                    wrap.className = 'keyword-input';
+                    list.className = 'keyword-options';
+                    list.id = 'suggest-' + input.dataset.field;
+                    list.setAttribute('role', 'listbox');
+                    list.setAttribute('aria-label', '补全候选');
+                    input.autocomplete = 'off';
+                    input.setAttribute('aria-label', input.closest('.field').querySelector('label').textContent.trim());
+                    input.setAttribute('aria-controls', list.id);
+                    input.setAttribute('aria-autocomplete', 'list');
+                    input.before(wrap);
+                    wrap.append(input, list);
+                    let composing = false, filling = false;
+
+                    function close() {
+                        list.hidden = true;
+                        list.replaceChildren();
+                        input.removeAttribute('aria-activedescendant');
+                    }
+                    function segment() {
+                        const text = input.value;
+                        const caret = input.selectionStart;
+                        const start = text.slice(0, caret).lastIndexOf('，') + 1;
+                        const next = text.indexOf('，', caret);
+                        const end = next < 0 ? text.length : next;
+                        return { start, end, key: text.slice(start, end).trim().toLowerCase() };
+                    }
+                    function fill(word) {
+                        const { start, end } = segment();
+                        close();
+                        input.setRangeText(word, start, end, 'end');
+                        input.focus();
+                        filling = true;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        filling = false;
+                    }
+                    function update() {
+                        close();
+                        if (filling || composing || input.disabled || document.activeElement !== input) return;
+                        const { start, end, key } = segment();
+                        if (!key || input.selectionEnd > end) return;
+                        const other = input.value.slice(0, start) + input.value.slice(end);
+                        const used = new Set(other.split('，').map((word) => word.trim()));
+                        const matches = choices.filter((item) => item.lower.includes(key) && !used.has(item.word));
+                        // 先列前缀命中，再按补全长度排序。相同长度保留词库顺序。
+                        matches.sort((a, b) => Number(b.lower.startsWith(key)) - Number(a.lower.startsWith(key)) ||
+                            a.word.length - b.word.length);
+                        if (!matches.length || (matches.length === 1 && matches[0].word === input.value.slice(start, end))) return;
+                        matches.slice(0, 5).forEach(({ word, lower, label }, index) => {
+                            const row = document.createElement('div');
+                            row.className = 'keyword-option';
+                            row.id = list.id + '-' + index;
+                            row.setAttribute('role', 'option');
+                            row.setAttribute('aria-selected', String(index === 0));
+                            row.dataset.word = word;
+                            const title = document.createElement('span');
+                            const hit = document.createElement('strong');
+                            const source = document.createElement('small');
+                            const offset = lower.indexOf(key);
+                            hit.textContent = word.slice(offset, offset + key.length);
+                            title.append(word.slice(0, offset), hit, word.slice(offset + key.length));
+                            source.textContent = label;
+                            row.append(title, source);
+                            if (index === 0) {
+                                const keyHint = document.createElement('kbd');
+                                keyHint.textContent = 'Tab';
+                                row.append(keyHint);
+                                input.setAttribute('aria-activedescendant', row.id);
+                            }
+                            row.onmousedown = (event) => event.preventDefault();
+                            row.onclick = () => fill(word);
+                            list.append(row);
+                        });
+                        list.hidden = false;
+                        list.scrollTop = 0;
+                        list.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                    close();
+                    input.addEventListener('compositionstart', () => { composing = true; close(); });
+                    input.addEventListener('compositionend', () => { composing = false; update(); });
+                    input.addEventListener('input', (e) => { if (!e.isComposing) update(); });
+                    input.addEventListener('click', update);
+                    input.addEventListener('keyup', (e) => {
+                        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) update();
+                    });
+                    input.addEventListener('blur', close);
+                    input.addEventListener('keydown', (e) => {
+                        if (list.hidden || composing || e.isComposing) return;
+                        if (e.key === 'Escape') close();
+                        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                            e.preventDefault();
+                            fill(list.firstElementChild.dataset.word);
+                        }
+                    });
+                });
+            }
             function bindFields() {
                 document.querySelectorAll('[data-field]').forEach((el) => {
                     el.oninput = () => {
@@ -1087,19 +1954,45 @@
                     list.append(row);
                 }
             }
+            // 主题只影响显示，切换时保留表单和当前预览，随本次配置一起保存。
+            const themes = [...document.querySelectorAll('input[name="htmlTheme"]')];
+            function setTheme(value) {
+                const choice = themes.find((el) => el.value === value) || themes[0];
+                choice.checked = true;
+                document.documentElement.dataset.theme = choice.value;
+            }
+            themes.forEach((el) => {
+                el.onchange = () => {
+                    setTheme(el.value);
+                    activity();
+                };
+            });
             function render() {
+                setTheme(model.settings.htmlTheme);
                 renderFields();
+                document.querySelectorAll('[data-field]').forEach((el) => {
+                    const label = el.closest('.field').querySelector('label:not(.check)');
+                    if (!label) return;
+                    el.id ||= 'field-' + el.dataset.field;
+                    label.htmlFor = el.id;
+                });
                 bindFields();
+                renderTagHelp();
+                bindKeywordSuggestions();
                 renderData();
                 renderBlockedRoutes();
             }
             function setTab(name) {
-                document
-                    .querySelectorAll('.tab')
-                    .forEach((el) => el.classList.toggle('active', el.dataset.tab === name));
+                document.querySelectorAll('.tab').forEach((el) => {
+                    const active = el.dataset.tab === name;
+                    el.classList.toggle('active', active);
+                    if (active) el.setAttribute('aria-current', 'page');
+                    else el.removeAttribute('aria-current');
+                });
                 document
                     .querySelectorAll('.section')
                     .forEach((el) => el.classList.toggle('active', el.dataset.section === name));
+                document.querySelector('main').scrollTop = 0;
             }
             function clearTimers() {
                 if (idleTimer) {
@@ -1166,6 +2059,7 @@
                 autoSaving = !!auto;
                 if (auto) clearTimers();
                 const values = fieldValues();
+                values.htmlTheme = document.documentElement.dataset.theme;
                 try {
                     const result = await request('/save', {
                         settings: values,
@@ -1248,6 +2142,10 @@
                 renderRoutes();
                 activity();
             };
+            $('go-data').onclick = () => {
+                setTab('data');
+                activity();
+            };
             $('save').onclick = () => save(false);
             $('cancel').onclick = () => window.htmlMask.request('/cancel', {});
             $('keep-editing').onclick = () => {
@@ -1263,7 +2161,10 @@
                 if (e.target === $('confirm-overlay')) closeConfirm(false);
             };
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && confirmResolver) closeConfirm(false);
+                if (e.key === 'Escape') {
+                    $('tag-help-list').hidden = true;
+                    if (confirmResolver) closeConfirm(false);
+                }
             });
             window.htmlMask.onMessage = (message) => {
                 if (message.url !== '/init') return;

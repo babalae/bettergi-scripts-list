@@ -63,18 +63,9 @@
       "y": -1523.2216796875
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 5,
-      "move_mode": "dash",
-      "type": "orientation",
-      "x": 8546.9404296875,
-      "y": -1523.2216796875
-    },
-    {
       "action": "",
       "action_params": "",
-      "id": 6,
+      "id": 5,
       "move_mode": "walk",
       "type": "teleport",
       "x": 8452.52,
@@ -82,6 +73,15 @@
     },
     {
       "action": "fight",
+      "action_params": "",
+      "id": 6,
+      "move_mode": "dash",
+      "type": "path",
+      "x": 8445.68,
+      "y": -1518.630000000001
+    },
+    {
+      "action": "",
       "action_params": "",
       "id": 7,
       "move_mode": "dash",
@@ -95,22 +95,13 @@
       "id": 8,
       "move_mode": "dash",
       "type": "path",
-      "x": 8445.68,
-      "y": -1518.630000000001
-    },
-    {
-      "action": "",
-      "action_params": "",
-      "id": 9,
-      "move_mode": "dash",
-      "type": "path",
       "x": 8412.73828125,
       "y": -1495.326171875
     },
     {
       "action": "stop_flying",
       "action_params": "2700",
-      "id": 10,
+      "id": 9,
       "move_mode": "fly",
       "type": "path",
       "x": 8349.6904296875,
@@ -119,7 +110,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 11,
+      "id": 10,
       "move_mode": "dash",
       "type": "path",
       "x": 8335.3828125,
@@ -128,7 +119,7 @@
     {
       "action": "combat_script",
       "action_params": "attack(0.2);伊涅芙 e;芙宁娜 e;爱可菲 e;哥伦比娅 e;",
-      "id": 12,
+      "id": 11,
       "move_mode": "dash",
       "type": "path",
       "x": 8332.44,
@@ -137,7 +128,7 @@
     {
       "action": "",
       "action_params": "",
-      "id": 13,
+      "id": 12,
       "move_mode": "dash",
       "type": "path",
       "x": 8325.5234375,
@@ -146,18 +137,9 @@
     {
       "action": "fight",
       "action_params": "",
-      "id": 14,
+      "id": 13,
       "move_mode": "dash",
       "type": "path",
-      "x": 8305.68,
-      "y": -1494
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(1)",
-      "id": 15,
-      "move_mode": "dash",
-      "type": "orientation",
       "x": 8305.68,
       "y": -1494
     }
