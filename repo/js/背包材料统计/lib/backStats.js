@@ -1895,9 +1895,9 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
 
         // 探路复用：上一页第八列4行全是本分类时，本页必然仍在本段内，跳过探路直接整页扫
         // 例外：滑条已到底=最后一页滚不满，格位偏移会跳变，不能沿用旧 dy → 强制重新探路拿真实 Y
-        const skipProbe = !directFullScan && probeReuseAllTarget && hasStartedFullColumnScan && !sliderAtBottom;
+        const skipProbe = !directFullScan && probeReuseAllTarget && hasStartedFullColumnScan;
         if (!directFullScan && probeReuseAllTarget && hasStartedFullColumnScan && sliderAtBottom) {
-            log.info(`滑条已到底：最后一页滚不满，取消跳过探路，重新探第八列取真实 Y`);
+            log.info(`滑条已到底：最后一页滚不满，跳过探路并整页逐列重扫（不粗筛）`);
         }
         if (directFullScan) {
             foundPriorityMaterial = true;
@@ -2037,7 +2037,7 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
         if (targetSegment && eighthHits.length > 0) {
             scanRows = computeScanRows(eighthHits, targetSegment, scroll, startY, columnHeight);
         }
-        if (!scanRows && forcedScanRange) scanRows = forcedScanRange;
+        if (!scanRows && forcedScanRange && scroll === 0) scanRows = forcedScanRange;
 
         if (scanRows && scanRows.yEnd <= scanRows.yStart) {
             // 区间为空，本页无需扫描
@@ -2054,17 +2054,18 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
             if (debugLog) log.info(`开始整页扫描`);
             hasStartedFullColumnScan = true; // 标记已经开始全列扫描（后续所有翻页都执行终止检测）
             // 跳过探路的页：沿用上一页的格位锚点，让行带扫描仍能定位行
-            const synthAnchor = (skipProbe || forcedScanRange) && _lastCellAnchor
+            const synthAnchor = (skipProbe || (forcedScanRange && scroll === 0)) && _lastCellAnchor
                 ? [0, 1, 2, 3].map(r => ({ name: "__prevCol8", y: startY + r * CELL_PITCH + _lastCellAnchor.dy, row: r,
                     result: { x: Math.round(startX + (maxColumns - 1) * OffsetWidth) + _lastCellAnchor.dx, y: startY + r * CELL_PITCH + _lastCellAnchor.dy } }))
                 : eighthHits;
             let ocrRegions = [];
-            const bottomPartial = skipProbe && sliderAtBottom; // 最后一页滚不满，不能沿用上一页 dy，直接整页逐列重扫（不粗筛）
+            const bottomPartial = sliderAtBottom; // 滑条到底=最后一页滚不满，格位可能整体错位，直接整页逐列重扫（不粗筛）
+            const skipNoAnchorPrescreen = !!(mode && mode.onlyPathing && scanCats.length > 1 && (!synthAnchor || synthAnchor.length === 0));
             if (!bottomPartial) {
-                ocrRegions = await performFullColumnScan(ra, materialCategories, materialImages, recognizedMaterials, startX, startY, columnWidth, columnHeight, maxColumns, OffsetWidth, tolerance, unmatchedReasons, scanYStart, scanYEnd, synthAnchor, !skipProbe, targetSegment, false, reportNameSet, orderFloor);
+                ocrRegions = await performFullColumnScan(ra, materialCategories, materialImages, recognizedMaterials, startX, startY, columnWidth, columnHeight, maxColumns, OffsetWidth, tolerance, unmatchedReasons, scanYStart, scanYEnd, synthAnchor, !skipProbe, targetSegment, skipNoAnchorPrescreen, reportNameSet, orderFloor);
             }
             // 跳探路的页沿用上一页 dy，段尾那种只滚零头的页会整体错开 80~100px；滑条已到底 or 命中明显偏少 → 整页逐列重扫兜住（不粗筛）
-            if (bottomPartial || (skipProbe && ocrRegions.length < 20)) {
+            if (bottomPartial || (!(mode && mode.onlyPathing) && skipProbe && ocrRegions.length < 20)) {
                 if (bottomPartial) log.info(`滑条已到底（最后一页滚不满），跳过沿用 dy 的行带扫描，直接整页逐列重扫（不粗筛）`);
                 else log.info(`跳过探路的页只命中 ${ocrRegions.length} 个（疑似段尾整页偏移），整页逐列重扫一次`);
                 const extra = await performFullColumnScan(ra, materialCategories, materialImages, recognizedMaterials, startX, startY, columnWidth, columnHeight, maxColumns, OffsetWidth, tolerance, unmatchedReasons, null, null, [], false, targetSegment, true, reportNameSet, orderFloor); // 段尾页整页下移，格位偏移可能远超粗筛±9px → 本次跳过颜色粗筛避免整页被误剪
@@ -2117,7 +2118,7 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
             probeReuseAllTarget = rows8.size >= CELL_SCAN_ROWS || (ocrRegions.length >= 20 && !!_lastCellAnchor); // 满整页且锚点已知：下一页滚距固定，可省掉主探路（行带分支会用锚点对齐后再按总序探第8列收窄）
 
             // 跳探路的页本身就是段尾（命中明显少于整页）→ 扫完就结束，不再空等 5 秒超时
-            if (skipProbe && ocrRegions.length < 20) {
+            if (skipProbe && ocrRegions.length < 20 && !(mode && mode.onlyPathing)) {
                 log.info(`跳过探路的页即段尾（${ocrRegions.length} 个），扫完结束扫描`);
                 probeReuseAllTarget = false;
                 shouldEndScan = true;
