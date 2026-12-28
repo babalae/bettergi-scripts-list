@@ -35,6 +35,7 @@ let blacklist = [];
 let blacklistSet = new Set();
 let blacklistWritable = false;
 let unloadedRouteRecords = [];
+const lastFileErrors = {};
 const routeFailures = new Map();
 let state;
 let pathings;
@@ -606,12 +607,24 @@ async function readRouteRecords(account) {
     return records;
 }
 
+// 同一账户的同一操作连续失败时只报告一次，成功后清除对应的错误。
+function shouldLogFileError(operation, account, message) {
+    const last = lastFileErrors[operation];
+    if (last && last.account === account && last.message === message) return false;
+    lastFileErrors[operation] = { account, message };
+    return true;
+}
+
 async function readHtmlRouteRecords(account) {
     try {
-        return await readRouteRecords(account);
+        const records = await readRouteRecords(account);
+        lastFileErrors.previewRecords = null;
+        return records;
     } catch (error) {
         // 预览允许继续打开面板，写回前必须重新读取，避免用空预览覆盖原记录。
-        log.warn(`${error.message}，预览暂不显示历史`);
+        if (shouldLogFileError("previewRecords", account, error.message)) {
+            log.warn(`${error.message}，预览暂不显示历史`);
+        }
         return [];
     }
 }
@@ -738,8 +751,11 @@ async function collectHoeingHtmlInformation(account, preview) {
     try {
         const value = await readAccountArray(`blacklists/${account}.json`);
         blacklistValues = value.map(item => String(item)).filter(Boolean);
+        lastFileErrors.previewBlacklist = null;
     } catch (error) {
-        log.warn(`${error.message}，预览暂不显示黑名单`);
+        if (shouldLogFileError("previewBlacklist", account, error.message)) {
+            log.warn(`${error.message}，预览暂不显示黑名单`);
+        }
     }
     const currentNames = new Set((preview?.routes || []).map(route => route.fileName));
     const staleRecords = records.filter(record => !currentNames.has(String(record.fileName || ""))).length;
@@ -1786,20 +1802,17 @@ async function runPath(fullPath, map_name, pm, pe) {
         }
         furinaDetectedMap = "";
     }
-    if (settings.eatBuff) {
-        if (new Date() - lastBuffTime > BUFF_COOLDOWN_MS) {
-            // 1. 数据预处理：分割、去空、去重
-            let res = settings.eatBuff
-                .split('，')
-                .map(item => item.trim())
-                .filter(item => item.length > 0)
-                .filter((item, index, arr) => arr.indexOf(item) === index);
+    const eatBuff = settings.eatBuff;
+    if (typeof eatBuff === "string" && eatBuff && new Date() - lastBuffTime > BUFF_COOLDOWN_MS) {
+        // 1. 数据预处理：分割、去空、去重
+        let res = eatBuff
+            .split('，')
+            .map(item => item.trim())
+            .filter(item => item.length > 0)
+            .filter((item, index, arr) => arr.indexOf(item) === index);
 
-            // 无有效数据时提前返回
-            if (res.length === 0) {
-                log.error("无有效的食物配置");
-                return;
-            }
+        // 未配置有效料理时跳过背包操作，继续执行当前路线。
+        if (res.length > 0) {
             // 2. 优化排序：currentFood 置顶以减少筛选操作
             if (currentFood && res.includes(currentFood)) {
                 res = [currentFood, ...res.filter(item => item !== currentFood)];
@@ -1832,7 +1845,6 @@ async function runPath(fullPath, map_name, pm, pe) {
             await genshin.returnMainUi();
             lastBuffTime = new Date();
         }
-
     }
     /* ===== 1. 取得当前路线对象 ===== */
     let currentPathing = null;
@@ -1957,7 +1969,7 @@ async function runPath(fullPath, map_name, pm, pe) {
         } catch (e) {
             doLogMonsterCount = false;
         }
-        if (settings.logMonsterCount && doLogMonsterCount) {
+        if (settings.logMonsterCount && doLogMonsterCount && returned) {
             const m = Math.floor(pm);
             const e = Math.floor(pe);
             const lines = [];
@@ -2763,17 +2775,22 @@ async function processPathingsByGroup(pathings, accountName) {
 
             // 调用 runPath 函数处理路径
             const attempt = await runPath(pathing.fullPath, pathing.map_name, pathing.m, pathing.e);
-            const pathRes = attempt?.result;
-            // 旧版宿主正常完成也会返回 undefined，只有实际调用返回后才采纳后续校验结论。
-            const hasHostResult = typeof pathRes?.success === "boolean";
-            const skippedByHost = hasHostResult && !pathRes.success &&
-                /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
-            const trackOutcome = attempt?.returned && (pathRes == null || hasHostResult) && !skippedByHost;
             try {
                 await sleep(1);
             } catch (error) {
                 break;
             }
+            // 旧版宿主正常执行也可能返回 undefined，必须先确认地图追踪调用已正常返回。
+            if (!attempt?.returned) {
+                log.error(`路线 ${pathing.fileName} 的地图追踪未正常返回，不记录运行数据`);
+                remainingEstimatedTime -= pathing.t;
+                continue;
+            }
+            const pathRes = attempt.result;
+            const hasHostResult = typeof pathRes?.success === "boolean";
+            const skippedByHost = hasHostResult && !pathRes.success &&
+                /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
+            const trackOutcome = (pathRes == null || hasHostResult) && !skippedByHost;
             const pathTime = new Date() - now;
             remainingEstimatedTime -= pathing.t;
             const actualUsedTime = (new Date() - groupStartTime) / 1000;
@@ -2925,8 +2942,11 @@ async function updateRecords(pathings, accountName) {
         }));
         cdTimeData.push(...unloadedRouteRecords);
         await writeTextChecked(filePath, JSON.stringify(cdTimeData, null, 2));
+        lastFileErrors.saveRecords = null;
     } catch (error) {
-        log.error(`更新运行记录失败，断点续跑可能受影响：${error.message}`);
+        if (shouldLogFileError("saveRecords", accountName, error.message)) {
+            log.error(`更新运行记录失败，断点续跑可能受影响：${error.message}`);
+        }
     }
 }
 
@@ -2948,8 +2968,11 @@ async function saveBlacklist() {
     if (!blacklistWritable) return;
     try {
         await writeTextChecked(`blacklists/${accountName}.json`, JSON.stringify(blacklist, null, 2));
+        lastFileErrors.saveBlacklist = null;
     } catch (error) {
-        log.error(`保存物品黑名单失败，新增项暂时仅在内存中生效：${error.message}`);
+        if (shouldLogFileError("saveBlacklist", accountName, error.message)) {
+            log.error(`保存物品黑名单失败，新增项暂时仅在内存中生效：${error.message}`);
+        }
     }
 }
 
