@@ -35,6 +35,7 @@ let blacklist = [];
 let blacklistSet = new Set();
 let blacklistWritable = false;
 let unloadedRouteRecords = [];
+const lastFileErrors = {};
 const routeFailures = new Map();
 let state;
 let pathings;
@@ -606,12 +607,24 @@ async function readRouteRecords(account) {
     return records;
 }
 
+// 同一账户的同一操作连续失败时只报告一次，成功后清除对应的错误。
+function shouldLogFileError(operation, account, message) {
+    const last = lastFileErrors[operation];
+    if (last && last.account === account && last.message === message) return false;
+    lastFileErrors[operation] = { account, message };
+    return true;
+}
+
 async function readHtmlRouteRecords(account) {
     try {
-        return await readRouteRecords(account);
+        const records = await readRouteRecords(account);
+        lastFileErrors.previewRecords = null;
+        return records;
     } catch (error) {
         // 预览允许继续打开面板，写回前必须重新读取，避免用空预览覆盖原记录。
-        log.warn(`${error.message}，预览暂不显示历史`);
+        if (shouldLogFileError("previewRecords", account, error.message)) {
+            log.warn(`${error.message}，预览暂不显示历史`);
+        }
         return [];
     }
 }
@@ -738,8 +751,11 @@ async function collectHoeingHtmlInformation(account, preview) {
     try {
         const value = await readAccountArray(`blacklists/${account}.json`);
         blacklistValues = value.map(item => String(item)).filter(Boolean);
+        lastFileErrors.previewBlacklist = null;
     } catch (error) {
-        log.warn(`${error.message}，预览暂不显示黑名单`);
+        if (shouldLogFileError("previewBlacklist", account, error.message)) {
+            log.warn(`${error.message}，预览暂不显示黑名单`);
+        }
     }
     const currentNames = new Set((preview?.routes || []).map(route => route.fileName));
     const staleRecords = records.filter(record => !currentNames.has(String(record.fileName || ""))).length;
@@ -2925,8 +2941,11 @@ async function updateRecords(pathings, accountName) {
         }));
         cdTimeData.push(...unloadedRouteRecords);
         await writeTextChecked(filePath, JSON.stringify(cdTimeData, null, 2));
+        lastFileErrors.saveRecords = null;
     } catch (error) {
-        log.error(`更新运行记录失败，断点续跑可能受影响：${error.message}`);
+        if (shouldLogFileError("saveRecords", accountName, error.message)) {
+            log.error(`更新运行记录失败，断点续跑可能受影响：${error.message}`);
+        }
     }
 }
 
@@ -2948,8 +2967,11 @@ async function saveBlacklist() {
     if (!blacklistWritable) return;
     try {
         await writeTextChecked(`blacklists/${accountName}.json`, JSON.stringify(blacklist, null, 2));
+        lastFileErrors.saveBlacklist = null;
     } catch (error) {
-        log.error(`保存物品黑名单失败，新增项暂时仅在内存中生效：${error.message}`);
+        if (shouldLogFileError("saveBlacklist", accountName, error.message)) {
+            log.error(`保存物品黑名单失败，新增项暂时仅在内存中生效：${error.message}`);
+        }
     }
 }
 
