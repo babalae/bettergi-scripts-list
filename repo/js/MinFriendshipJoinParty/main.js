@@ -296,6 +296,7 @@ async function visitCharacters(includeMax, visit) {
     let scrolled = 0;
     let index = 0;
     let visitedTop = 0;
+    let atEnd = false;
     let stop = false;
     while (!stop) {
         const { region, cards } = readPage();
@@ -313,7 +314,7 @@ async function visitCharacters(includeMax, visit) {
         } finally {
             region.dispose();
         }
-        if (stop || cards.length === 0) { break; }
+        if (stop || atEnd || cards.length === 0) { break; }
 
         // 往下翻三行，用这一页最后一行的头像确认翻了多少，避免重复或漏掉
         const lastTop = cards[cards.length - 1].top;
@@ -332,7 +333,8 @@ async function visitCharacters(includeMax, visit) {
         after.dispose();
         row.dispose();
         if (newTop === null) { throw new Error("角色列表翻页后位置不对"); }
-        if (lastTop - newTop < 20) { break; } // 已经到底
+        // 几乎没动就是到底了。最后这一点可能刚好让最后一排露全，再看一遍这一页才结束
+        atEnd = lastTop - newTop < 20;
         visitedTop = newTop;
     }
     if (scrolled) { await scrollList(scrolled + 5); }
