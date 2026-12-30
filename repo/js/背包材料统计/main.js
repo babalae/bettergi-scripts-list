@@ -1461,6 +1461,12 @@ ${Object.entries(totalDifferences).map(([name, diff]) => `  ${name}: +${diff}个
     log.info(`${CONSTANTS.LOG_MODULES.MAIN}[翻页标定] 未设置拖动距离且无标定记录，自动执行一次`);
     try { await runBagFlipCalib(); refreshTotalPageDistance(); }
     catch (e) { log.error('【翻页标定】自动标定失败: ' + e.message); }
+    if (needFlipCalib()) {
+      log.error('【翻页标定】未获得有效翻页标定，终止本次扫描，避免输出错误数量');
+      state.completed = true;
+      state.cancelRequested = true;
+      return;
+    }
   }
 
   // await initPathEngine();
