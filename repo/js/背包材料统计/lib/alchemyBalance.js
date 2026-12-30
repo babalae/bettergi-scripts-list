@@ -130,9 +130,6 @@ async function balanceMonsterMaterialsByAlchemy(flatCounts) {
 
     const plan = computeAlchemyPlan(flatCounts);
 
-    // 先做数量投影：合成前把三级材料流通后的预测数量写回，供后续低数量/超量判定使用
-    applyAlchemyProjection(flatCounts, plan);
-
     // 收集需要实际执行的操作（只包含确实要合成的）
     const craftItems = plan.filter(item => item.ops.length > 0);
     if (craftItems.length === 0) {
@@ -146,16 +143,35 @@ async function balanceMonsterMaterialsByAlchemy(flatCounts) {
     const entered = await enterAlchemyBench();
     if (!entered) return;
 
+    const idxByName = {};
+    flatCounts.forEach((it, i) => { if (idxByName[it.name] === undefined) idxByName[it.name] = i; });
+    const addCount = (name, delta) => {
+        if (idxByName[name] === undefined) return;
+        const n = Number(flatCounts[idxByName[name]].count);
+        if (Number.isFinite(n)) flatCounts[idxByName[name]].count = n + delta;
+    };
+    let failedAny = false;
     for (const item of craftItems) {
         for (const op of item.ops) {
             if (debugLog) log.info(`[合成台平衡] 合成 ${op.material} x ${op.count}`);
             try {
                 await genshin.craftMaterial(op.material, op.count, ALCHEMY_CATEGORY);
+                // 只回写已确认成功的合成：低级→中级 或 中级→高级
+                if (op.material === item.med) {
+                    addCount(item.low, -op.count * 3);
+                    addCount(item.med, op.count);
+                } else if (op.material === item.high) {
+                    addCount(item.med, -op.count * 3);
+                    addCount(item.high, op.count);
+                }
             } catch (e) {
+                failedAny = true;
                 log.error(`[合成台平衡] ${op.material} 合成失败：${e.message}`);
+                break;
             }
         }
     }
+    if (failedAny) log.warn("[合成台平衡] 部分合成失败，数量只保留已成功操作的结果");
     await genshin.returnMainUi();
     log.info("[合成台平衡] 完成");
 }

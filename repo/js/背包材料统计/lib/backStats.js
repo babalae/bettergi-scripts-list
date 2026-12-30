@@ -405,7 +405,11 @@ async function recognizeNumberByTemplate(ra, ocrRegion) {
 // 优化后的滑动页面函数：整格走滚轮（verticalScroll 一格一格发），不足一格的零头用 1px 步进拖动补
 // totalDistance 仍按像素传，且按原值生效：702 / 703 / 704 都会真的差 1px
 async function scrollPage(totalDistance, stepDistance = 10, delayMs = 5, waitAfterMs = 500, fast = false) {
-    if (!(scrollTickPx > 0)) { log.error('【翻页】还没有“每格滚轮位移”实测值，请先跑一次【翻页标定】'); return; }
+    if (!(scrollTickPx > 0)) {
+        const msg = '【翻页】缺少每格滚轮位移实测值，请先完成【翻页标定】';
+        log.error(msg);
+        throw new Error(msg);
+    }
     const dist = Math.abs(totalDistance);
     const direction = totalDistance > 0 ? 1 : -1; // 正=下滑，负=上滑
     const ticks = Math.floor(dist / scrollTickPx);   // 整格部分
@@ -563,6 +567,7 @@ async function runBagFlipCalib() {
     const COL_X = 117, COL_Y = 121, COL_W = 123, COL_BOTTOM = 950; // 列1几何(同 scanMaterials)
     let TOL = 6;          // 命中容差(px)，测出 px/格 后放宽到半格（滚轮只能整格走）
     const MAX_TRIES = 3;  // 探针 1 次 + 精修后验 1~2 次，测完就走
+    const prevScrollTickPx = scrollTickPx;
 
     log.info('【翻页标定】开始：进入背包→养成道具页…');
     await genshin.returnMainUi();
@@ -624,10 +629,11 @@ async function runBagFlipCalib() {
     // ② 先按 gap ÷ 实测 px/格 算整格数滚一次，再用这一整页的实际位移反推 px/格 精修（比 10 格探针更贴真实翻页）
     let pxTick = measuredPxPerTick;                       // 用于换算的 px/格，精修后就地更新
     let steps = Math.max(1, Math.round(gap / pxTick));
-    let bestSteps = steps, bestDelta = null;
+    let bestSteps = null, bestDelta = null;
     const attempts = [];
 
     for (let i = 0; i < MAX_TRIES; i++) {
+        const triedSteps = steps;
         const D = steps * pxTick;  // 距离始终是整格，几何换算和真实位移一致
         await resetMaterialSlider();
         await scrollPage(-D, 10, 5);
@@ -645,8 +651,11 @@ async function runBagFlipCalib() {
         attempts.push({ try: i + 1, steps, D, pxTick, outcome, delta });
         log.info(`【翻页标定】第${i + 1}次 ${steps} 格(${D}px, ${pxTick.toFixed(2)}px/格) → ${outcome}${delta === null ? '' : ` (Δ=${delta})`}`);
 
-        bestSteps = steps; bestDelta = delta;   // 记“已实测过的格数”，没验过的校正值不落盘
-        if (outcome === 'hit') break;
+        if (outcome === 'hit') {
+            bestSteps = steps;
+            bestDelta = delta;
+            break;
+        }
 
         // 用这整整一页的真实位移（gap-Δ）反推 px/格，把丢格/加速的误差一起吸收掉
         if (delta !== null && steps > 0) {
@@ -654,10 +663,17 @@ async function runBagFlipCalib() {
             if (shift > 0) pxTick = shift / steps;
             scrollTickPx = pxTick;       // 换算用的 px/格 同步更新，保证下一轮 ticks 恰好等于 steps
             steps = Math.max(1, Math.round(gap / pxTick));
-            if (steps === bestSteps) steps = Math.max(1, steps + (outcome === 'under' ? 1 : -1)); // 至少动一格
+            if (steps === triedSteps) steps = Math.max(1, steps + (outcome === 'under' ? 1 : -1)); // 至少动一格
         } else {
             steps = Math.max(1, steps - 1);   // m5 顶出可视区＝过冲，退一格
         }
+    }
+
+    if (bestSteps === null) {
+        scrollTickPx = prevScrollTickPx;
+        log.error('【翻页标定】未得到有效落位，不写 user/pageFlip.json，保留原标定');
+        await resetMaterialSlider();
+        return false;
     }
 
     const pageTicks = Math.max(1, bestSteps);
@@ -680,8 +696,12 @@ async function runBagFlipCalib() {
 
 // 回退翻页函数（用于后续优先级材料扫描）：同上，整格滚轮 + 零头拖动，方向相反
 async function scrollBackPage(totalDistance, stepDistance = 10, delayMs = 5) {
-    if (!(scrollTickPx > 0)) { log.error('【翻页】还没有“每格滚轮位移”实测值，请先跑一次【翻页标定】'); return; }
     const backHoldY = holdY; // 回退翻页的Y值（与翻页同点，避开图标区）
+    if (!(scrollTickPx > 0)) {
+        const msg = '【翻页】缺少每格滚轮位移实测值，请先完成【翻页标定】';
+        log.error(msg);
+        throw new Error(msg);
+    }
     const dist = Math.abs(totalDistance);
     const direction = totalDistance > 0 ? 1 : -1; // 正=下滑，负=上滑
     const ticks = Math.floor(dist / scrollTickPx);   // 整格部分
@@ -853,6 +873,10 @@ function _digitsToValue(all) {
     }
     if (!kept.length) return null;
     kept.sort(function (a, b) { return a.x - b.x; });
+    for (let i = 1; i < kept.length; i++) {
+        const gap = kept[i].x - (kept[i - 1].x + kept[i - 1].w);
+        if (gap > 4) return null; // 相邻数字间明显空档＝有数字模板未命中，视为不完整回退 OCR
+    }
     let text = "";
     for (let i = 0; i < kept.length; i++) text += String(kept[i].d);
     const v = parseInt(text, 10);
@@ -1902,7 +1926,7 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
         if (directFullScan) {
             foundPriorityMaterial = true;
         } else if (skipProbe) {
-            log.info(`上一页第八列4行全是本分类，跳过探路直接整页扫描`);
+            if (debugLog) log.info(`上一页第八列4行全是本分类，跳过探路直接整页扫描`);
             foundPriorityMaterial = true;
         } else if (scroll === 0 && skipLowerCheck) {
             // 同大类前位分类已扫完、回翻一页回到它最后一页：沿用那页的记录，直接定位没被前位材料占用的行 = 本分类目标行
@@ -2066,8 +2090,8 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
             }
             // 跳探路的页沿用上一页 dy，段尾那种只滚零头的页会整体错开 80~100px；滑条已到底 or 命中明显偏少 → 整页逐列重扫兜住（不粗筛）
             if (bottomPartial || (!(mode && mode.onlyPathing) && skipProbe && ocrRegions.length < 20)) {
-                if (bottomPartial) log.info(`滑条已到底（最后一页滚不满），跳过沿用 dy 的行带扫描，直接整页逐列重扫（不粗筛）`);
-                else log.info(`跳过探路的页只命中 ${ocrRegions.length} 个（疑似段尾整页偏移），整页逐列重扫一次`);
+                if (bottomPartial) { if (debugLog) log.info(`滑条已到底（最后一页滚不满），跳过沿用 dy 的行带扫描，直接整页逐列重扫（不粗筛）`); }
+                else if (debugLog) log.info(`跳过探路的页只命中 ${ocrRegions.length} 个（疑似段尾整页偏移），整页逐列重扫一次`);
                 const extra = await performFullColumnScan(ra, materialCategories, materialImages, recognizedMaterials, startX, startY, columnWidth, columnHeight, maxColumns, OffsetWidth, tolerance, unmatchedReasons, null, null, [], false, targetSegment, true, reportNameSet, orderFloor); // 段尾页整页下移，格位偏移可能远超粗筛±9px → 本次跳过颜色粗筛避免整页被误剪
                 ocrRegions = ocrRegions.concat(extra);
                 if (extra.length > 0) atListEnd = true; // 行带错位+逐列能补到 → 这页滚不满，清单已到底
@@ -2116,14 +2140,6 @@ async function scanMaterials(materialsCategory, materialCategoryMap, isPostPrior
                 rows8.add(rowFromY(it.region.y + tolerance - 97, startY));
             }
             probeReuseAllTarget = rows8.size >= CELL_SCAN_ROWS || (ocrRegions.length >= 20 && !!_lastCellAnchor); // 满整页且锚点已知：下一页滚距固定，可省掉主探路（行带分支会用锚点对齐后再按总序探第8列收窄）
-
-            // 跳探路的页本身就是段尾（命中明显少于整页）→ 扫完就结束，不再空等 5 秒超时
-            if (skipProbe && ocrRegions.length < 20 && !(mode && mode.onlyPathing)) {
-                log.info(`跳过探路的页即段尾（${ocrRegions.length} 个），扫完结束扫描`);
-                probeReuseAllTarget = false;
-                shouldEndScan = true;
-                break;
-            }
 
             // 滑条已到最低值 = 列表滚到底 → 本页（最后一页，可能滚不满）扫完就结束
             if (sliderAtBottom) {
