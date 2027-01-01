@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1783088708947,
+    "last_modified_time": 1798381688463,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "D02-魔晶块-璃月-奥藏山-1处",
@@ -73,13 +73,23 @@
       "y": 1114.7622
     },
     {
-      "action": "combat_script",
-      "action_params": "wait(2)",
+      "action": "mining",
+      "action_params": "",
       "id": 7,
+      "locked": false,
       "move_mode": "walk",
       "type": "path",
-      "x": 1638.8467,
-      "y": 1114.7622
+      "x": 1647.9775,
+      "y": 1112.209
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(2)",
+      "id": 8,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 1647.9775,
+      "y": 1112.209
     }
   ]
 }

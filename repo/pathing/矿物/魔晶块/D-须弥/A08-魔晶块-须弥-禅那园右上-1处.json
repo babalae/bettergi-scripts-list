@@ -9,7 +9,7 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1783090302129,
+    "last_modified_time": 1798199255557,
     "map_match_method": "",
     "map_name": "Teyvat",
     "name": "A08-魔晶块-须弥-禅那园右上-1处",
@@ -42,8 +42,8 @@
       "id": 3,
       "move_mode": "walk",
       "type": "target",
-      "x": 3003.5078,
-      "y": -943.4082
+      "x": 3002.2139,
+      "y": -948.7227
     },
     {
       "action": "mining",
@@ -51,17 +51,27 @@
       "id": 4,
       "move_mode": "walk",
       "type": "target",
-      "x": 3002.2139,
-      "y": -948.7227
+      "x": 3003.5078,
+      "y": -943.4082
+    },
+    {
+      "action": "mining",
+      "action_params": "",
+      "id": 5,
+      "locked": false,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 2992.3203,
+      "y": -945.1875
     },
     {
       "action": "combat_script",
       "action_params": "wait(2)",
-      "id": 5,
+      "id": 6,
       "move_mode": "walk",
-      "type": "target",
-      "x": 3002.2139,
-      "y": -948.7227
+      "type": "path",
+      "x": 2992.3203,
+      "y": -945.1875
     }
   ]
 }

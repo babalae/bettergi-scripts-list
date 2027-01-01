@@ -9,10 +9,10 @@
     "bgi_version": "0.52.0",
     "description": "",
     "enable_monster_loot_split": false,
-    "last_modified_time": 1793531098424,
+    "last_modified_time": 1792263730829,
     "map_match_method": "",
     "map_name": "Teyvat",
-    "name": "A02-魔晶块-至冬-剧院左下-1处",
+    "name": "B02-魔晶块-至冬-彩冰镇下-1处",
     "tags": [],
     "type": "collect",
     "version": "1.0"
@@ -24,17 +24,17 @@
       "id": 1,
       "move_mode": "walk",
       "type": "teleport",
-      "x": 6513.7422,
-      "y": 9356.2764
+      "x": 6650.4854,
+      "y": 8319.9541
     },
     {
       "action": "",
       "action_params": "",
       "id": 2,
-      "move_mode": "dash",
+      "move_mode": "run",
       "type": "path",
-      "x": 6535.1172,
-      "y": 9332.0762
+      "x": 6639.6973,
+      "y": 8335.7061
     },
     {
       "action": "",
@@ -42,35 +42,35 @@
       "id": 3,
       "move_mode": "fly",
       "type": "path",
-      "x": 6540.4805,
-      "y": 9329.9238
+      "x": 6570.625,
+      "y": 8404.3125
     },
     {
-      "action": "stop_flying",
-      "action_params": "1200",
-      "id": 4,
-      "move_mode": "fly",
-      "type": "path",
-      "x": 6655.3799,
-      "y": 9224.8057
-    },
-    {
-      "action": "stop_flying",
+      "action": "",
       "action_params": "",
-      "id": 5,
-      "move_mode": "fly",
-      "type": "path",
-      "x": 6713.8213,
-      "y": 9157.0361
-    },
-    {
-      "action": "combat_script",
-      "action_params": "wait(0.5)",
-      "id": 6,
+      "id": 4,
       "move_mode": "walk",
       "type": "path",
-      "x": 6713.8213,
-      "y": 9157.0361
+      "x": 6548.625,
+      "y": 8429.75
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 6544.4502,
+      "y": 8445.7334
+    },
+    {
+      "action": "stop_flying",
+      "action_params": "2000",
+      "id": 6,
+      "move_mode": "fly",
+      "type": "path",
+      "x": 6506.3398,
+      "y": 8464.5254
     },
     {
       "action": "mining",
@@ -78,17 +78,17 @@
       "id": 7,
       "move_mode": "walk",
       "type": "path",
-      "x": 6713.8213,
-      "y": 9157.0361
+      "x": 6506.3398,
+      "y": 8464.5254
     },
     {
       "action": "combat_script",
       "action_params": "wait(2)",
       "id": 8,
       "move_mode": "walk",
-      "type": "orientation",
-      "x": 6713.8213,
-      "y": 9157.0361
+      "type": "path",
+      "x": 6506.3398,
+      "y": 8464.5254
     }
   ]
 }
