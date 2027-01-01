@@ -1,0 +1,72 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第8段（按审核表切分，含2点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438136,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s08",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "path",
+      "x": 3821.5694,
+      "y": 10126.2196,
+      "point_ext_params": {
+        "misidentification": {
+          "handling_mode": "mapRecognition",
+          "type": [
+            "unrecognized"
+          ],
+          "arrival_time": 0
+        },
+        "description": "",
+        "enable_monster_loot_split": false
+      }
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 2,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【限时挑战#130389】\n在此处触发并完成挑战【在70秒内驱赶啄食黑麦的飞鸟】，随后【西北侧】出现【精致的宝箱】。（开启限时挑战前需确保队伍内存在1名弓箭手，先驱赶身后正后方稻草人上的飞鸟，随后逐个驱赶即可）（不要使用莉奈娅进行挑战，该角色瞄准射击命中后，会抓宠而不是驱赶） [P04-08]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3891.0938,
+      "y": 10132.0859
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "info": {
+    "authors": [
+      {
+        "links": "",
+        "name": "古又"
+      }
+    ],
+    "bgi_version": "0.45.0",
+    "description": "领取福利餐",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1790799485210,
+    "map_match_method": "TemplateMatch",
+    "map_name": "Teyvat",
+    "name": "枫丹梅洛彼得堡路线",
+    "tags": [],
+    "type": "collect",
+    "version": "2.0"
+  },
+  "positions": [
+    {
+      "action": "force_tp",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "type": "teleport",
+      "x": 4572.9785,
+      "y": 4457.1113
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.3)",
+      "id": 2,
+      "move_mode": "run",
+      "type": "orientation",
+      "x": 4596.0723,
+      "y": 4485.7969
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 3,
+      "move_mode": "run",
+      "type": "path",
+      "x": 4596.0723,
+      "y": 4485.7969
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 4,
+      "move_mode": "jump",
+      "type": "path",
+      "x": 4598.9863,
+      "y": 4489.415
+    },
+    {
+      "action": "",
+      "action_params": "",
+      "id": 5,
+      "move_mode": "run",
+      "type": "path",
+      "x": 4601.5293,
+      "y": 4492.7905
+    },
+    {
+      "action": "combat_script",
+      "action_params": "wait(0.2)",
+      "id": 6,
+      "move_mode": "walk",
+      "type": "target",
+      "x": 4601.8584,
+      "y": 4493.1357
+    }
+  ]
+}

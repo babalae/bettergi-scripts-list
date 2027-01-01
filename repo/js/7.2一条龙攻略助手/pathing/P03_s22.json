@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.66.2",
+    "description": "P03 第22段（自整P路线切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1796909634134,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P03_s22",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "climb",
+      "point_ext_params": {
+        "description": "【普通的宝箱#130659】\n在此处【树上】直接开启【普通的宝箱】内有【原石x2、冰之印x1】、【冒险阅历+30】。 [P03-22]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3736.4747,
+      "y": 10147.1833
+    }
+  ]
+}

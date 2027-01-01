@@ -1,0 +1,52 @@
+{
+  "info": {
+    "authors": [],
+    "bgi_version": "0.45.0",
+    "description": "P04 第10段（按审核表切分，含1点）",
+    "enable_monster_loot_split": false,
+    "last_modified_time": 1797072438146,
+    "map_match_method": "SIFT",
+    "map_name": "Teyvat",
+    "name": "P04_s10",
+    "tags": [],
+    "type": "collect",
+    "version": ""
+  },
+  "config": {
+    "realtime_triggers": {
+      "AutoPick": true
+    }
+  },
+  "farming_info": {
+    "allow_farming_count": false,
+    "normal_mob_count": 0,
+    "elite_mob_count": 0,
+    "primary_target": "",
+    "duration_seconds": 0,
+    "elite_details": "",
+    "total_mora": 0
+  },
+  "positions": [
+    {
+      "action": "",
+      "action_params": "",
+      "id": 1,
+      "move_mode": "walk",
+      "point_ext_params": {
+        "description": "【珍贵的宝箱#131667】\n完成聚所纪事后，于此处路口使附近【3个】【检测装置】能量稳定在特定区间一段时间后，在此处出现【珍贵的宝箱】内有【原石x10、冰之印x3】、【冒险阅历+30】。注:开启后[有概率】获得【特普洛绿洲的残香之引x1】。\n（可以在指针指向正确时按下Esc召唤派蒙时停以固定指针并增长进度。） [P04-10]",
+        "misidentification": {
+          "arrival_time": 0,
+          "handling_mode": "previousDetectedPoint",
+          "type": [
+            "unrecognized"
+          ]
+        },
+        "monster_tag": "",
+        "enable_monster_loot_split": false
+      },
+      "type": "target",
+      "x": 3945.7675,
+      "y": 10198.1641
+    }
+  ]
+}

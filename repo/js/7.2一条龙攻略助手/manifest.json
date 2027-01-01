@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "name": "7.2一条龙攻略助手",
+  "version": "1.1.0",
+  "bgi_version": "0.67.0",
+  "description": "按分P驱动的 7.2 一条龙半自动助手：自动传送、寻路/键鼠回放、拾取开箱、战斗与剧情跳过；需要人工判断的解谜、造物、对话选项会暂停并在面板显示图文攻略。当前支持 P02、P03、P04。",
+  "authors": [
+    {
+      "name": "黎歌"
+    }
+  ],
+  "settings_ui": "settings.json",
+  "main": "main.js",
+  "saved_files": [
+    "data/progress.json"
+  ],
+  "library": [
+    "."
+  ],
+  "allow_js_notification": true
+}
