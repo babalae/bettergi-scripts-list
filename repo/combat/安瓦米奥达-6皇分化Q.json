@@ -1,0 +1,132 @@
+{
+  "info": {
+    "name": "安瓦米奥达-6皇分化Q",
+    "author": "膜法科の高效生",
+    "config": {},
+    "preActions": [],
+    "description": "配队：推荐-安娜丝塔夏（6命主C）+ 瓦列里（盾）+ 米提亚 / 奥黛塔 + 达妮卡。支持按 q-ready 自动分化有Q/无Q循环，米提亚队带兜底索敌、奥黛塔队无缝循环无需兜底。因整体 DPS 极高但启动相对较慢，最佳适用场景为地方传奇、秘境与幽境危战（锄地可用但非最优），已通过两周多人实测与 2 分钟 DPS 检验。"
+  },
+  "actions": [
+    {
+      "name": "安娜丝塔夏-强化E",
+      "character": "安娜丝塔夏",
+      "action": "wait(0.3),e,wait(1.4)",
+      "condition": {
+        "expression": "(since(30) < 10) && (since(5) > since(30))"
+      },
+      "index": 5,
+      "redArrowAim": true,
+      "ensureCast": false
+    },
+    {
+      "name": "安娜丝塔夏-Q接强化AE",
+      "character": "安娜丝塔夏",
+      "action": "q,wait(0.1),q,keydown(w),dash(0.1),wait(0.2),attack(1.1),attack(1.1),keyup(w),e,wait(0.3),e,wait(0.1),e,wait(0.1),e,wait(0.6),e,wait(0.1),e,wait(0.1),e,keydown(w),dash(0.1),wait(0.2),attack(1.1),keyup(w)",
+      "condition": {
+        "expression": "(since(5) < 10) && (since(6) > since(5)) && (since(7) > since(5)) && q-ready"
+      },
+      "index": 6,
+      "redArrowAim": true,
+      "ensureCast": false
+    },
+    {
+      "name": "安娜丝塔夏-无Q强化A",
+      "character": "安娜丝塔夏",
+      "action": "keydown(w),dash(0.1),wait(0.2),attack(1.1),keyup(w),keydown(w),dash(0.1),wait(0.2),attack(1.1),keyup(w),dash(0.1),wait(0.2),keydown(w),attack(1.1),keyup(w),dash(0.1),wait(0.2),attack(1.1),keydown(w),dash(0.1),wait(0.2),attack(1.1),keyup(w)",
+      "condition": {
+        "expression": "(since(5) < 10) && (since(6) > since(5)) && (since(7) > since(5))"
+      },
+      "index": 7,
+      "redArrowAim": true,
+      "ensureCast": false
+    },
+    {
+      "name": "瓦列里-开盾",
+      "character": "瓦列里",
+      "action": "e",
+      "condition": {
+        "expression": "e-ready && since > 10"
+      },
+      "index": 10,
+      "redArrowAim": false,
+      "ensureCast": true
+    },
+    {
+      "name": "奥黛塔E",
+      "character": "奥黛塔",
+      "action": "e,wait(0.5),e",
+      "condition": {
+        "expression": "e-ready && since > 15"
+      },
+      "index": 15,
+      "redArrowAim": false,
+      "ensureCast": false
+    },
+    {
+      "name": "米提亚E",
+      "character": "米提亚",
+      "action": "e",
+      "condition": {
+        "expression": "e-ready && since > 18"
+      },
+      "index": 16,
+      "redArrowAim": false,
+      "ensureCast": true
+    },
+    {
+      "name": "达妮卡E",
+      "character": "达妮卡",
+      "action": "e,wait(0.3)",
+      "condition": {
+        "expression": "e-ready && since > 12"
+      },
+      "index": 20,
+      "redArrowAim": false,
+      "ensureCast": false
+    },
+    {
+      "name": "达妮卡Q",
+      "character": "达妮卡",
+      "action": "wait(0.2),keypress(q),wait(0.1),keypress(q),wait(0.1),keypress(q),ready",
+      "condition": {
+        "expression": "(since(20) < 15) && (since(25) > since(20)) && q-ready"
+      },
+      "index": 25,
+      "redArrowAim": false,
+      "ensureCast": false
+    },
+    {
+      "name": "安娜丝塔夏-长E",
+      "character": "安娜丝塔夏",
+      "action": "e(hold)",
+      "condition": {
+        "expression": "e-ready && since > 14.5"
+      },
+      "index": 30,
+      "redArrowAim": false,
+      "ensureCast": false
+    },
+    {
+      "name": "米提亚兜底索敌-奥循环无需兜底",
+      "character": "米提亚",
+      "action": "keydown(w),wait(0.05),attack(0.4),keyup(w)",
+      "condition": {
+        "expression": ""
+      },
+      "index": 998,
+      "redArrowAim": true,
+      "ensureCast": false
+    },
+    {
+      "name": "兜底等待",
+      "character": "",
+      "action": "wait(0.2)",
+      "condition": {
+        "expression": ""
+      },
+      "index": 999,
+      "redArrowAim": true,
+      "ensureCast": false
+    }
+  ]
+}
