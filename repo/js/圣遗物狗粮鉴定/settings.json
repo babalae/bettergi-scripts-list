@@ -1,0 +1,48 @@
+[
+  {
+    "name": "validCrit",
+    "type": "checkbox",
+    "label": "有效词条：暴击率 / 暴击伤害",
+    "default": true
+  },
+  {
+    "name": "validAtkPct",
+    "type": "checkbox",
+    "label": "有效词条：攻击力%（大攻击）",
+    "default": true
+  },
+  {
+    "name": "validMastery",
+    "type": "checkbox",
+    "label": "有效词条：元素精通",
+    "default": true
+  },
+  {
+    "name": "validRecharge",
+    "type": "checkbox",
+    "label": "有效词条：元素充能效率",
+    "default": true
+  },
+  {
+    "name": "validHpPct",
+    "type": "checkbox",
+    "label": "有效词条：生命值%（大生命，生命系角色再勾）",
+    "default": false
+  },
+  {
+    "name": "validDefPct",
+    "type": "checkbox",
+    "label": "有效词条：防御力%（大防御，防御系角色再勾）",
+    "default": false
+  },
+  {
+    "name": "overlayPosition",
+    "type": "select",
+    "label": "浮窗位置（默认盖在详情卡下半部的套装说明上）",
+    "options": [
+      "卡片下半部",
+      "屏幕居中"
+    ],
+    "default": "卡片下半部"
+  }
+]

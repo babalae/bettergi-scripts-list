@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>圣遗物狗粮鉴定</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+    }
+
+    body {
+      color: #f4ecd8;
+      font-family: "Microsoft YaHei", "HarmonyOS Sans SC", "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #wrap {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* 盖在强化界面右侧详情卡的下半部分（套装说明 / 背景故事区域） */
+    #panel {
+      position: absolute;
+      left: 61.25%;
+      top: 63.9%;
+      width: 25.63%;
+      height: 33.15%;
+      display: flex;
+      flex-direction: column;
+      gap: .42rem;
+      padding: .72rem .92rem .62rem;
+      border: 1px solid rgba(233, 203, 138, .6);
+      border-radius: .9rem;
+      background: linear-gradient(160deg, rgba(34, 38, 51, .985), rgba(19, 22, 31, .98));
+      box-shadow: 0 .7rem 1.8rem rgba(0, 0, 0, .45), inset 0 1px rgba(255, 255, 255, .07);
+      overflow: hidden;
+    }
+
+    #wrap.mode-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #wrap.mode-center #panel {
+      position: relative;
+      left: auto;
+      top: auto;
+      width: 27rem;
+      height: auto;
+      max-width: 92vw;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .6rem;
+    }
+
+    .brand {
+      flex: 0 0 auto;
+      padding: .08rem .5rem;
+      border: 1px solid rgba(233, 203, 138, .6);
+      border-radius: 999px;
+      color: #f2d792;
+      font-size: .76rem;
+      font-weight: 700;
+      letter-spacing: .08rem;
+      line-height: 1.45;
+    }
+
+    .meta {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #aeb7c9;
+      font-size: .75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+    }
+
+    .big {
+      flex: 0 0 auto;
+      font-size: 2.02rem;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: .04rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .big.good { color: #8fe3a8; text-shadow: 0 0 .9rem rgba(120, 220, 150, .25); }
+    .big.warn { color: #ffd66b; text-shadow: 0 0 .9rem rgba(255, 205, 90, .22); }
+    .big.bad  { color: #ff8d7d; text-shadow: 0 0 .9rem rgba(255, 120, 100, .25); }
+    .big.neutral { color: #c7d0de; font-size: 1.56rem; }
+
+    .sub {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: #c3cbda;
+      font-size: .76rem;
+      line-height: 1.5;
+    }
+
+    #rows {
+      display: flex;
+      flex-direction: column;
+      gap: .34rem;
+      flex: 1 1 auto;
+      justify-content: space-evenly;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      align-items: center;
+      column-gap: .45rem;
+      padding: .3rem .55rem;
+      border-radius: .5rem;
+      background: rgba(255, 255, 255, .045);
+      font-size: 1rem;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .row .dot {
+      width: .42rem;
+      height: .42rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .row .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
+    .row .chip {
+      padding: .04rem .5rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .08);
+      color: #d5dbe6;
+      font-size: .74rem;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+
+    .row .val {
+      min-width: 4.7rem;
+      text-align: right;
+      color: #ecd9a8;
+      font-size: .93rem;
+      white-space: nowrap;
+    }
+
+    .row.crit { color: #ffd66b; background: rgba(255, 212, 110, .11); }
+    .row.crit .chip { background: rgba(255, 212, 110, .22); color: #ffe4a0; }
+    .row.crit .val { color: #ffe6a8; }
+
+    .row.valid { color: #ecd9a8; background: rgba(236, 217, 168, .06); }
+    .row.valid .chip { background: rgba(236, 217, 168, .15); color: #f0e2bd; }
+
+    .row.wrong { color: #ff9d8f; background: rgba(255, 110, 100, .085); }
+    .row.wrong .chip { background: rgba(255, 120, 108, .2); color: #ffb6a9; }
+    .row.wrong .val { color: #e6bfb7; }
+
+    .row.pending, .row.unknown { color: #8f9bb0; }
+    .row.pending .val, .row.unknown .val { color: #8f9bb0; }
+
+    .row.unsure { color: #e3cf9c; }
+    .row.unsure .chip { background: rgba(227, 207, 156, .16); color: #f0e0b4; }
+
+    .verdict {
+      flex: 0 0 auto;
+      padding: .26rem .55rem;
+      border-left: .18rem solid #8f9bb0;
+      border-radius: .25rem;
+      background: rgba(255, 255, 255, .05);
+      color: #ccd3e0;
+      font-size: .85rem;
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .verdict.good { border-left-color: #7fd69b; background: rgba(110, 210, 140, .12); color: #a9e8bd; }
+    .verdict.warn { border-left-color: #ffd66b; background: rgba(255, 205, 90, .1); color: #ffe2a0; }
+    .verdict.bad  { border-left-color: #ff8d7d; background: rgba(255, 110, 100, .12); color: #ffb8ac; }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div id="panel">
+    <div class="topbar">
+      <span class="brand">狗粮鉴定</span>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="summary">
+      <div class="big" id="big">—</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div id="rows"></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</div>
+<script>
+  const byId = (id) => document.getElementById(id)
+  const escapeHtml = (value) => String(value == null ? '' : value)
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#039;')
+
+  // 按 1920 宽等比缩放 rem，使浮窗在任何 DPI / 缩放下都与 1080P 游戏画面对齐
+  function applyScale() {
+    document.documentElement.style.fontSize = (window.innerWidth / 1920 * 16) + 'px'
+  }
+  applyScale()
+  window.addEventListener('resize', applyScale)
+
+  const CSS_STATES = { crit: 1, valid: 1, wrong: 1, pending: 1, unknown: 1, unsure: 1 }
+
+  function chipText(row) {
+    if (row.state === 'pending') return '待激活'
+    if (row.state === 'unknown') return '未识别'
+    if (row.state === 'unsure') return '次数存疑'
+    return row.extra > 0 ? '强化 ×' + row.extra : '未强化'
+  }
+
+  function render(data) {
+    const panel = byId('panel')
+    if (!data || data.waiting) {
+      panel.style.display = 'none'
+      return
+    }
+    panel.style.display = 'flex'
+    byId('wrap').className = data.mode === 'center' ? 'mode-center' : ''
+
+    const metaParts = []
+    if (data.pos) metaParts.push(data.pos)
+    if (data.level !== null && data.level !== undefined) metaParts.push('+' + data.level)
+    if (data.critScore !== null && data.critScore !== undefined) metaParts.push('双暴分 ' + data.critScore)
+    byId('meta').textContent = metaParts.join(' · ')
+
+    const big = byId('big')
+    if (data.extraTotal <= 0) {
+      big.textContent = '未强化'
+      big.className = 'big neutral'
+    } else {
+      big.textContent = '歪 ' + data.wrongExtra + ' 次'
+      big.className = 'big ' + (data.wrongExtra === 0 ? 'good' : (data.wrongExtra >= 3 ? 'bad' : 'warn'))
+    }
+
+    byId('sub').textContent =
+      '约 ' + data.extraTotal + ' 次强化：双暴 ' + data.critExtra +
+      ' · 其他有效 ' + data.validExtra + ' · 歪 ' + data.wrongExtra
+
+    byId('rows').innerHTML = (data.rows || []).map((row) => {
+      const state = CSS_STATES[row.state] ? row.state : 'unknown'
+      return '<div class="row ' + state + '">' +
+        '<span class="dot"></span>' +
+        '<span class="name">' + escapeHtml(row.name) + '</span>' +
+        '<span class="chip">' + escapeHtml(chipText(row)) + '</span>' +
+        '<span class="val">' + escapeHtml(row.value) + '</span>' +
+        '</div>'
+    }).join('')
+
+    const verdict = data.verdict || { text: '', level: 'neutral' }
+    const verdictNode = byId('verdict')
+    verdictNode.textContent = verdict.text
+    verdictNode.className = 'verdict ' + (['good', 'warn', 'bad'].includes(verdict.level) ? verdict.level : 'neutral')
+  }
+
+  function showDemo() {
+    // 直接用浏览器打开本文件时的示例数据（对应 README 截图里的那件 +18 风套花）
+    render({
+      pos: '生之花', level: 18, critScore: 35.8, mode: 'card',
+      extraTotal: 3, critExtra: 3, validExtra: 0, wrongExtra: 0,
+      rows: [
+        { name: '暴击伤害', value: '+14.8%', extra: 1, state: 'crit' },
+        { name: '攻击力', value: '+5.3%', extra: 0, state: 'valid' },
+        { name: '暴击率', value: '+10.5%', extra: 2, state: 'crit' },
+        { name: '防御力', value: '+16', extra: 0, state: 'wrong' }
+      ],
+      verdict: { text: '词条很正，建议留着', level: 'good' }
+    })
+  }
+
+  if (window.htmlMask) {
+    window.htmlMask.onMessage = (message) => {
+      const url = message && message.url
+      const data = message && message.data && message.data.data !== undefined ? message.data.data : (message ? message.data : null)
+      if (url === '/fodder') render(data)
+      if (url === '/visibility') {
+        document.body.style.display = data && data.visible === false ? 'none' : ''
+      }
+    }
+  } else {
+    showDemo()
+  }
+</script>
+</body>
+</html>
