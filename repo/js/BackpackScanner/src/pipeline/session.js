@@ -88,7 +88,6 @@ export async function scanTab(adapter, bag, vision, tab, targets, options, debug
     function truncated(reason) {
         evidence.unconfirmedTruncation = true;
         problems.push(tab + "：" + reason);
-        adapter.warn(tab + "：" + reason);
     }
     try {
         const { same } = await bag.switchTab(tab);

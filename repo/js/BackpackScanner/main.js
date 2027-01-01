@@ -25,9 +25,14 @@ function readSettingList(value, fallbackWhenEmpty = false) {
             historyLimit: config.historyLimit,
             watchMaterials: String(config.watchMaterials ?? ""),
             writeFiles: true,
-            notify: true
+            notify: true,
+            closeBagOnExit: true
         });
-        for (const problem of result.problems) log.warn(problem);
+        if (result.problems.length) {
+            const unique = [...new Set(result.problems)];
+            const summary = unique.slice(0, 3).join("；") + (unique.length > 3 ? ` 等 ${unique.length} 项` : "");
+            log.warn("背包扫描提示：" + summary + "（详见 扫描结果.txt）");
+        }
         if (!result.ok && !result.pages.length) log.error("背包扫描未启动或未完成");
     } catch (e) {
         log.error("BackpackScanner：" + (e.message || String(e)));
