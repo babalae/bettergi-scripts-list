@@ -2,7 +2,7 @@ import { TAB_REGISTRY } from "../config.js";
 import { downGray10From30, normalizeVector } from "./features.js";
 
 const FAMILY_TAB = Object.freeze({
-    threeVariant: "食物", twin: "食物", sameShape: "材料", starTier: "养成道具", pointColor: "养成道具", potionColor: "食物"
+    threeVariant: "食物", twin: "食物", sameShape: Object.freeze(["材料", "食物"]), starTier: "养成道具", pointColor: "养成道具", potionColor: "食物"
 });
 
 function requireCatalog(condition, label) {
@@ -69,6 +69,7 @@ export function parseCatalog(json, gray, bgr, { ownedFoods, assetRoot = "assets"
     const families = new Map(), twins = new Map(), decoys = new Set(), threeByBase = new Map();
     const bgrMembers = new Set();
     for (const [kind, tab] of Object.entries(FAMILY_TAB)) {
+        const allowedTabs = Array.isArray(tab) ? tab : [tab];
         const group = catalog.variants?.[kind];
         requireCatalog(Array.isArray(group), kind);
         for (const f of group) {
@@ -77,15 +78,18 @@ export function parseCatalog(json, gray, bgr, { ownedFoods, assetRoot = "assets"
                 : kind === "threeVariant" || kind === "starTier" ? n === 3 : n >= 2)
                 && new Set(f.variants).size === n, kind + " " + f.base);
             if (kind === "twin") {
+                const familyTab = allowedTabs[0];
                 const [base, secondary] = f.variants, d = f.detail;
-                requireCatalog(base === f.base && byName.get(base)?.tab === tab && !byName.has(secondary) && !twins.has(base)
+                requireCatalog(base === f.base && byName.get(base)?.tab === familyTab && !byName.has(secondary) && !twins.has(base)
                     && d?.region?.length === 4 && d.region.every(Number.isFinite) && d.region[2] > 0 && d.region[3] > 0
                     && ["contains", "containsAny", "notEqual", "levenshtein"].includes(d.mode)
                     && (d.mode === "levenshtein" || f.variants.includes(d.positive) && f.variants.includes(d.negative)), f.base);
                 twins.set(base, f);
-                byName.set(secondary, { name: secondary, order: null, tab });
+                byName.set(secondary, { name: secondary, order: null, tab: familyTab });
                 continue;
             }
+            const familyTab = byName.get(f.variants[0])?.tab;
+            requireCatalog(allowedTabs.includes(familyTab), kind + " " + f.base);
             if (kind === "threeVariant") {
                 requireCatalog(!threeByBase.has(f.base) && f.variants.join() === ["奇怪的" + f.base, f.base, "美味的" + f.base].join(), f.base);
                 threeByBase.set(f.base, f);
@@ -97,7 +101,7 @@ export function parseCatalog(json, gray, bgr, { ownedFoods, assetRoot = "assets"
             }
             for (const name of f.variants) {
                 const item = byName.get(name);
-                requireCatalog(item?.tab === tab && item.atlasRow !== undefined && !families.has(name), name);
+                requireCatalog(item?.tab === familyTab && item.atlasRow !== undefined && !families.has(name), name);
                 if (kind === "threeVariant" || kind === "sameShape") {
                     requireCatalog(item.bgrRow !== null, name + " BGR");
                     bgrMembers.add(name);
