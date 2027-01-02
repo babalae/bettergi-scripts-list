@@ -165,25 +165,38 @@ this.findAndClickCountry = async function (country) {
     if (country === "挪德卡莱") {
         match_country = "挪德卡";
     }
-    let captureRegion = captureGameRegion();
-    try {
-        let resList = captureRegion.findMulti(ocrRoThis);
-        let found = false;
-        for (let i = 0; i < resList.count; i++) {
-            let res = resList[i];
-            if (res.text.includes(match_country)) {
-                res.click();
-                found = true;
-                break;
+    const maxDownScrolls = 8;
+    // 向上回查时覆盖首次向下滚动的距离，以及列表原本的滚动位置。
+    const maxUpScrolls = maxDownScrolls * 2;
+    const maxScrollAttempts = maxDownScrolls + maxUpScrolls;
+    for (let attempt = 0; attempt <= maxScrollAttempts; attempt++) {
+        let captureRegion = captureGameRegion();
+        try {
+            let resList = captureRegion.findMulti(ocrRoThis);
+            for (let i = 0; i < resList.count; i++) {
+                let res = resList[i];
+                // 只点击下拉列表内完整可见的选项，忽略列表外或边界裁切的文字。
+                if (res.text.includes(match_country)
+                    && res.x >= captureRegion.width * 0.55
+                    && res.y >= captureRegion.height * 0.15
+                    && res.x + res.width <= captureRegion.width * 0.95
+                    && res.y + res.height <= captureRegion.height * 0.74) {
+                    res.click();
+                    return;
+                }
             }
+        } finally {
+            captureRegion.dispose();
         }
-        if (!found) {
-            // 没找到国家
-            throw new Error("冒险之征中未找到国家：" + country + "，请检查该国家地图是否开启");
+        if (attempt === maxScrollAttempts) {
+            break;
         }
-    } finally {
-        captureRegion.dispose();
+        // 先向下寻找至冬等底部选项，再向上回查蒙德等顶部选项。
+        moveMouseTo(1500, 600);
+        verticalScroll(attempt < maxDownScrolls ? -1 : 1);
+        await sleep(250);
     }
+    throw new Error("冒险之征中未找到国家：" + country + "，请检查该国家地图是否开启");
 };
 
 /**
