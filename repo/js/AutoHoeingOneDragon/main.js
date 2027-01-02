@@ -1,5 +1,6 @@
-//自定义配置变量预声明
+// 本轮生效的组内配置不回写 BGI，避免把最后一组的覆盖值变成默认值。
 let accountName;
+let runSettings;
 let pickup_Mode;
 let dumpers;
 let findFInterval;
@@ -9,18 +10,9 @@ let pickupDelay;
 let timeMove;
 let timeMoveUp;
 let timeMoveDown;
-let priorityTags;
-let excludeTags;
-let operationMode;
-let efficiencyIndex;
-let targetEliteNum;
-let targetMonsterNum;
-let curiosityFactor;
-let ignoreRate;
-let partyName;
 let validateTeamMembers;
-let groupSettings;
-let groupTags;
+let activeAutoPick;
+const templateCache = new Map();
 
 // 全局状态变量
 let coordCache = { X: 0, Y: 0 };   // 坐标缓存，供 ① ② ④ 复用
@@ -43,33 +35,31 @@ let localeTimeSupported;
 let lastBuffTime = 0;
 let currentFood = "";
 let monsterInfoObject;
-let htmlRouteCachePromise = null;
-let htmlPanelWindowId = null;
-let htmlPreviewMode = false;
+let routeCatalog;
+let routeIndex;
+let routeIndexDirty = false;
+const ROUTE_INDEX_PATH = "assets/routeIndex.json";
+let progressWindow; // 首次显示时创建，关闭或异常后置空，本次运行不再打开。
 const HTML_CONFIG_ID = "auto-hoeing-config";
 const HTML_CONFIG_PATH = "assets/config.html";
-const HTML_CONFIG_IDLE_DELAY_MS = 60 * 1000;
-const HTML_CONFIG_COUNTDOWN_MS = 10 * 1000;
 const FORBIDDEN_ROUTE_KEYWORDS = ['莫酱', '汐酱'];
-const HTML_RUNTIME_FIELDS = [
-    "openHtmlConfig", "htmlTheme", "operationMode", "groupIndex", "partyName", "validateTeamMembers", "disableAsync",
-    "sortMode", "pickup_Mode", "onlyRelatedItems", "disableSecondCheck", "activeDumperMode", "eatBuff",
-    "detectRevival", "detectHealthBar", "timeRule", "findFInterval", "pickupDelay", "rollingDelay", "timeMove",
-    "enableCoordCheck", "useCrystalflyCatcher", "logMonsterCount", "targetMonsters"
-];
-const HTML_ROUTE_FIELDS = [
-    "accountName", "tagsForGroup2", "tagsForGroup3", "tagsForGroup4", "tagsForGroup5", "tagsForGroup6",
-    "tagsForGroup7", "tagsForGroup8", "tagsForGroup9", "tagsForGroup10", "targetEliteNum", "targetMonsterNum",
-    "priorityTags", "excludeTags", "efficiencyIndex", "curiosityFactor", "ignoreRate",
-    "targetMonsters"
-];
-const HTML_CONFIG_SELECTS = Object.freeze({
-    htmlTheme: ["浅蓝", "粉红", "深灰", "绿色"],
-    operationMode: ["运行锄地路线", "调试路线分配", "启用仅指定怪物模式"],
-    groupIndex: ["路径组一", "路径组二", "路径组三", "路径组四", "路径组五", "路径组六", "路径组七", "路径组八", "路径组九", "路径组十"],
-    sortMode: ["原文件顺序", "效率降序", "高收益优先"],
-    pickupMode: ["模板匹配拾取，拾取狗粮和怪物材料", "模板匹配拾取，只拾取狗粮", "bgi原版拾取", "不拾取任何物品"]
-});
+const NATIVE_GROUPS = ["路径组一", "路径组二", "路径组三", "路径组四", "路径组五", "路径组六", "路径组七", "路径组八", "路径组九", "路径组十"];
+const THEMES = ["浅蓝", "粉红", "深灰", "绿色"];
+const SORT_MODES = ["原文件顺序", "效率降序", "高收益优先"];
+const PICKUP_MODES = ["模板匹配拾取，拾取狗粮和怪物材料", "模板匹配拾取，只拾取狗粮", "bgi原版拾取", "不拾取任何物品"];
+const SHARED_DEFAULTS = {
+    targetEliteNum: "400", targetMonsterNum: "2000", priorityTags: "", excludeTags: "蕈兽，传奇，狭窄地形",
+    efficiencyIndex: "0.25", curiosityFactor: "0", ignoreRate: "-1"
+};
+const GROUP_DEFAULTS = {
+    partyName: "", validateTeamMembers: "", activeDumperMode: "", sortMode: SORT_MODES[2], pickup_Mode: PICKUP_MODES[0],
+    timeRule: "", eatBuff: "", detectHealthBar: "0", detectRevival: "0", onlyRelatedItems: false
+};
+const SCRIPT_DEFAULTS = {
+    ...GROUP_DEFAULTS, disableAsync: false, disableSecondCheck: false, findFInterval: "100", pickupDelay: "50",
+    rollingDelay: "32", timeMove: "1000", enableCoordCheck: false, logMonsterCount: false,
+    useCrystalflyCatcher: "", targetMonsters: ""
+};
 
 // 基础识别区域（基于 1920×1080 分辨率）
 const SCREEN_WIDTH = 1920;
@@ -184,220 +174,416 @@ const img = new ImageRegion(imageMat, 0, 0);
 const revivalMedicineRo = RecognitionObject.TemplateMatch(file.ReadImageMatSync("assets/复活药.png"));
 
 (async function () {
-    //通用预处理
-    await loadConfig();
     loadRouteFailures();
     localeTimeSupported = await checkLocaleTimeSupport();
-    if (!await openHoeingHtmlConfigPanel()) return;
-    // HTML 面板可能修改了当前配置；重新派生运行时变量。
-    await loadConfig();
-    let switchPartyTask;
-    if (["运行锄地路线", "启用仅指定怪物模式"].includes(operationMode)) {
-        switchPartyTask = switchPartyIfNeeded(partyName);
-    }
-    if (settings.disableAsync && switchPartyTask) {
-        const switchSuccess = await switchPartyTask;
-        if (!switchSuccess) {
-            log.error("队伍切换失败，脚本终止");
-            return;
-        }
-    }
-    targetItems = await loadTargetItems();
-    dispatcher.AddTrigger(new RealtimeTimer("AutoSkip"));
-    await loadBlacklist();
-    await rotateWarnIfAccountEmpty();
-
-
-    if (operationMode === "启用仅指定怪物模式") {
-        await filterPathingsByTargetMonsters();
-        if (!settings.disableAsync) {
-            const switchSuccess = await switchPartyTask;
-            if (!switchSuccess) {
-                log.error("队伍切换失败，脚本终止");
-                return;
-            }
-        }
-        await updateRecords(pathings, accountName);
-        await processPathingsByGroup(pathings, accountName);
-        return;
-
+    const debug = settings.operationMode === "调试路线分配";
+    const panel = !debug && String(settings.openHtmlConfig).toLowerCase() !== "false";
+    const initial = settings.accountName || "默认账户";
+    const session = await loadAccount(initial, false, panel);
+    if (panel) {
+        if (!await openHoeingHtmlConfigPanel(session)) return;
     } else {
-        //预处理路线并建立对象
-        pathings = await processPathings();
-        //按照用户配置标记路线
-        await markPathings(pathings, priorityTags, excludeTags);
-        //找出最优组合
-        const estimatedGain = await findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum);
-        //分配到不同路径组
-        await assignGroups(pathings, groupTags);
+        await saveAccount(session, session.profile, false);
+    }
 
-        //根据操作模式选择不同的处理方式
-        if (operationMode === "调试路线分配") {
-            await printGroupSummary(estimatedGain);
-            log.info("开始复制并输出地图追踪文件\n请前往js文件夹查看");
-            log.info(`交互或拾取："调试路线分配"`);
-            await copyPathingsByGroup(pathings);
-            await updateRecords(pathings, accountName);
-        } else if (operationMode === "运行锄地路线") {
-            if (!settings.disableAsync) {
-                const switchSuccess = await switchPartyTask;
-                if (!switchSuccess) {
-                    log.error("队伍切换失败，脚本终止");
-                    return;
-                }
-            }
-            log.info("开始运行锄地路线");
-            await updateRecords(pathings, accountName);
-            await processPathingsByGroup(pathings, accountName);
-        } else {
-            log.warn(`未知执行模式「${operationMode}」，按运行锄地路线处理`);
-            if (!settings.disableAsync) {
-                const switchSuccess = await switchPartyTask;
-                if (!switchSuccess) {
-                    log.error("队伍切换失败，脚本终止");
-                    return;
-                }
-            }
-            await updateRecords(pathings, accountName);
-            await processPathingsByGroup(pathings, accountName);
+    accountName = session.account;
+    const profile = session.profile;
+    if (!hasScriptSettings() && !debug && profile.mode !== "target") {
+        log.warn("请先在 BGI 打开并保存自定义配置，以便保留当前脚本项的设置");
+        await sleep(10000);
+    }
+    await rotateWarnIfAccountEmpty();
+    const ids = profile.mode === "target" ? ["rest"] : profile.order.filter(id => profile.enabled.includes(id));
+    if (!debug && !ids.length) {
+        log.info("当前没有勾选可执行的路径组，本次不跑图");
+        return;
+    }
+
+    // 本次启动只做一次正式选线。所有组共用路线对象和断点，不随组间历史变化重算。
+    const records = await readRouteRecords(accountName);
+    const result = await planRoutes(profile, records, false);
+    pathings = result.routes;
+    const loaded = new Set(pathings.map(p => p.fileName));
+    unloadedRouteRecords = records.filter(record => !loaded.has(record.fileName));
+    if (debug) {
+        await printGroupSummary(result.gain, profile);
+        log.info("开始复制并输出地图追踪文件\n请前往js文件夹查看");
+        log.info('交互或拾取："调试路线分配"');
+        await copyPathingsByGroup(pathings);
+        await updateRecords(pathings, accountName);
+        return;
+    }
+
+    await loadBlacklist();
+    await updateRecords(pathings, accountName);
+    try {
+        for (const id of ids) {
+            const routes = pathings.filter(p => p.selected && p.group === id);
+            if (!routes.length) continue;
+            const prefs = groupPreferences(profile, id);
+            if (profile.mode !== "target") sortGroupRoutes(routes, prefs.sortMode);
+            const first = await prepareFirstRoute(routes);
+            if (!first || await isTimeRestricted(prefs.timeRule, Math.ceil(first.t / 40))) continue;
+            if (!await startPathGroup(prefs)) return;
+            if (!await processPathingsByGroup(routes, id, profile)) return;
         }
+    } finally {
+        closeProgressWindow();
     }
 })();
-/* ========================= ① 启动与配置 =========================
- * 负责：读取/生成用户配置、检测本地时间格式、提示未打开自定义配置等
- * 为后续所有模块提供经过校验的 settings 与全局常量
- * ============================================================= */
 
-/**
- * 配置加载 / 创建函数
- * 依赖全局变量：settings、accountName
- * 1. 当 groupIndex 为"路径组一"时，把当前 UI 上的字段落盘到 settings/{accountName}.json；
- * 2. 其它组则尝试读盘，失败就报错并 10s 后退出；
- * 3. 无论读写，最终都把结果同步回全局 settings；
- * 4. 若配置里出现"莫酱""汐酱"关键词，直接终止脚本。
- */
-async function loadConfig() {
-    operationMode = settings.operationMode || "运行锄地路线";
-    // 旧版配置可能仍保存着已移除的强制刷新模式，改由 HTML 第三页操作。
-    if (operationMode === "强制刷新所有运行记录") {
-        operationMode = "运行锄地路线";
-        settings.operationMode = operationMode;
+/* ========================= ① 启动与配置 ========================= */
+
+function tagList(value) {
+    return String(value ?? "").split("，").map(item => item.trim()).filter(Boolean);
+}
+
+function groupNumber(id) {
+    return id === "rest" ? 1 : Number(id.slice(1));
+}
+
+function groupPreferences(profile, id) {
+    return profile.mode === "target" ? profile.prefs : { ...profile.prefs, ...profile.overrides[id] };
+}
+
+// BGI 的 settings 为宿主对象，只按字段读取，不能直接展开或序列化。
+function settingValues(source, defaults) {
+    const result = {};
+    for (const key of Object.keys(defaults)) {
+        const value = source[key] ?? defaults[key];
+        result[key] = typeof defaults[key] === "boolean" ? value === true || value === "true" : String(value);
     }
-    accountName = settings.accountName || "默认账户";
-    if (operationMode !== '启用仅指定怪物模式') {
-        /* -------- 1. 构造 10 个分组标签 + 其它字段的默认值 -------- */
-        const buildCfgObj = () => ({
-            tagsForGroup2: settings.tagsForGroup2 ?? '',
-            tagsForGroup3: settings.tagsForGroup3 ?? '',
-            tagsForGroup4: settings.tagsForGroup4 ?? '',
-            tagsForGroup5: settings.tagsForGroup5 ?? '',
-            tagsForGroup6: settings.tagsForGroup6 ?? '',
-            tagsForGroup7: settings.tagsForGroup7 ?? '',
-            tagsForGroup8: settings.tagsForGroup8 ?? '',
-            tagsForGroup9: settings.tagsForGroup9 ?? '',
-            tagsForGroup10: settings.tagsForGroup10 ?? '',
-            efficiencyIndex: settings.efficiencyIndex ?? 0.25,
-            curiosityFactor: settings.curiosityFactor ?? '0',
-            ignoreRate: settings.ignoreRate ?? -1,
-            targetEliteNum: settings.targetEliteNum ?? DEFAULT_ELITE_TARGET_NUM,
-            targetMonsterNum: settings.targetMonsterNum ?? 2000,
-            priorityTags: settings.priorityTags ?? '',
-            excludeTags: settings.excludeTags ?? '蕈兽，传奇，狭窄地形'
-        });
+    return result;
+}
 
-        /* -------- 2. 关键词黑名单检查 -------- */
-        const checkForbidden = (cfgStr) => {
-            FORBIDDEN_ROUTE_KEYWORDS.forEach(word => {
-                if (cfgStr.includes(word)) {
-                    log.error(`路线选择与分组配置中包含关键词（${word}），强制终止！`);
-                    throw new Error('禁止以汐酱或莫酱作为关键词');
-                }
-            });
-        };
+function nativeSharedConfig(source) {
+    const groups = [];
+    for (let slot = 2; slot <= 10; slot++) {
+        const tags = source[`tagsForGroup${slot}`] ?? "";
+        if (typeof tags !== "string") throw new Error(`路径组 ${slot} 标签格式有误`);
+        if (tagList(tags).length) groups.push({ id: `g${slot}`, tags });
+    }
+    return { schemaVersion: 2, htmlShared: false, nextId: 11, groups, ...settingValues(source, SHARED_DEFAULTS) };
+}
 
-        /* -------- 3. 主逻辑 -------- */
-        if (settings.groupIndex === '路径组一') {
-            const cfg = buildCfgObj();
-            const cfgStr = JSON.stringify(cfg, null, 2);
-            checkForbidden(cfgStr);
+function validateSharedConfig(config) {
+    const invalid = () => { throw new Error("账户选线配置无效，请检查目标、分组标签和分组编号"); };
+    if (!config || typeof config !== "object" || Array.isArray(config)) invalid();
+    if (config.schemaVersion !== undefined && config.schemaVersion !== 2) throw new Error("不支持的账户配置版本，请检查脚本版本");
+    for (const key of Object.keys(SHARED_DEFAULTS)) {
+        const value = config[key];
+        if (key === "priorityTags" || key === "excludeTags") {
+            if (typeof value !== "string") invalid();
+        } else if (!["number", "string"].includes(typeof value) || !Number.isFinite(Number(value))) invalid();
+    }
+    if (config.schemaVersion === undefined) {
+        // 旧版只会写入共享字段和九个固定槽位。空对象、残缺文件不能当作默认配置迁移。
+        for (let slot = 2; slot <= 10; slot++) if (typeof config[`tagsForGroup${slot}`] !== "string") invalid();
+        return;
+    }
+    if (typeof config.htmlShared !== "boolean" || !Array.isArray(config.groups) ||
+        !Number.isSafeInteger(config.nextId) || config.nextId < 11) invalid();
+    const ids = new Set();
+    for (const group of config.groups) {
+        if (!group || typeof group.tags !== "string" || !tagList(group.tags).length ||
+            !validGroupId(group.id) || group.id === "rest" || ids.has(group.id) || groupNumber(group.id) >= config.nextId) invalid();
+        ids.add(group.id);
+    }
+}
 
-            const filePath = `settings/${accountName}.json`;
-            await writeTextChecked(filePath, cfgStr);
-        } else if (settings.groupIndex) {
-            let cfg;
-            try {
-                const raw = await file.readText(`settings/${accountName}.json`);
-                cfg = JSON.parse(raw);
-            } catch (e) {
-                log.error(`配置文件 settings/${accountName}.json 不存在或格式错误，请先在"路径组一"运行一次！`);
-                throw new Error('无可用的配置文件');
-            }
-            /* 把读到的字段同步回全局 settings */
-            for (const key in cfg) {
-                settings[key] = cfg[key];
-            }
-        } else {
-            log.error(`你没打开过自定义配置，请阅读readme并按要求配置后再运行`);
-            await sleep(10000);
-            log.warn("超时未退出，尝试以默认配置运行,但仍建议阅读文档后再运行")
+function validGroupId(id) {
+    return typeof id === "string" && (id === "rest" || /^g(?:[2-9]|10)$/.test(id) ||
+        (/^u[1-9]\d+$/.test(id) && groupNumber(id) >= 11 && Number.isSafeInteger(groupNumber(id))));
+}
+
+function checkKeywords(config) {
+    const word = FORBIDDEN_ROUTE_KEYWORDS.find(value => JSON.stringify(config).includes(value));
+    if (word) throw new Error(`路线选择与分组配置中包含关键词（${word}），强制终止！`);
+}
+
+async function readSharedConfig(account) {
+    const path = `settings/${account}.json`;
+    const config = await readAccountJson(path);
+    if (config === undefined) return;
+    validateSharedConfig(config);
+    if (config.schemaVersion === 2) return config;
+    const migrated = nativeSharedConfig(config);
+    checkKeywords(migrated);
+    await writeTextChecked(path, JSON.stringify(migrated, null, 2));
+    return migrated;
+}
+
+function validateRunPlan(run) {
+    const invalid = () => { throw new Error("路径组执行安排损坏，已停止以免误跑其他组"); };
+    if (!run || !Array.isArray(run.order) || !Array.isArray(run.enabled) || !run.overrides ||
+        typeof run.overrides !== "object" || Array.isArray(run.overrides)) invalid();
+    const ids = new Set(run.order);
+    if (!ids.has("rest") || ids.size !== run.order.length || !run.order.every(validGroupId) ||
+        !run.enabled.every(id => ids.has(id)) || new Set(run.enabled).size !== run.enabled.length) invalid();
+    for (const [id, values] of Object.entries(run.overrides)) {
+        if (!ids.has(id) || !values || typeof values !== "object" || Array.isArray(values)) invalid();
+        for (const [key, value] of Object.entries(values)) {
+            if (!Object.prototype.hasOwnProperty.call(GROUP_DEFAULTS, key) ||
+                typeof value !== typeof GROUP_DEFAULTS[key]) invalid();
+        }
+        if (values.pickup_Mode !== undefined && !PICKUP_MODES.includes(values.pickup_Mode)) invalid();
+        if (values.sortMode !== undefined && !SORT_MODES.includes(values.sortMode)) invalid();
+    }
+}
+
+// 只为实际编辑过执行安排的账户保存一项。无此项时继续跟随原生 groupIndex。
+function readRunPlans() {
+    if (!settings.pathGroupRun) return [];
+    try {
+        const plans = JSON.parse(settings.pathGroupRun);
+        if (Array.isArray(plans) && plans.every(item => typeof item?.account === "string" && item.managed === true) &&
+            new Set(plans.map(item => item.account.toLowerCase())).size === plans.length) return plans;
+    } catch { /* 不用默认值覆盖损坏的执行安排 */ }
+    throw new Error("无法读取本脚本项的路径组执行安排，请检查 pathGroupRun");
+}
+
+function adaptRunPlan(run, groups, original) {
+    // 新组按创建编号追加。分配顺序由 groups 单独维护，不能据此推断用户调整了执行顺序。
+    const ids = new Set(["rest", ...groups.map(g => g.id).sort((a, b) => groupNumber(a) - groupNumber(b))]);
+    const order = [...new Set([...(run?.order || []).filter(id => ids.has(id)), ...ids])];
+    const enabled = (run ? run.enabled : [original]).filter(id => ids.has(id));
+    const overrides = Object.fromEntries(Object.entries(run?.overrides || {}).filter(([id]) => ids.has(id)));
+    return { order, enabled, overrides };
+}
+
+function accountNames(current) {
+    const accounts = new Map();
+    for (const dir of ["settings", "records", "blacklists"]) {
+        if (!file.IsFolder(dir)) continue;
+        for (const path of file.ReadPathSync(dir)) {
+            if (file.IsFolder(path) || !/\.json$/i.test(path)) continue;
+            const name = path.split(/[\\/]/).pop().slice(0, -5);
+            if (!htmlConfigAccountError(name)) accounts.set(name.toLowerCase(), name);
         }
     }
-    //加载自定义配置
-    pickup_Mode = settings.pickup_Mode || "模板匹配拾取，拾取狗粮和怪物材料";
-    dumpers = settings.activeDumperMode
-        ? settings.activeDumperMode.split('，').map(item => item.trim()).filter(Boolean).map(item => {
-            const num = Number(item);
-            return [1, 2, 3, 4].includes(num) ? { type: 'number', value: num }
-                 : !isNaN(num)                 ? null
-                 :                               { type: 'name', value: item };
-        }).filter(Boolean)
-        : [];
+    for (const { account } of readRunPlans()) accounts.set(account.toLowerCase(), account);
+    accounts.set(current.toLowerCase(), current);
+    return [...accounts.values()];
+}
 
-    findFInterval = Math.max(16, Math.min(200, parseNumericSetting(settings.findFInterval, 100)));
+async function assertNewAccount(account) {
+    if (accountNames(settings.accountName || "默认账户").some(name => name.toLowerCase() === account.toLowerCase())) {
+        throw new Error("此账户已存在，请从列表切换");
+    }
+    // 目录枚举失败与空目录的返回值相同。新增前再逐个核对目标文件，不能用空名单或空记录覆盖旧账户。
+    for (const dir of ["settings", "records", "blacklists"]) {
+        if (await readAccountJson(`${dir}/${account}.json`) !== undefined) throw new Error("此账户已有数据，请从列表切换");
+    }
+}
+
+async function loadAccount(account, create, panel) {
+    const error = htmlConfigAccountError(account);
+    if (error) throw new Error(error);
+    if (create) await assertNewAccount(account);
+    const saved = create ? undefined : await readSharedConfig(account);
+    const index = NATIVE_GROUPS.indexOf(settings.groupIndex || NATIVE_GROUPS[0]);
+    if (index < 0) throw new Error("BGI 的原生路径组选择无效");
+    const original = index ? `g${index + 1}` : "rest";
+    const current = (settings.accountName || "默认账户").toLowerCase() === account.toLowerCase();
+    const fromNative = current && settings.groupIndex === NATIVE_GROUPS[0] && !saved?.htmlShared && !create;
+    const shared = fromNative ? nativeSharedConfig(settings) : saved || nativeSharedConfig({});
+    const stored = readRunPlans().find(item => item.account.toLowerCase() === account.toLowerCase());
+    if (stored) validateRunPlan(stored);
+    const prefs = { ...settingValues(settings, SCRIPT_DEFAULTS), ...settingValues(shared, SHARED_DEFAULTS),
+        routeFailureLimit: String(parseNonNegativeIntegerSetting(settings.routeFailureLimit)) };
+    if (!PICKUP_MODES.includes(prefs.pickup_Mode)) prefs.pickup_Mode = PICKUP_MODES[0];
+    if (!SORT_MODES.includes(prefs.sortMode)) prefs.sortMode = SORT_MODES[2];
+    const profile = {
+        // 原生组一只同步选线和固定槽位，不能重置账户已经分配过的组编号。
+        prefs, original, groups: shared.groups, nextId: saved?.nextId ?? shared.nextId,
+        htmlShared: create || shared.htmlShared, managed: !!stored, ...adaptRunPlan(stored, shared.groups, original),
+        theme: THEMES.includes(settings.htmlTheme) ? settings.htmlTheme : "浅蓝",
+        mode: settings.operationMode === "启用仅指定怪物模式" ? "target" : "normal",
+        missing: !saved && !create && index > 0,
+        blocked: [...routeFailures.values()].filter(entry => entry.blocked).map(entry => entry.path),
+        itemBlocks: []
+    };
+    if (panel && !create) {
+        try {
+            profile.itemBlocks = await readItemBlacklist(account);
+        } catch (err) {
+            profile.itemError = err.message;
+        }
+    }
+    return { account, saved, create, profile, sharedWritten: false };
+}
+
+function sameRunPlan(left, right) {
+    const signature = plan => JSON.stringify([plan.order, [...plan.enabled].sort(),
+        Object.keys(plan.overrides).sort().map(id => [id, Object.entries(plan.overrides[id]).sort()])]);
+    return signature(left) === signature(right);
+}
+
+function sameSharedRules(left, right) {
+    const signature = plan => JSON.stringify([
+        Object.keys(SHARED_DEFAULTS).map(key => key === "priorityTags" || key === "excludeTags"
+            ? tagList(plan.prefs[key]) : parseNumericSetting(plan.prefs[key], Number(SHARED_DEFAULTS[key]))),
+        plan.groups.map(g => [g.id, tagList(g.tags)])
+    ]);
+    return signature(left) === signature(right);
+}
+
+function validateDraft(session, draft) {
+    const base = session.profile;
+    validateRunPlan(draft);
+    const error = () => { throw new Error("配置不完整，请检查分组和运行参数"); };
+    if (!["normal", "target"].includes(draft.mode) || !THEMES.includes(draft.theme) ||
+        !Array.isArray(draft.groups) || !draft.prefs || !Array.isArray(draft.blocked) || !Array.isArray(draft.itemBlocks)) error();
+    const ids = new Set(draft.order);
+    if (draft.groups.length !== ids.size - 1 || !Number.isSafeInteger(draft.nextId) || draft.nextId < base.nextId) error();
+    for (const g of draft.groups) {
+        if (!g || g.id === "rest" || !ids.delete(g.id) || typeof g.tags !== "string" ||
+            (!base.groups.some(old => old.id === g.id) && groupNumber(g.id) < base.nextId) || groupNumber(g.id) >= draft.nextId) error();
+    }
+    const prefs = draft.prefs;
+    for (const key of Object.keys(base.prefs)) {
+        if (typeof prefs[key] !== typeof base.prefs[key]) error();
+    }
+    if (!PICKUP_MODES.includes(prefs.pickup_Mode) || !SORT_MODES.includes(prefs.sortMode)) error();
+    if (!draft.blocked.every(path => base.blocked.includes(path)) || !draft.itemBlocks.every(item => typeof item === "string")) error();
+    if (draft.mode === "target" && !tagList(prefs.targetMonsters).length) throw new Error("仅指定怪物模式必须填写目标怪物");
+    if (!/^\d+$/.test(prefs.routeFailureLimit) || !Number.isSafeInteger(Number(prefs.routeFailureLimit))) {
+        throw new Error("连续失败次数必须是非负整数");
+    }
+    if (draft.order.some(id => groupPreferences(draft, id).pickup_Mode.includes("模板匹配")) &&
+        !(Number(prefs.findFInterval) >= 16 && Number(prefs.findFInterval) <= 200)) throw new Error("识别间隔必须在 16 到 200 毫秒之间");
+    if (!sameSharedRules(base, draft)) {
+        for (const key of ["targetEliteNum", "targetMonsterNum"]) {
+            if (!Number.isSafeInteger(Number(prefs[key])) || Number(prefs[key]) < 0) throw new Error("总目标应为非负整数");
+        }
+        if (Number(prefs.efficiencyIndex) < 0 || Number(prefs.curiosityFactor) < 0 || Number(prefs.curiosityFactor) > 1) {
+            throw new Error("请检查高级选线参数");
+        }
+    }
+}
+
+async function saveAccount(session, draft, panel) {
+    const { account, profile: base, saved } = session;
+    if (panel) validateDraft(session, draft);
+    const changed = !sameSharedRules(base, draft);
+    const htmlShared = base.htmlShared || changed;
+    const nextId = Math.max(changed ? draft.nextId : base.nextId, saved?.nextId || 11);
+    const shared = { schemaVersion: 2, htmlShared, nextId,
+        groups: draft.groups.map(({ id, tags }) => ({ id, tags })), ...settingValues(draft.prefs, SHARED_DEFAULTS) };
+    // 名单写入失败后仍可编辑。即使用户改回打开时的值，也要与已落盘的分组配置比较。
+    const saveRules = session.create || changed || session.sharedWritten ||
+        (draft.mode !== "target" && settings.groupIndex === NATIVE_GROUPS[0] && !htmlShared);
+    if (base.missing && !changed && draft.mode !== "target") {
+        throw new Error("同账户没有可用的分组配置，请先运行路径组一，或在面板中配置选线与分组");
+    }
+    if (saveRules || draft.mode !== "target") {
+        validateSharedConfig(shared);
+        checkKeywords(shared);
+    }
+    const initial = adaptRunPlan(base, shared.groups, base.original);
+    const localChange = !sameRunPlan(initial, draft);
+    const plans = readRunPlans();
+    const sameAccount = plan => plan.account.toLowerCase() === account.toLowerCase();
+    const was = plans.find(sameAccount);
+    const run = { account, managed: true, order: draft.order, enabled: draft.enabled, overrides: draft.overrides };
+    const writeRun = (base.managed || localChange) && (!was || !sameRunPlan(was, run));
+    const writeItems = JSON.stringify(base.itemBlocks) !== JSON.stringify(draft.itemBlocks);
+    const writeShared = saveRules && JSON.stringify(shared) !== JSON.stringify(saved);
+    if (session.create) await assertNewAccount(account);
+    if (writeItems) {
+        if (base.itemError) throw new Error(base.itemError);
+        const original = await readItemBlacklist(account);
+        if (JSON.stringify(original) !== JSON.stringify(base.itemBlocks)) throw new Error("拾取黑名单已更改，请重新打开面板");
+    }
+    const sharedPath = `settings/${account}.json`;
+    if (panel && (writeShared || session.sharedWritten) &&
+        JSON.stringify(await readAccountJson(sharedPath)) !== JSON.stringify(saved)) {
+        throw new Error("账户配置已更改，请重新打开面板");
+    }
+    if (writeShared) {
+        await writeTextChecked(sharedPath, JSON.stringify(shared, null, 2));
+        session.saved = shared;
+        session.sharedWritten = true;
+        session.create = false;
+    }
+    if (writeItems) {
+        try {
+            await writeTextChecked(`blacklists/${account}.json`, JSON.stringify([...new Set(draft.itemBlocks)], null, 2));
+        } catch (error) {
+            throw new Error((session.sharedWritten ? "分组配置已保存，但拾取黑名单未保存。" : "") + error.message);
+        }
+    }
+    if (writeRun) settings.pathGroupRun = JSON.stringify([...plans.filter(plan => !sameAccount(plan)), run]);
+    if (panel) {
+        const switching = account !== (settings.accountName || "默认账户");
+        // 切回仍由原生组一管理的账户时恢复它自己的字段，下一次启动不能把上一个账户的规则同步过来。
+        if (switching && !htmlShared && base.original === "rest") {
+            for (const key of Object.keys(SHARED_DEFAULTS)) settings[key] = shared[key];
+            for (let slot = 2; slot <= 10; slot++) {
+                settings[`tagsForGroup${slot}`] = shared.groups.find(g => g.id === `g${slot}`)?.tags || "";
+            }
+        }
+        if (switching) settings.accountName = account;
+        for (const key of Object.keys(SCRIPT_DEFAULTS)) {
+            if (draft.prefs[key] !== base.prefs[key]) settings[key] = draft.prefs[key];
+        }
+        if (draft.theme !== base.theme) settings.htmlTheme = draft.theme;
+        if (draft.mode !== base.mode) settings.operationMode = draft.mode === "target" ? "启用仅指定怪物模式" : "运行锄地路线";
+        applyRouteFailureSettings(Number(draft.prefs.routeFailureLimit), base.blocked.filter(path => !draft.blocked.includes(path)));
+    }
+    session.profile = draft;
+}
+
+// 各组的伴随任务已在 runPath 内全部结束。BGI 清空后要重新启动全部所需触发器。
+async function startPathGroup(prefs) {
+    runSettings = { ...prefs, detectRevival: parseNonNegativeIntegerSetting(prefs.detectRevival),
+        detectHealthBar: parseNonNegativeIntegerSetting(prefs.detectHealthBar) };
+    validateTeamMembers = tagList(prefs.validateTeamMembers);
+    dumpers = tagList(prefs.activeDumperMode).map(item => {
+        const num = Number(item);
+        return [1, 2, 3, 4].includes(num) ? { type: "number", value: num }
+            : isNaN(num) ? { type: "name", value: item } : null;
+    }).filter(Boolean);
+    pickup_Mode = prefs.pickup_Mode;
+    const autoPick = pickup_Mode === "bgi原版拾取";
+    findFInterval = Math.max(16, Math.min(200, parseNumericSetting(prefs.findFInterval, 100)));
     checkDelay = Math.round(findFInterval / 2);
-    rollingDelay = parseNumericSetting(settings.rollingDelay, 32);
-    pickupDelay = parseNumericSetting(settings.pickupDelay, 100);
-    timeMove = parseNumericSetting(settings.timeMove, 1000);
+    rollingDelay = autoPick ? 160 : parseNumericSetting(prefs.rollingDelay, 32);
+    pickupDelay = parseNumericSetting(prefs.pickupDelay, 100);
+    timeMove = parseNumericSetting(prefs.timeMove, 1000);
     timeMoveUp = Math.round(timeMove * 0.45);
     timeMoveDown = Math.round(timeMove * 0.55);
-    settings.detectRevival = parseNonNegativeIntegerSetting(settings.detectRevival);
-    settings.detectHealthBar = parseNonNegativeIntegerSetting(settings.detectHealthBar);
 
-    priorityTags = (settings.priorityTags ?? '').split("，").map(tag => tag.trim()).filter(tag => tag.length > 0);
-    excludeTags = (settings.excludeTags ?? '').split("，").map(tag => tag.trim()).filter(tag => tag.length > 0);
-    if (!pickup_Mode.includes("模板匹配")) {
-        excludeTags.push("沙暴");
-        log.warn("拾取模式不是模板匹配，无法处理沙暴路线，自动排除所有沙暴路线");
+    if (activeAutoPick !== undefined && activeAutoPick !== autoPick) {
+        dispatcher.ClearAllTriggers();
+        activeAutoPick = undefined;
     }
+    if (prefs.disableAsync) {
+        if (!await switchPartyIfNeeded(prefs.partyName)) return false;
+        targetItems = await groupTemplates();
+    } else {
+        const [team, templates] = await Promise.all([switchPartyIfNeeded(prefs.partyName), groupTemplates()]);
+        if (!team) return false;
+        targetItems = templates;
+    }
+    if (activeAutoPick === undefined) {
+        dispatcher.AddTrigger(new RealtimeTimer("AutoSkip"));
+        if (autoPick) dispatcher.AddTrigger(new RealtimeTimer("AutoPick"));
+        activeAutoPick = autoPick;
+    }
+    return true;
+}
 
-    efficiencyIndex = parseNumericSetting(settings.efficiencyIndex, 0.25);
-
-    const targets = routeSelectionTargets(settings);
-    targetEliteNum = targets.elite;
-    targetMonsterNum = targets.monster;
-    curiosityFactor = parseNumericSetting(settings.curiosityFactor, 0);
-    ignoreRate = parseNumericSetting(settings.ignoreRate, -1);
-
-    partyName = settings.partyName ?? "";
-    validateTeamMembers = (settings.validateTeamMembers ?? '')
-        .split('，')
-        .map(name => name.trim())
-        .filter(name => name.length > 0);
-    groupSettings = Array.from({ length: 10 }, (_, i) =>
-        settings[`tagsForGroup${i + 1}`] ?? ''
-    );
-    groupTags = groupSettings.map(str =>
-        str.split('，').map(tag => tag.trim()).filter(Boolean)
-    );
+async function groupTemplates() {
+    if (!pickup_Mode.includes("模板匹配")) return null;
+    if (!templateCache.has(pickup_Mode)) templateCache.set(pickup_Mode, await loadTargetItems());
+    const templates = templateCache.get(pickup_Mode);
+    // 上一组可能只启用了相关怪物材料。恢复后，本组重新按路线筛选。
+    for (const item of templates) item.enabled = true;
+    return templates;
 }
 
 /* ========================= HTML 配置面板 ========================= */
-const HTML_SHARED_ROUTE_FIELDS = [
-    "tagsForGroup2", "tagsForGroup3", "tagsForGroup4", "tagsForGroup5", "tagsForGroup6",
-    "tagsForGroup7", "tagsForGroup8", "tagsForGroup9", "tagsForGroup10", "targetEliteNum",
-    "targetMonsterNum", "priorityTags", "excludeTags", "efficiencyIndex",
-    "curiosityFactor", "ignoreRate"
-];
 
 function relativeFailureRoutePath(fullPath) {
     return String(fullPath).replace(/\\/g, "/").replace(/^pathing\//i, "");
@@ -410,7 +596,8 @@ function loadRouteFailures() {
         const entries = JSON.parse(raw);
         for (const entry of entries) {
             if (entry && typeof entry.path === "string" && Number.isSafeInteger(entry.count) && entry.count > 0) {
-                routeFailures.set(entry.path.toLowerCase(), { path: entry.path, count: entry.count, blocked: entry.blocked === true });
+                const path = relativeFailureRoutePath(entry.path);
+                routeFailures.set(path.toLowerCase(), { path, count: entry.count, blocked: entry.blocked === true });
             }
         }
     } catch (error) {
@@ -455,57 +642,14 @@ function applyRouteFailureSettings(limit, removedPaths) {
 }
 
 function htmlConfigAccountError(rawAccount) {
-    const value = String(rawAccount || "").trim();
-    if (!value) return "账户名称不能为空";
+    if (typeof rawAccount !== "string" || !rawAccount.trim()) return "账户名称不能为空";
+    const value = rawAccount;
     if (value === "." || value === ".." || /[\\/:*?"<>|\x00-\x1f]/.test(value) || /[. ]$/.test(value) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(value)) {
         return "账户名称不能包含路径符号、控制字符或 Windows 文件名保留名称";
     }
     return "";
 }
 
-function htmlStringList(value) {
-    return String(value || "").split(/[，,;；\r\n]+/).map(item => item.trim()).filter(Boolean);
-}
-
-function htmlParseRouteDescription(description) {
-    const result = { time: DEFAULT_ROUTE_TIME_SECONDS, monsterInfo: {} };
-    const text = String(description || "");
-    const timeMatch = text.match(/预计用时([\d.]+)秒/);
-    if (timeMatch) result.time = Number(timeMatch[1]) || DEFAULT_ROUTE_TIME_SECONDS;
-    const monsterMatch = text.match(/包含以下怪物：(.*?)。/);
-    if (!monsterMatch) return result;
-    monsterMatch[1].split("、").forEach(item => {
-        const parts = item.split("只");
-        if (parts.length < 2) return;
-        const count = Math.ceil(Number(parts[0].trim()) || 0);
-        const name = parts.slice(1).join("只").trim();
-        if (name && count > 0) result.monsterInfo[name] = count;
-    });
-    return result;
-}
-
-function htmlApplyHistoryTime(route, record, routeConfig) {
-    // 与 initializeCdTime/processPathings 保持一致：缺少记录时按 7 个 -1 初始化，
-    // 文件中的记录在落盘时为倒序，读取后需要翻转回运行时顺序。
-    const loaded = record && Array.isArray(record.records) ? record.records.slice().reverse() : [];
-    const values = [...new Array(RUN_RECORD_LIMIT).fill(-1), ...loaded]
-        .slice(-RUN_RECORD_LIMIT)
-        .filter(value => Number(value) > 0)
-        .map(Number);
-    const pool = [];
-    const curiosity = Math.max(0, Math.min(1, parseNumericSetting(routeConfig.curiosityFactor, 0)));
-    for (let index = 0; index < RUN_RECORD_LIMIT; index++) pool.push(index < values.length ? values[index] : route.t * (1 - curiosity));
-    const max = Math.max(...pool);
-    const min = Math.min(...pool);
-    const trimmed = pool.slice();
-    const maxIndex = trimmed.indexOf(max);
-    if (maxIndex >= 0) trimmed.splice(maxIndex, 1);
-    const minIndex = trimmed.indexOf(min);
-    if (minIndex >= 0) trimmed.splice(minIndex, 1);
-    if (trimmed.length) route.t = trimmed.reduce((sum, value) => sum + value, 0) / trimmed.length;
-}
-
-// 预览和运行都按怪物图鉴中的可能掉落补充标签，沿用路线的统一去重逻辑。
 function appendMonsterDropTags(tags, monster) {
     if (!Array.isArray(monster.item)) return;
     for (const item of monster.item) {
@@ -513,70 +657,12 @@ function appendMonsterDropTags(tags, monster) {
     }
 }
 
-async function getHtmlRouteCache() {
-    if (htmlRouteCachePromise) return htmlRouteCachePromise;
-    htmlRouteCachePromise = (async () => {
-        const monsterRaw = await file.readText("assets/monsterInfo.json");
-        monsterInfoObject = JSON.parse(monsterRaw);
-        const monsterMap = new Map(monsterInfoObject.map(item => [item.name, item]));
-        const files = await readFolder("pathing", "json");
-        const routes = [];
-        for (const entry of files) {
-            try {
-                const json = JSON.parse(await file.readText(entry.fullPath));
-                const info = json.info && typeof json.info === "object" ? json.info : {};
-                const parsed = htmlParseRouteDescription(info.description);
-                const tags = Array.isArray(info.tags) ? info.tags.slice() : [];
-                let m = 0, e = 0, moraM = 0, moraE = 0;
-                for (const [name, count] of Object.entries(parsed.monsterInfo)) {
-                    const monster = monsterMap.get(name);
-                    if (!monster) continue;
-                    if (monster.type === "普通") {
-                        m += count;
-                        moraM += count * 40.5 * monster.moraRate;
-                    } else if (monster.type === "精英") {
-                        e += count;
-                        moraE += count * 200 * monster.moraRate;
-                    }
-                    if (monster.moraRate > 1) {
-                        tags.push("高收益");
-                        if (monster.type === "精英") tags.push("精英高收益");
-                    }
-                    if (Array.isArray(monster.tags)) tags.push(...monster.tags);
-                    appendMonsterDropTags(tags, monster);
-                }
-                routes.push({
-                    fullPath: entry.fullPath,
-                    fileName: entry.fileName,
-                    relativePath: String(entry.fullPath).replace(/^pathing[\\/]/i, "").replace(/\\/g, "/"),
-                    description: String(info.description || ""),
-                    name: String(info.name || entry.fileName),
-                    tags: [...new Set(tags)],
-                    monsterInfo: parsed.monsterInfo,
-                    t: parsed.time,
-                    m, e, original_e: e, mora_m: moraM, mora_e: moraE,
-                    map_name: info.map_name || "Teyvat",
-                    map_match_method: info.map_match_method || "",
-                    positionCount: Array.isArray(json.positions) ? json.positions.length : 0
-                });
-            } catch (error) {
-                log.warn(`HTML 路线预览跳过无效路线 ${entry.fullPath}：${error.message}`);
-            }
-        }
-        return routes;
-    })().catch(error => {
-        htmlRouteCachePromise = null;
-        throw error;
-    });
-    return htmlRouteCachePromise;
-}
-
 // BGI 普通读取失败和空文件都返回空串。仅在回调明确报告文件或目录不存在时初始化。
-async function readAccountArray(path) {
+async function readAccountJson(path) {
     let readError;
     const raw = await file.readText(path, error => { readError = error; });
     if (readError) {
-        if (/^System\.IO\.(FileNotFoundException|DirectoryNotFoundException):/.test(readError)) return [];
+        if (/^System\.IO\.(FileNotFoundException|DirectoryNotFoundException):/.test(readError)) return undefined;
         throw new Error(`无法读取 ${path}，请检查文件占用和访问权限`);
     }
     if (!raw || !raw.trim()) throw new Error(`${path} 为空`);
@@ -586,8 +672,20 @@ async function readAccountArray(path) {
     } catch {
         throw new Error(`${path} 不是有效的 JSON`);
     }
+    return data;
+}
+
+async function readAccountArray(path) {
+    const data = await readAccountJson(path);
+    if (data === undefined) return [];
     if (!Array.isArray(data)) throw new Error(`${path} 的内容应为数组`);
     return data;
+}
+
+async function readItemBlacklist(account) {
+    const items = await readAccountArray(`blacklists/${account}.json`);
+    if (items.some(item => typeof item !== "string")) throw new Error("物品黑名单应为字符串数组");
+    return [...new Set(items)];
 }
 
 async function writeTextChecked(path, content) {
@@ -629,152 +727,6 @@ async function readHtmlRouteRecords(account) {
     }
 }
 
-function htmlRouteClone(route, record, routeConfig) {
-    const clone = {
-        ...route,
-        tags: [...route.tags],
-        monsterInfo: { ...route.monsterInfo },
-        records: record && Array.isArray(record.records)
-            ? [...new Array(RUN_RECORD_LIMIT).fill(-1), ...record.records.slice().reverse()].slice(-RUN_RECORD_LIMIT)
-            : new Array(RUN_RECORD_LIMIT).fill(-1),
-        items: record && Array.isArray(record.items) ? record.items : [],
-        cdTime: record?.cdTime || ""
-    };
-    htmlApplyHistoryTime(clone, record, routeConfig);
-    const ignoreRateValue = parseNumericSetting(routeConfig.ignoreRate, -1);
-    if (ignoreRateValue >= 0 && clone.e > 0 && !["精英高收益", "高危", "传奇"].some(tag => clone.tags.includes(tag)) && clone.m / clone.e > ignoreRateValue) {
-        clone.e = 0;
-        clone.mora_e = 0;
-    }
-    // 原运行逻辑在 ignoreRate 处理后才追加路径组自定义标签，保持顺序一致。
-    const text = `${clone.fullPath} ${clone.description}`;
-    const configuredGroups = Array.from({ length: 9 }, (_, index) => htmlStringList(routeConfig[`tagsForGroup${index + 2}`]));
-    configuredGroups.forEach(tags => tags.forEach(tag => { if (text.includes(tag)) clone.tags.push(tag); }));
-    clone.tags = [...new Set(clone.tags)];
-    const cd = record?.cdTime ? new Date(record.cdTime) : new Date(0);
-    clone.cdTime = Number.isNaN(cd.getTime()) ? "" : cd.toISOString();
-    return clone;
-}
-
-async function buildHtmlRoutePreview(payload) {
-    const source = payload && payload.settings ? payload.settings : settings;
-    const account = String(source.accountName || accountName || "默认账户").trim() || "默认账户";
-    const records = await readHtmlRouteRecords(account);
-    const recordMap = new Map(records.map(record => [String(record.fileName || ""), record]));
-    const restoredPaths = new Set((payload?.removedRoutes || []).map(path => path.toLowerCase()));
-    const routeConfig = source;
-    const cached = await getHtmlRouteCache();
-    const routes = cached.map(route => htmlRouteClone(route, recordMap.get(route.fileName), routeConfig));
-    const currentMode = HTML_CONFIG_SELECTS.operationMode.includes(String(source.operationMode)) ? String(source.operationMode) : "运行锄地路线";
-    if (currentMode === "启用仅指定怪物模式") {
-        const targets = htmlStringList(source.targetMonsters);
-        routes.forEach(route => {
-            const key = route.relativePath.toLowerCase();
-            const blocked = routeFailures.get(key)?.blocked && !restoredPaths.has(key);
-            route.selected = !blocked && targets.some(target => `${route.fullPath} ${route.description}`.includes(target));
-            route.group = route.selected ? 1 : 0;
-        });
-    } else {
-        let priorities = htmlStringList(source.priorityTags);
-        let excludes = htmlStringList(source.excludeTags);
-        if (!String(source.pickup_Mode || "").includes("模板匹配")) excludes = [...new Set([...excludes, "沙暴"])];
-        const oldSortMode = settings.sortMode;
-        const oldPreviewMode = htmlPreviewMode;
-        settings.sortMode = HTML_CONFIG_SELECTS.sortMode.includes(String(source.sortMode)) ? String(source.sortMode) : "高收益优先";
-        htmlPreviewMode = true;
-        try {
-            await markPathings(routes, priorities, excludes, restoredPaths);
-            const { elite, monster } = routeSelectionTargets(source);
-            await findBestRouteGroups(routes, parseNumericSetting(source.efficiencyIndex, 0.25), elite, monster);
-            await assignGroups(routes, Array.from({ length: 10 }, (_, index) => htmlStringList(source[`tagsForGroup${index + 1}`])));
-        } finally {
-            settings.sortMode = oldSortMode;
-            htmlPreviewMode = oldPreviewMode;
-        }
-    }
-    const groupSummary = [];
-    for (let group = 1; group <= 10; group++) {
-        const selected = routes.filter(route => route.selected && route.group === group);
-        groupSummary.push({
-            group,
-            name: `路径组${["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][group - 1]}`,
-            configuredTags: group === 1 ? "" : String(source[`tagsForGroup${group}`] || ""),
-            routeCount: selected.length,
-            elites: selected.reduce((sum, route) => sum + (route.e || 0), 0),
-            monsters: selected.reduce((sum, route) => sum + (route.m || 0), 0),
-            estimatedTime: selected.reduce((sum, route) => sum + (route.t || 0), 0)
-        });
-    }
-    const selectedRoutes = routes.filter(route => route.selected);
-    const currentGroup = HTML_CONFIG_SELECTS.groupIndex.indexOf(String(source.groupIndex || "路径组一")) + 1 || 1;
-    return {
-        currentGroup,
-        total: {
-            routeCount: selectedRoutes.length,
-            elites: selectedRoutes.reduce((sum, route) => sum + (route.e || 0), 0),
-            monsters: selectedRoutes.reduce((sum, route) => sum + (route.m || 0), 0),
-            estimatedTime: selectedRoutes.reduce((sum, route) => sum + (route.t || 0), 0)
-        },
-        groups: groupSummary,
-        routes: routes.map(route => ({
-            path: route.relativePath,
-            fileName: route.fileName,
-            name: route.name,
-            tags: route.tags,
-            description: route.description,
-            e: route.e,
-            m: route.m,
-            t: route.t,
-            selected: Boolean(route.selected),
-            group: route.group || 0,
-            cdTime: route.cdTime,
-            records: Array.isArray(route.records) ? route.records.slice() : [],
-            items: Array.isArray(route.items) ? route.items.slice() : [],
-            available: !route.cdTime || Date.now() > new Date(route.cdTime).getTime()
-        }))
-    };
-}
-
-function htmlSettingSnapshot() {
-    const result = {};
-    [...HTML_RUNTIME_FIELDS, ...HTML_ROUTE_FIELDS].forEach(name => { result[name] = settings[name] ?? ""; });
-    if (!HTML_CONFIG_SELECTS.htmlTheme.includes(result.htmlTheme)) result.htmlTheme = "浅蓝";
-    result.routeFailureLimit = parseNonNegativeIntegerSetting(settings.routeFailureLimit);
-    if (!result.operationMode || result.operationMode === "强制刷新所有运行记录") result.operationMode = "运行锄地路线";
-    if (!result.openHtmlConfig && result.openHtmlConfig !== false) result.openHtmlConfig = true;
-    return result;
-}
-
-async function collectHoeingHtmlInformation(account, preview) {
-    const records = await readHtmlRouteRecords(account);
-    let blacklistValues = [];
-    try {
-        const value = await readAccountArray(`blacklists/${account}.json`);
-        blacklistValues = value.map(item => String(item)).filter(Boolean);
-        lastFileErrors.previewBlacklist = null;
-    } catch (error) {
-        if (shouldLogFileError("previewBlacklist", account, error.message)) {
-            log.warn(`${error.message}，预览暂不显示黑名单`);
-        }
-    }
-    const currentNames = new Set((preview?.routes || []).map(route => route.fileName));
-    const staleRecords = records.filter(record => !currentNames.has(String(record.fileName || ""))).length;
-    const duplicateMap = new Map();
-    (preview?.routes || []).forEach(route => duplicateMap.set(route.fileName, (duplicateMap.get(route.fileName) || 0) + 1));
-    return {
-        blacklist: blacklistValues,
-        diagnostics: {
-            account,
-            routeFiles: preview?.routes?.length || 0,
-            routeRecords: records.length,
-            staleRecords,
-            duplicateRouteNames: [...duplicateMap.values()].filter(count => count > 1).length,
-            historyEntries: records.reduce((sum, record) => sum + (record.records || []).filter(v => Number.isFinite(v) && v > 0).length, 0),
-            blacklistCount: blacklistValues.length
-        }
-    };
-}
-
 // 仅在面板初始化时从原始路线构建词库，避免把分组输入临时生成的标签当成候选。
 function buildHtmlRouteKeywords(routes) {
     const builtInTags = ["水免", "次数盾", "高危", "传奇", "蕈兽", "小怪", "沙暴", "狭窄地形",
@@ -795,67 +747,71 @@ function buildHtmlRouteKeywords(routes) {
     return { builtInTags, tags: allowed(tags), drops: allowed(drops), monsters: allowed(monsters), folders: allowed(folders), files: allowed(files) };
 }
 
-async function collectHoeingHtmlModel() {
-    const settingsSnapshot = htmlSettingSnapshot();
-    const preview = await buildHtmlRoutePreview({ settings: settingsSnapshot });
-    const information = await collectHoeingHtmlInformation(String(settingsSnapshot.accountName || "默认账户"), preview);
+// 未打开过原生配置的脚本项可能只有宿主的临时 settings，结束时不能持久化。
+function hasScriptSettings() {
+    return ["groupIndex", "operationMode", "accountName", "openHtmlConfig", "pathGroupRun", "htmlTheme",
+        "routeFailureLimit", "routeFailureState", ...Object.keys(SHARED_DEFAULTS), ...Object.keys(SCRIPT_DEFAULTS)]
+        .some(key => settings[key] != null);
+}
+
+async function buildHtmlRoutePreview(profile, records) {
+    const { routes, gain, elite, monster } = await planRoutes(profile, records, true);
+    if (profile.mode !== "target") {
+        const bins = new Map();
+        for (const p of routes) {
+            if (!p.selected) continue;
+            if (!bins.has(p.group)) bins.set(p.group, []);
+            bins.get(p.group).push(p);
+        }
+        for (const [id, items] of bins) {
+            sortGroupRoutes(items, groupPreferences(profile, id).sortMode);
+            items.forEach((route, rank) => { route.rank = rank; });
+        }
+    }
     return {
-        settings: settingsSnapshot,
-        blockedRoutes: [...routeFailures.values()].filter(entry => entry.blocked),
-        routeFields: HTML_ROUTE_FIELDS,
-        runtimeFields: HTML_RUNTIME_FIELDS,
-        selects: HTML_CONFIG_SELECTS,
-        keywords: buildHtmlRouteKeywords(await getHtmlRouteCache()),
-        preview,
-        information,
-        startupDiagnostics: { hostModelReadyAt: Date.now() }
+        gain, elite, monster,
+        routes: routes.map(p => ({
+            group: p.group, rank: p.rank, e: p.e, t: p.t, tags: p.tags, blocked: p.blocked,
+            selected: !!p.selected, noSand: p.noSand, excluded: p.excluded
+        }))
     };
 }
 
-function validateHoeingHtmlConfig(payload, model) {
-    const data = payload && payload.settings ? payload.settings : {};
-    const errors = [];
-    const accountError = htmlConfigAccountError(data.accountName);
-    if (accountError) errors.push(accountError);
-    if (!HTML_CONFIG_SELECTS.operationMode.includes(String(data.operationMode || ""))) errors.push("执行模式无效");
-    if (!HTML_CONFIG_SELECTS.groupIndex.includes(String(data.groupIndex || ""))) errors.push("路径组选择无效");
-    if (!HTML_CONFIG_SELECTS.sortMode.includes(String(data.sortMode || ""))) errors.push("路线排序方式无效");
-    if (!HTML_CONFIG_SELECTS.pickupMode.includes(String(data.pickup_Mode || ""))) errors.push("拾取模式无效");
-    ["targetEliteNum", "targetMonsterNum", "efficiencyIndex", "curiosityFactor", "ignoreRate"].forEach(name => {
-        if (data[name] !== "" && !Number.isFinite(Number(data[name]))) errors.push(`${name} 必须是数字`);
+async function accountView(session) {
+    const { account, profile } = session;
+    const catalog = await getRouteCatalog();
+    const records = session.create ? [] : await readHtmlRouteRecords(account);
+    session.records = records;
+    const byName = new Map(records.map(r => [r.fileName, r]));
+    const names = new Set(catalog.map(p => p.fileName));
+    const history = catalog.map(p => {
+        const record = byName.get(p.fileName);
+        const time = new Date(record?.cdTime ?? 0);
+        return { raw: (record?.records || []).slice(0, RUN_RECORD_LIMIT).reverse(), items: record?.items || [],
+            cd: Number.isFinite(time.getTime()) ? time.toISOString() : "" };
     });
-    if (!/^\d+$/.test(String(data.routeFailureLimit)) || !Number.isSafeInteger(Number(data.routeFailureLimit))) errors.push("连续失败次数必须是非负整数");
-    if (Number(data.curiosityFactor) < 0 || Number(data.curiosityFactor) > 1) errors.push("好奇系数必须在 0 到 1 之间");
-    if (Number(data.efficiencyIndex) < 0) errors.push("效率权衡因数不能小于 0");
-    if (String(data.pickup_Mode || "").includes("模板匹配") && (Number(data.findFInterval) < 16 || Number(data.findFInterval) > 200)) errors.push("识别间隔必须在 16 到 200 之间");
-    if (String(data.operationMode) === "启用仅指定怪物模式" && !htmlStringList(data.targetMonsters).length) errors.push("仅指定怪物模式必须填写目标怪物");
-    const original = model?.settings || {};
-    if (String(data.groupIndex) !== "路径组一") {
-        const changedRouteConfig = HTML_ROUTE_FIELDS.some(name => String(data[name] ?? "") !== String(original[name] ?? ""));
-        if (changedRouteConfig) errors.push("当前不处于路径组一，路线选择配置无效；请切换到路径组一后再修改和保存");
-    }
-    return errors;
+    return {
+        account, profile, history, create: session.create,
+        stale: records.filter(r => !names.has(r.fileName)).length,
+        recordError: lastFileErrors.previewRecords?.account === account ? lastFileErrors.previewRecords.message : "",
+        preview: await buildHtmlRoutePreview(profile, records)
+    };
 }
 
-async function applyHoeingHtmlConfig(payload, model) {
-    const data = payload.settings || {};
-    const isGroupOne = String(data.groupIndex) === "路径组一";
-    if (isGroupOne) {
-        const account = String(data.accountName || "默认账户").trim();
-        const shared = {};
-        HTML_SHARED_ROUTE_FIELDS.forEach(name => { shared[name] = data[name] ?? ""; });
-        await writeTextChecked(`settings/${account}.json`, JSON.stringify(shared, null, 2));
-        HTML_SHARED_ROUTE_FIELDS.forEach(name => { settings[name] = shared[name]; });
-        settings.accountName = account;
-    }
-    HTML_RUNTIME_FIELDS.forEach(name => {
-        if (name === "openHtmlConfig") return;
-        if (name === "htmlTheme" && !HTML_CONFIG_SELECTS.htmlTheme.includes(data[name])) return;
-        if (Object.prototype.hasOwnProperty.call(data, name)) settings[name] = data[name];
-    });
-    settings.operationMode = data.operationMode === "强制刷新所有运行记录" ? "运行锄地路线" : String(data.operationMode || "运行锄地路线");
-    applyRouteFailureSettings(parseNonNegativeIntegerSetting(data.routeFailureLimit), payload.removedRoutes || []);
-    return { groupIndex: String(data.groupIndex), routeConfigSaved: isGroupOne };
+async function collectHoeingHtmlModel(session) {
+    const routes = await getRouteCatalog();
+    const templates = await readFolder("assets/targetItems", "png");
+    return {
+        ...await accountView(session),
+        initialized: hasScriptSettings(),
+        accounts: accountNames(session.account),
+        blockedRoutes: [...routeFailures.values()].filter(entry => entry.blocked),
+        routes: routes.map(p => ({ fullPath: p.fullPath.replace(/\\/g, "/"), fileName: p.fileName,
+            relativePath: p.relativePath, m: p.m, monsterInfo: p.monsterInfo, description: p.description })),
+        keywords: buildHtmlRouteKeywords(routes),
+        itemCatalog: templates.map(item => [item.fileName.replace(/\.png$/i, ""),
+            item.fullPath.includes("怪物掉落材料") ? "怪物材料" : "其他", item.folderPathArray.slice(2).join("/")])
+    };
 }
 
 function defaultHoeingCdTime() {
@@ -864,10 +820,10 @@ function defaultHoeingCdTime() {
 }
 
 async function refreshHoeingRecords(account, mode) {
-    const cached = await getHtmlRouteCache();
+    const cached = await getRouteCatalog();
     if (!cached.length) throw new Error("未读取到有效路线，已取消记录操作");
-    const existing = mode === "clearHistory" ? [] : await readRouteRecords(account);
-    const recordMap = new Map(existing.map(record => [record.fileName, record]));
+    const existing = await readRouteRecords(account);
+    const recordMap = new Map((mode === "clearHistory" ? [] : existing).map(record => [record.fileName, record]));
     const cd = defaultHoeingCdTime();
     const result = cached.map(route => {
         const old = recordMap.get(route.fileName) || {};
@@ -883,88 +839,123 @@ async function refreshHoeingRecords(account, mode) {
     return result.length;
 }
 
-async function openHoeingHtmlConfigPanel() {
-    if (settings.openHtmlConfig === false || String(settings.openHtmlConfig).toLowerCase() === "false") return true;
+async function openHoeingHtmlConfigPanel(session) {
     if (typeof htmlMask === "undefined") {
         log.error("当前 BetterGI 未提供 HTML 配置面板能力，请升级到 0.62.0 或更高版本");
         return false;
     }
-    let model = null;
+    let windowId;
     try {
-        model = await collectHoeingHtmlModel();
+        const model = await collectHoeingHtmlModel(session);
         await genshin.returnMainUi();
-        htmlPanelWindowId = htmlMask.show(HTML_CONFIG_PATH, HTML_CONFIG_ID);
-        htmlMask.setClickThrough(htmlPanelWindowId, false);
-        htmlMask.send(htmlPanelWindowId, "/init", JSON.stringify(model));
-        while (htmlMask.exists(htmlPanelWindowId)) {
+        windowId = htmlMask.show(HTML_CONFIG_PATH, HTML_CONFIG_ID);
+        htmlMask.setClickThrough(windowId, false);
+        htmlMask.send(windowId, "/init", JSON.stringify(model));
+        while (htmlMask.exists(windowId)) {
             await sleep(1);
-            const raw = await htmlMask.receive(htmlPanelWindowId, 500);
+            const raw = await htmlMask.receive(windowId, 500);
             if (!raw) continue;
             let message;
             try { message = JSON.parse(raw); } catch { continue; }
-            if (message.url === "/cancel") {
-                htmlMask.close(htmlPanelWindowId);
-                return false;
-            }
-            if (message.url === "/diagnostic") {
-                htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: true }));
-                continue;
-            }
-            if (message.url === "/preview") {
-                try {
-                    const payload = message.data || {};
-                    const preview = await buildHtmlRoutePreview(payload);
-                    const previewSettings = payload.settings || {};
-                    const previewAccount = String(previewSettings.accountName || accountName || "默认账户").trim() || "默认账户";
-                    const information = await collectHoeingHtmlInformation(previewAccount, preview);
-                    htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: true, preview, information }));
-                } catch (error) {
-                    htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: false, errors: [error.message] }));
-                }
-                continue;
-            }
-            if (message.url === "/refresh-records") {
-                const account = String(message.data?.account || model.settings.accountName || "").trim();
-                const accountError = htmlConfigAccountError(account);
-                if (accountError) {
-                    htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: false, errors: [accountError] }));
-                    continue;
-                }
-                try {
-                    const count = await refreshHoeingRecords(account, String(message.data?.mode || "resetCd"));
-                    const preview = await buildHtmlRoutePreview(message.data);
-                    const information = await collectHoeingHtmlInformation(account, preview);
-                    htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: true, count, preview, information }));
-                } catch (error) {
-                    htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: false, errors: [error.message] }));
-                }
-                continue;
-            }
-            if (message.url !== "/save") continue;
-            const errors = validateHoeingHtmlConfig(message.data, model);
-            if (errors.length) {
-                htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: false, errors }));
-                continue;
-            }
+            const { url, requestId, data } = message;
+            if (url === "/cancel") return false;
+            const respond = value => htmlMask.respond(windowId, requestId, JSON.stringify(value));
             try {
-                const result = await applyHoeingHtmlConfig(message.data, model);
-                htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: true, result }));
-                await sleep(80);
-                htmlMask.close(htmlPanelWindowId);
-                return true;
+                if (url === "/account") {
+                    const create = data.create === true;
+                    if (!create && !model.accounts.includes(data.account)) throw new Error("请选择已有账户");
+                    const next = await loadAccount(data.account, create, true);
+                    const view = await accountView(next);
+                    Object.assign(session, next);
+                    respond({ ok: true, view });
+                } else if (data?.account !== session.account) {
+                    throw new Error("账户已经切换，请重新操作");
+                } else if (url === "/preview") {
+                    respond({ ok: true, preview: await buildHtmlRoutePreview(data.profile, session.records) });
+                } else if (url === "/refresh-records") {
+                    if (session.create) throw new Error("请先保存新增账户");
+                    if (!["clearHistory", "resetCd"].includes(data.mode)) throw new Error("未知的记录操作");
+                    await refreshHoeingRecords(session.account, data.mode);
+                    respond({ ok: true, view: await accountView(session) });
+                } else if (url === "/save") {
+                    if (!model.initialized && (session.create || session.account !== model.account ||
+                        JSON.stringify(data.profile) !== JSON.stringify(session.profile))) {
+                        throw new Error("当前脚本项尚未初始化，请取消本次运行，先在 BGI 打开一次自定义配置后再编辑");
+                    }
+                    await saveAccount(session, data.profile, true);
+                    respond({ ok: true });
+                    await sleep(80);
+                    return true;
+                } else {
+                    throw new Error("未知面板操作");
+                }
             } catch (error) {
-                htmlMask.respond(htmlPanelWindowId, message.requestId, JSON.stringify({ ok: false, errors: [`保存配置失败：${error.message}`] }));
+                respond({ ok: false, error: error.message });
             }
         }
         return false;
     } catch (error) {
-        if (htmlPanelWindowId) {
-            try { htmlMask.close(htmlPanelWindowId); } catch { /* 窗口可能已关闭 */ }
-        }
-        log.error(`打开 HTML 配置面板失败：${error.message}`);
+        log.error(`HTML 配置面板运行失败：${error.message}`);
         return false;
     } finally {
-        htmlPanelWindowId = null;
+        if (windowId && htmlMask.exists(windowId)) htmlMask.close(windowId);
+    }
+}
+
+/* ========================= 路线进度浮窗 ========================= */
+
+function createGroupProgress(routes, group, theme) {
+    if (typeof htmlMask === "undefined" || progressWindow === null) return;
+    const plan = routes.map(p => ({
+        readyAt: new Date(p.cdTime).getTime(),
+        seconds: Number.isFinite(p.t) && p.t > 0 ? p.t : DEFAULT_ROUTE_TIME_SECONDS
+    }));
+    let planned = 0, actual = 0;
+    return {
+        start(index, startedAt) {
+            const route = routes[index - 1];
+            const pace = planned > 0 ? actual / planned : 1;
+            // 只在进入新路线时核一次后续冷却。序号和日志一致，估时不含仍在冷却的路线。
+            let following = 0;
+            for (let i = index; i < plan.length; i++) {
+                if (!(plan[i].readyAt > startedAt)) following += plan[i].seconds;
+            }
+            return {
+                visible: false, theme, group, index, total: routes.length, startedAt,
+                routeName: route.fileName.replace(/\.json$/i, ""), description: route.description.trim(),
+                currentSeconds: plan[index - 1].seconds * pace, followingSeconds: following * pace
+            };
+        },
+        success(index, pathTime) {
+            if (pathTime <= 0) return;
+            planned += plan[index - 1].seconds;
+            actual += pathTime / 1000;
+        }
+    };
+}
+
+function closeProgressWindow() {
+    const id = progressWindow;
+    progressWindow = null;
+    if (!id) return;
+    try { htmlMask.close(id); } catch { /* 宿主结束脚本时也会回收窗口。 */ }
+}
+
+function updateRouteProgress(progress, frame) {
+    if (!progress || progressWindow === null) return;
+    try {
+        const visible = !!frame && frame.find(mainUIRo).isExist();
+        if (visible === progress.visible) return;
+        if (!progressWindow) {
+            progressWindow = htmlMask.show("assets/progress.html", "auto-hoeing-progress") || null;
+            if (!progressWindow) return;
+            htmlMask.setClickThrough(progressWindow, true);
+        }
+        progress.visible = visible;
+        htmlMask.send(progressWindow, "/progress", JSON.stringify(visible ? progress : { visible: false }));
+    } catch (error) {
+        closeProgressWindow();
+        log.warn("路线进度浮窗已停用：" + error.message);
     }
 }
 
@@ -1009,28 +1000,109 @@ async function rotateWarnIfAccountEmpty() {
  * 最终产出：已标记 selected + group 的最优路线集合
  * ====================================================================== */
 
-/**
- * 路线预处理核心函数
- * 1. 读取 assets/monsterInfo.json 建立怪物-收益映射表
- * 2. 扫描 pathing/ 目录下所有 *.json 路线文件，反序列化 info.description
- *    提取「预计用时」与「怪物清单」并计算普通/精英怪数量及对应摩拉收益
- * 3. 根据 settings.ignoreRate 过滤高小怪占比路线
- * 4. 若开启自我优化且存在历史运行时长，则对「预计用时」做削峰填谷取均值
- * 返回已附加 {t, m, e, mora_m, mora_e, tags, map_name, ...} 的完整路径对象数组
- * 依赖全局：settings、accountName、file、initializeCdTime、readFolder
- */
-async function processPathings() {
+async function readRouteIndex() {
+    let raw, readError;
+    try {
+        raw = await file.readText(ROUTE_INDEX_PATH, error => { readError = error; });
+    } catch (error) {
+        readError = error;
+    }
+    if (readError && !/^System\.IO\.(FileNotFoundException|DirectoryNotFoundException):/.test(readError)) {
+        log.warn("无法读取内置路线索引，本次直接读取路线文件并跳过索引更新");
+        return null;
+    }
+    try {
+        const index = JSON.parse(raw);
+        if (index && typeof index === "object" && !Array.isArray(index)) return index;
+    } catch { /* 索引缺失或损坏时从实际读到的路线重建。 */ }
+    log.warn("内置路线索引缺失或损坏，将从路线文件重建");
+    return {};
+}
+
+function isCustomRoute(relativePath) {
+    return /^0-保留[\\/]/.test(relativePath);
+}
+
+// 只比较原文件中的字段，不把怪物、掉落物或用户分组派生的标签写进索引。
+function updateRouteIndex(fullPath, info) {
+    const key = relativeFailureRoutePath(fullPath);
+    if (!routeIndex || isCustomRoute(key) || Array.isArray(info)) return;
+    const description = info.description ?? "";
+    const tags = info.tags || [];
+    if (typeof description !== "string" || !tags.every(tag => typeof tag === "string")) return;
+    const old = routeIndex[key];
+    if (old?.description === description && Array.isArray(old.tags) &&
+        old.tags.length === tags.length && tags.every((tag, i) => tag === old.tags[i])) return;
+    routeIndex[key] = { description, tags };
+    routeIndexDirty = true;
+}
+
+async function saveRouteIndex() {
+    if (!routeIndexDirty) return;
+    routeIndexDirty = false;
+    try {
+        const lines = Object.keys(routeIndex).filter(key => !isCustomRoute(key)).sort()
+            .map(key => "    " + JSON.stringify(key) + ": " + JSON.stringify(routeIndex[key]));
+        await writeTextChecked(ROUTE_INDEX_PATH, "{\r\n" + lines.join(",\r\n") + "\r\n}\r\n");
+    } catch {
+        routeIndex = null;
+        log.warn("内置路线索引写入失败，本次不再更新索引，路线仍可正常使用");
+    }
+}
+
+async function readRouteFile(fullPath, content) {
+    let route;
+    try {
+        route = JSON.parse(content ?? await file.readText(fullPath));
+    } catch (error) {
+        log.error(`读取或解析路线文件失败，跳过 ${fullPath}：${error.message}`);
+        return null;
+    }
+    if (!route?.info || typeof route.info !== "object" || !Array.isArray(route.positions)) {
+        log.error(`路线文件结构无效，跳过 ${fullPath}：缺少 info 或 positions`);
+        return null;
+    }
+    if (route.info.tags !== undefined && !Array.isArray(route.info.tags)) {
+        log.error(`路线文件标签格式无效，跳过 ${fullPath}：info.tags 必须为数组`);
+        return null;
+    }
+    updateRouteIndex(fullPath, route.info);
+    return route;
+}
+
+async function readRouteForRun(pathing) {
+    if (pathing.source) return pathing.source;
+    const route = await readRouteFile(pathing.fullPath);
+    if (routeIndexDirty) await saveRouteIndex();
+    // 浮窗使用实读说明，已经确定的选线、分组和估时不重算。
+    if (route) pathing.description = typeof route.info.description === "string" ? route.info.description : "";
+    return route;
+}
+
+// 时限判断可能回神像并等待。先确认首条原件可读，再判断时限、切队和启动触发器。
+async function prepareFirstRoute(routes) {
+    const now = Date.now();
+    for (let i = 0; i < routes.length; i++) {
+        const route = routes[i];
+        if (new Date(route.cdTime).getTime() > now) continue;
+        route.source = await readRouteForRun(route);
+        if (route.source) return route;
+        routes.splice(i--, 1); // 只从本组的局部列表移除，不覆盖完整路线表及历史。
+    }
+    return null;
+}
+
+// 共用一份无账户状态的路线元数据。切换账户、预览或正式选线时单独附加历史和分组标签。
+async function getRouteCatalog() {
+    if (routeCatalog) return routeCatalog;
     // 读取怪物信息
     const monsterInfoContent = await file.readText("assets/monsterInfo.json");
     monsterInfoObject = JSON.parse(monsterInfoContent);
 
-    // 读取路径文件夹中的所有文件
+    // 以实际目录决定路线和遍历顺序。内置索引只提供选线用的描述和标签。
     log.info("开始读取路径文件");
-    let pathings = await readFolder("pathing", "json");
-
-    //加载路线cd信息
-    log.info("路径文件读取完成，开始加载cd信息");
-    const previousRecords = await initializeCdTime(pathings, accountName);
+    const pathings = await readFolder("pathing", "json");
+    routeIndex = await readRouteIndex();
 
     // 定义解析 description 的函数
     function parseDescription(desc) {
@@ -1063,34 +1135,22 @@ async function processPathings() {
     }
     let index = 0;
     const validPathings = [];
-    log.info("cd信息加载完成，开始处理路线详细信息");
+    log.info("开始处理路线详细信息");
     // 遍历每个路径文件并处理
     for (const pathing of pathings) {
         index++;
         pathing.index = index;
-        let parsedContent;
-        try {
-            const pathingContent = await file.readText(pathing.fullPath);
-            parsedContent = JSON.parse(pathingContent);
-        } catch (error) {
-            log.error(`读取或解析路线文件失败，跳过 ${pathing.fullPath}：${error.message}`);
-            continue;
+        pathing.relativePath = relativeFailureRoutePath(pathing.fullPath);
+        let info = isCustomRoute(pathing.relativePath) ? null : routeIndex?.[pathing.relativePath];
+        if (typeof info?.description !== "string" ||
+            !Array.isArray(info.tags) || !info.tags.every(tag => typeof tag === "string")) {
+            // 未收录的路线按原文件解析，跑到这一条时复用读取结果。
+            pathing.source = await readRouteFile(pathing.fullPath);
+            if (!pathing.source) continue;
+            info = pathing.source.info;
         }
-
-        if (!parsedContent.info || typeof parsedContent.info !== "object" ||
-            !Array.isArray(parsedContent.positions)) {
-            log.error(`路线文件结构无效，跳过 ${pathing.fullPath}：缺少 info 或 positions`);
-            continue;
-        }
-
-        const description = typeof parsedContent.info.description === "string"
-            ? parsedContent.info.description
-            : "";
-        if (parsedContent.info.tags !== undefined && !Array.isArray(parsedContent.info.tags)) {
-            log.error(`路线文件标签格式无效，跳过 ${pathing.fullPath}：info.tags 必须为数组`);
-            continue;
-        }
-        pathing.tags = parsedContent.info.tags || [];
+        const description = typeof info.description === "string" ? info.description : "";
+        pathing.tags = [...(info.tags || [])];
 
         // 解析 description 获取预计用时和怪物信息
         const routeInfo = parseDescription(description);
@@ -1134,103 +1194,97 @@ async function processPathings() {
             }
         }
 
-        // ===== 根据 ignoreRate 过滤 =====
-        if (ignoreRate >= 0) {
-            const protectTags = ['精英高收益', '高危', '传奇'];
-            const hasProtectTag = protectTags.some(tag => pathing.tags.includes(tag));
-
-            if (!hasProtectTag && pathing.e > 0) {          // ① 先保证有精英
-                const ratio = pathing.m / pathing.e;        // ② 再计算比例（e 已 > 0）
-                if (ratio > ignoreRate) {                  // ③ 比例达标才清零
-                    pathing.e = 0;
-                    pathing.mora_e = 0;
-                }
-            }
-        }
-
-        const allTags = [...new Set(groupTags.slice(1).flat())];
-        const textToMatch = (pathing.fullPath + " " + (description || ""));
-        allTags.forEach(tag => {
-            if (textToMatch.includes(tag)) {
-                pathing.tags.push(tag);
-            }
-        });
-
+        pathing.description = description;
         // 去除重复标签
         pathing.tags = [...new Set(pathing.tags)];
-        // 处理 map_name 属性
-        pathing.map_name = parsedContent.info?.map_name || "Teyvat"; // 如果有 map_name，则使用其值，否则默认为 "Teyvat"
-        // 处理 map_match_method 属性
-        pathing.map_match_method = parsedContent.info?.map_match_method || ""; // 如果有 map_match_method，则使用其值，否则默认为空字符串
         validPathings.push(pathing);
     }
-    pathings = validPathings;
-    // 目录枚举或个别路线解析失败时，后续写回仍保留这些路线的历史。
-    const loadedNames = new Set(pathings.map(p => p.fileName));
-    unloadedRouteRecords = previousRecords.filter(record => !loadedNames.has(record.fileName));
-
-    for (const pathing of pathings) {
-        if (pathing.records) {
-            // 好奇系数：全局已解析，此处仅做 0-1 边界限制
-            let cf = curiosityFactor;
-            if (cf < 0) cf = 0;
-            if (cf > 1) cf = 1;
-
-            // 2. 构造 7 条内部样本
-            const raw = Array.isArray(pathing.records) ? pathing.records.filter(v => v > 0) : [];
-            const pool = [];
-    for (let i = 0; i < RUN_RECORD_LIMIT; i++) {
-                pool.push(i < raw.length ? raw[i] : pathing.t * (1 - cf)); // 补齐时带好奇系数
-            }
-
-            // 3. 削峰填谷 → 均值
-            const copy = [...pool];
-            const max = Math.max(...copy);
-            const min = Math.min(...copy);
-            const maxIdx = copy.indexOf(max);
-            const minIdx = copy.indexOf(min);
-            if (maxIdx > -1) copy.splice(maxIdx, 1);
-            if (minIdx > -1 && copy.length) copy.splice(copy.indexOf(min), 1);
-
-            const avg = copy.reduce((a, b) => a + b, 0) / copy.length;
-            pathing.t = avg;
-        }
-    }
-    log.info("预处理阶段完成");
-    return pathings; // 返回处理后的 pathings 数组
+    await saveRouteIndex(); // 批量补齐缺项，整份索引重建也只写一次。
+    routeCatalog = validPathings;
+    return routeCatalog;
 }
 
-/**
- * 路线打标与过滤
- * 1. 若路线文件名、已有标签或所含怪物名命中 excludeTags，置 unavailable
- * 2. 命中 priorityTags 的路线打上 prioritized 标记，后续选路时会被优先保留
- * 3. 最终给每条路线新增：
- *    available（bool）- 是否可参与后续选路
- *    prioritized（bool）- 是否优先保留
- * 依赖：pathings、priorityTags、excludeTags
- */
-async function markPathings(pathings, priorityTags, excludeTags, restoredPaths = new Set()) {
-    pathings.forEach(pathing => {
-        pathing.tags = pathing.tags || [];
-        pathing.monsterInfo = pathing.monsterInfo || {};
-        pathing.prioritized = false;
+function selectedTags(route) {
+    const tags = route.tags.filter(tag => tag !== "小怪");
+    if (route.e === 0 && !tags.includes("传奇") && !tags.includes("高危")) tags.push("小怪");
+    return tags;
+}
 
-        const key = relativeFailureRoutePath(pathing.fullPath).toLowerCase();
-        const blocked = routeFailures.get(key)?.blocked && !restoredPaths.has(key);
-        pathing.available = !blocked && !excludeTags.some(excludeTag => {
-            const fullPathContainsExcludeTag = pathing.fullPath && pathing.fullPath.includes(excludeTag);
-            const tagsContainExcludeTag = pathing.tags.some(tag => tag.includes(excludeTag));
-            const monsterInfoContainsExcludeTag = Object.keys(pathing.monsterInfo).some(monsterName => monsterName.includes(excludeTag));
-            return fullPathContainsExcludeTag || tagsContainExcludeTag || monsterInfoContainsExcludeTag;
-        });
+function matchingGroup(groups, tags) {
+    return groups.find(g => g.tags.some(tag => tags.includes(tag)))?.id || "rest";
+}
 
-        pathing.prioritized = priorityTags.some(priorityTag => {
-            const fullPathContainsPriorityTag = pathing.fullPath && pathing.fullPath.includes(priorityTag);
-            const tagsContainPriorityTag = pathing.tags.some(tag => tag.includes(priorityTag));
-            const monsterInfoContainsPriorityTag = Object.keys(pathing.monsterInfo).some(monsterName => monsterName.includes(priorityTag));
-            return fullPathContainsPriorityTag || tagsContainPriorityTag || monsterInfoContainsPriorityTag;
-        });
-    });
+function sortGroupRoutes(routes, mode) {
+    if (mode === "效率降序") {
+        routes.sort((a, b) => b.E1 - a.E1 || b.E2 - a.E2);
+    } else if (mode === "高收益优先") {
+        routes.sort((a, b) => Number(b.tags.includes("高收益")) - Number(a.tags.includes("高收益")) ||
+            a.fileName.localeCompare(b.fileName));
+    } else {
+        routes.sort((a, b) => a.fileName.localeCompare(b.fileName));
+    }
+}
+
+async function planRoutes(profile, records, preview) {
+    const { prefs } = profile;
+    const routes = (await getRouteCatalog()).map(route => ({ ...route, tags: [...route.tags] }));
+    initializeCdTime(routes, records, preview);
+    const groups = profile.groups.map(group => ({ id: group.id, tags: tagList(group.tags) }));
+    const allTags = [...new Set(groups.flatMap(g => g.tags))];
+    const ignoreRate = parseNumericSetting(prefs.ignoreRate, -1);
+    const curiosity = Math.max(0, Math.min(1, parseNumericSetting(prefs.curiosityFactor, 0)));
+    const blocked = new Set(profile.blocked.map(path => path.toLowerCase()));
+    const targets = tagList(prefs.targetMonsters);
+    const priority = tagList(prefs.priorityTags), exclude = tagList(prefs.excludeTags);
+    for (const p of routes) {
+        const pool = p.records.filter(value => value > 0);
+        while (pool.length < RUN_RECORD_LIMIT) pool.push(p.t * (1 - curiosity));
+        const min = Math.min(...pool), max = Math.max(...pool);
+        pool.splice(pool.indexOf(max), 1);
+        pool.splice(pool.indexOf(min), 1);
+        p.t = pool.reduce((a, b) => a + b, 0) / pool.length;
+        const text = `${p.fullPath} ${p.description}`;
+        p.blocked = blocked.has(p.relativePath.toLowerCase());
+        if (profile.mode === "target") {
+            p.selected = !p.blocked && targets.some(t => text.includes(t));
+            if (p.selected) p.group = "rest";
+            continue;
+        }
+
+        if (ignoreRate >= 0 && p.e > 0 && p.m / p.e > ignoreRate &&
+            !["精英高收益", "高危", "传奇"].some(tag => p.tags.includes(tag))) {
+            p.e = 0;
+            p.mora_e = 0;
+        }
+        // 自定义标签在忽略比例之后、优先和排除之前补入。小怪标签在入选后重新判定。
+        for (const tag of allTags) if (text.includes(tag) && !p.tags.includes(tag)) p.tags.push(tag);
+        const names = Object.keys(p.monsterInfo);
+        const matches = word => p.fullPath.includes(word) || p.tags.some(t => t.includes(word)) || names.some(n => n.includes(word));
+        p.prioritized = priority.some(matches);
+        p.excluded = exclude.some(matches);
+        if (matches("沙暴")) {
+            const id = matchingGroup(groups, selectedTags(p));
+            p.noSand = !groupPreferences(profile, id).pickup_Mode.includes("模板匹配");
+        }
+        p.available = !p.blocked && !p.excluded && !p.noSand;
+    }
+
+    const { elite, monster } = routeSelectionTargets(prefs);
+    let gain = 0;
+    if (profile.mode === "target") {
+        if (!preview) log.info(`目标怪物模式：共找到 ${routes.filter(p => p.selected).length} 条相关路线`);
+    } else {
+        gain = await findBestRouteGroups(routes, parseNumericSetting(prefs.efficiencyIndex, 0.25), elite, monster, preview);
+        for (const route of routes) {
+            if (route.selected) {
+                route.tags = selectedTags(route);
+                route.group = matchingGroup(groups, route.tags);
+            } else {
+                route.tags = route.tags.filter(tag => tag !== "小怪");
+            }
+        }
+    }
+    return { routes, gain, elite, monster };
 }
 
 // 运行和预览共用配置目标。精英填 0 恢复默认值，小怪填 0 则不设数量下限。
@@ -1458,8 +1512,8 @@ function solveRouteCover(items, goals) {
  * 在满足数量目标和可用优先路线的前提下，最大化「有效摩拉 × 权衡因数 - 预计秒数」。
  * E1、E2 仅用于组内效率排序，不参与组合选择。返回整轮封顶后的预计收益。
  */
-async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum) {
-    log.info("开始根据配置寻找路线组合");
+async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum, preview) {
+    if (!preview) log.info("开始根据配置寻找路线组合");
     if (!Number.isFinite(efficiencyIndex) || efficiencyIndex < 0) efficiencyIndex = 0.25;
 
     let maxE1 = -Infinity, maxE2 = -Infinity;
@@ -1500,6 +1554,7 @@ async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, ta
     });
 
     const totalGainCombined = selectRoutePlan(pathings, efficiencyIndex, targetEliteNum, targetMonsterNum);
+    if (preview) return totalGainCombined;
     let totalSelectedElites = 0, totalSelectedMonsters = 0, totalTimeCombined = 0;
     for (const p of pathings) {
         if (!p.selected) continue;
@@ -1508,37 +1563,6 @@ async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, ta
         totalTimeCombined += p.t;
     }
 
-    // 按原规则更新小怪标签并排序。
-    pathings.forEach(p => {
-        // 1. 统一先删掉旧的小怪标签（不管之前有没有）
-        p.tags = p.tags.filter(t => t !== '小怪');
-
-        // 2. 按最新条件重新判断
-        if (p.selected && p.e === 0 &&
-            !p.tags.includes('传奇') && !p.tags.includes('高危')) {
-            p.tags.push('小怪');
-        }
-    });
-
-    switch (settings.sortMode) {
-        case "效率降序":
-            log.info("使用效率降序运行");
-            pathings.sort((a, b) => b.E1 - a.E1 || b.E2 - a.E2);
-            break;
-
-        case "高收益优先":
-            log.info("使用高收益优先运行");
-            pathings.sort((a, b) => {
-                const aHigh = a.tags.includes("高收益") ? 1 : 0;
-                const bHigh = b.tags.includes("高收益") ? 1 : 0;
-                return bHigh - aHigh || a.fileName.localeCompare(b.fileName); // 有标签的在前，同标签按文件名排序
-            });
-            break;
-
-        default:
-            log.info("使用原文件顺序运行");
-            pathings.sort((a, b) => a.fileName.localeCompare(b.fileName)); // 按文件名排序
-    }
     log.info("路线组合结果如下：");
     log.info(`总精英怪数量: ${totalSelectedElites.toFixed(0)}`);
     log.info(`总普通怪数量: ${totalSelectedMonsters.toFixed(0)}`);
@@ -1549,79 +1573,9 @@ async function findBestRouteGroups(pathings, efficiencyIndex, targetEliteNum, ta
     log.info(`预计总用时: ${h} 时 ${m} 分 ${s.toFixed(0)} 秒`);
     if (totalSelectedElites < targetEliteNum || totalSelectedMonsters < targetMonsterNum || totalSelectedElites > targetEliteNum * 1.1) {
         log.warn("警告，可能条件填写不合理，分配结果与目标存在较大差异");
-        if (!htmlPreviewMode) await sleep(WARNING_DISPLAY_DELAY_MS);
+        await sleep(WARNING_DISPLAY_DELAY_MS);
     }
     return totalGainCombined;
-}
-
-/**
- * 把已选路线分配到 10 个用户分组
- * 规则：
- * 1. 只处理 selected 的路线
- * 2. 按 groupTags[1]~groupTags[9] 顺序匹配，命中即分到对应组（2-10）
- * 3. 若均不匹配则默认分到组 1（groupTags[0] 作为兜底）
- * 结果：pathing.group = 1..10，后续按组批量执行
- * 依赖：pathings（已有 selected & tags）、groupTags
- */
-async function assignGroups(pathings, groupTags) {
-    pathings.forEach(pathing => {
-        if (pathing.selected) {
-            pathing.group = 1;
-            for (let i = 1; i <= 9; i++) {
-                if (groupTags[i].some(tag => pathing.tags.includes(tag))) {
-                    pathing.group = i + 1;
-                    break;
-                }
-            }
-        }
-    });
-}
-
-/**
- * 仅指定怪物模式入口
- * 1. 解析用户填写的目标怪物字符串（中文逗号分隔）
- * 2. 强制使用“路径组一”并构造空分组，避免后续数组越界
- * 3. 调用 processPathings 取得全部路线对象
- * 4. 逐路线在「文件名 + 描述」中全文匹配任一目标怪物关键字
- * 结果：pathings[].selected = 是否命中；pathings[].group = 1 或 0
- * 依赖：settings、file、processPathings、pathings（全局）
- */
-async function filterPathingsByTargetMonsters() {
-    // 1. 日志 & 检查空值
-    if (settings.targetMonsters) {
-        log.info(`当前目标怪物信息：${settings.targetMonsters}`);
-    } else {
-        log.error(`当前目标怪物为空，请阅读readme后重新检查自定义配置`);
-    }
-
-    // 2. 拆分成数组
-    const targetMonsters = (settings.targetMonsters ?? "")
-        .split("，")        // 中文逗号
-        .map(s => s.trim())
-        .filter(Boolean);
-
-    // 3. 固定用路径组一
-    settings.groupIndex = "路径组一";
-
-    // 4. 构造空分组，避免后续越界
-
-    // 5. 预处理拿到完整路线
-    pathings = await processPathings();
-
-    // 6. 逐路线匹配 description 与文件名
-    for (const p of pathings) {
-        let desc = '';
-        try {
-            const raw = await file.readText(p.fullPath);
-            desc = (JSON.parse(raw).info?.description || '');
-        } catch { /* 忽略读失败 */ }
-
-        const textToSearch = (p.fullPath || '') + ' ' + desc;
-        p.selected = !routeFailures.get(relativeFailureRoutePath(p.fullPath).toLowerCase())?.blocked && targetMonsters.some(m => textToSearch.includes(m));
-        p.group = p.selected ? 1 : 0;   // 选中→组1，否则组0
-    }
-    const selectedCount = pathings.filter(p => p.selected).length;
-    log.info(`目标怪物模式：共找到 ${selectedCount} 条相关路线`);
 }
 
 /* ========================= ③ 运行前配置与调试输出 =========================
@@ -1631,13 +1585,13 @@ async function filterPathingsByTargetMonsters() {
 
 /**
  * 调试-分组汇总打印
- * 仅统计 group=1..10 且 selected 的路线，累加精英数、小怪数、总收益与总时长
+ * 只统计已入选的路线，累加精英数、小怪数、总收益与总时长
  * 输出每组的路线条数、精英/小怪数量、预计收益（摩拉）与预计用时（时:分:秒）
  * 用于“调试路线分配”模式快速核对各组工作量
  * 将汇总结果写入 调试结果/路线分配结果.txt 文件
  * 依赖全局：pathings
  */
-async function printGroupSummary(estimatedGain) {
+async function printGroupSummary(estimatedGain, profile) {
     // 创建结果字符串
     let resultText = "路线分配结果汇总\n";
     resultText += "=".repeat(50) + "\n\n";
@@ -1648,8 +1602,9 @@ async function printGroupSummary(estimatedGain) {
 
     let totalElites = 0, totalMonsters = 0, totalTime = 0, totalIgnoredElites = 0;
 
-    for (let g = 1; g <= 10; g++) {
-        const groupPath = pathings.filter(p => p.group === g && p.selected);
+    for (const { id, tags } of [{ id: "rest" }, ...profile.groups]) {
+        const g = groupNumber(id);
+        const groupPath = pathings.filter(p => p.group === id && p.selected);
         if (groupPath.length === 0) continue;   // 跳过空组
 
         let elites = 0, monsters = 0, gain = 0, time = 0, ignoredElites = 0;
@@ -1673,7 +1628,7 @@ async function printGroupSummary(estimatedGain) {
         const s = time % 60;
 
         // 构建输出内容
-        const tagLine = g === 1 ? "  未能进入其他组的留在路径组一" : `  选择的标签:【${settings[`tagsForGroup${g}`] || ''}】`;
+        const tagLine = g === 1 ? "  未能进入其他组的留在路径组一" : `  选择的标签:【${tags}】`;
         const outputLines = [
             `第${g}组 总计：`,
             tagLine,
@@ -1715,13 +1670,13 @@ async function printGroupSummary(estimatedGain) {
 
     // 其他配置信息
     resultText += "配置参数：\n";
-    resultText += `  摩拉/耗时权衡因数: ${settings.efficiencyIndex ?? ''}\n`;
-    resultText += `  好奇系数: ${settings.curiosityFactor ?? ''}\n`;
-    resultText += `  忽略比例: ${settings.ignoreRate ?? ''}\n`;
-    resultText += `  目标精英数: ${settings.targetEliteNum ?? ''}\n`;
-    resultText += `  目标小怪数: ${settings.targetMonsterNum ?? ''}\n`;
-    resultText += `  优先级标签: ${settings.priorityTags || ''}\n`;
-    resultText += `  排除标签: ${settings.excludeTags || ''}\n\n`;
+    resultText += `  摩拉/耗时权衡因数: ${profile.prefs.efficiencyIndex ?? ''}\n`;
+    resultText += `  好奇系数: ${profile.prefs.curiosityFactor ?? ''}\n`;
+    resultText += `  忽略比例: ${profile.prefs.ignoreRate ?? ''}\n`;
+    resultText += `  目标精英数: ${profile.prefs.targetEliteNum ?? ''}\n`;
+    resultText += `  目标小怪数: ${profile.prefs.targetMonsterNum ?? ''}\n`;
+    resultText += `  优先级标签: ${profile.prefs.priorityTags || ''}\n`;
+    resultText += `  排除标签: ${profile.prefs.excludeTags || ''}\n\n`;
 
     // 写入文件
     const filePath = "调试结果/路线分配结果.txt";
@@ -1736,7 +1691,7 @@ async function printGroupSummary(estimatedGain) {
 /**
  * 调试-按组导出路线文件
  * 仅复制被选中的路线（selected===true）到本地调试目录
- * 输出结构：调试结果/group{1..10}/原相对路径/文件名.json
+ * 输出结构：调试结果/group{内部编号}/原相对路径/文件名.json
  * 用于“调试路线分配”模式，人工核对各组最终路线清单
  * 依赖：file 读写接口、pathings（已有 selected & group）
  */
@@ -1748,13 +1703,14 @@ async function copyPathingsByGroup(pathings) {
             // 读取文件内容
             const content = await file.readText(pathing.fullPath);
             // 构造目标路径
-            const groupFolder = `调试结果/group${pathing.group}`;
+            const groupFolder = `调试结果/group${groupNumber(pathing.group)}`;
             const targetPath = `${groupFolder}/${pathing.fullPath}`;
             // 写入文件内容
             if (!content.trim()) {
                 log.error(`读取调试路线失败，跳过导出：${pathing.fullPath}`);
                 continue;
             }
+            await readRouteFile(pathing.fullPath, content); // 复用导出原文校正索引，复制内容保持不变。
             try {
                 await writeTextChecked(targetPath, content);
             } catch (error) {
@@ -1762,6 +1718,7 @@ async function copyPathingsByGroup(pathings) {
             }
         }
     }
+    await saveRouteIndex();
 }
 
 /* ========================= ④ 路线执行引擎 =========================
@@ -1781,7 +1738,7 @@ async function copyPathingsByGroup(pathings) {
  * 3. 全部子任务完成后返回，state.running 被置 false
  * 依赖全局：settings、state、pathings、targetItems、dumpers、shouldSwitchFurina、lastBuffTime 等
  */
-async function runPath(fullPath, map_name, pm, pe) {
+async function runPath(fullPath, map_name, pm, pe, progress, positions) {
     //当需要切换芙宁娜形态时，执行一次强制黑芙
     if (shouldSwitchFurina) {
         shouldSwitchFurina = false;
@@ -1802,7 +1759,7 @@ async function runPath(fullPath, map_name, pm, pe) {
         }
         furinaDetectedMap = "";
     }
-    const eatBuff = settings.eatBuff;
+    const eatBuff = runSettings.eatBuff;
     if (typeof eatBuff === "string" && eatBuff && new Date() - lastBuffTime > BUFF_COOLDOWN_MS) {
         // 1. 数据预处理：分割、去空、去重
         let res = eatBuff
@@ -1882,7 +1839,7 @@ async function runPath(fullPath, map_name, pm, pe) {
     }
 
     /* ===== 2.1 处理 onlyRelatedItems 配置 ===== */
-    if (settings.onlyRelatedItems && targetItems && currentPathing && currentPathing.monsterInfo) {
+    if (runSettings.onlyRelatedItems && targetItems && currentPathing && currentPathing.monsterInfo) {
         // 首先将所有图片的 enabled 记为 true
         for (const it of targetItems) {
             it.enabled = true;
@@ -1941,7 +1898,7 @@ async function runPath(fullPath, map_name, pm, pe) {
                 await genshin.returnMainUi();
                 needRefreshCoord = true;
                 const currentPos = await getCachedPosition(map_name, currentPathing.map_match_method);
-                const routeStartPosition = readRouteStartPosition(fullPath);
+                const routeStartPosition = readRouteStartPosition(fullPath, positions);
                 if (currentPos && !(currentPos.X === 0 && currentPos.Y === 0) && routeStartPosition) {
                     const usedCrystalfly = await crystalflyAssistedTeleport(currentPos, routeStartPosition);
 
@@ -1957,12 +1914,17 @@ async function runPath(fullPath, map_name, pm, pe) {
         needRefreshCoord = true;
         let runRes;
         let returned = false;
+        state.progress = progress;
         try {
             runRes = await pathingScript.runFile(fullPath);
             returned = true;
         } catch (error) {
             log.error(`执行地图追踪出现错误${error.message}`);
             runRes = undefined;
+        } finally {
+            state.progress = null;
+            state.progressFrame = null;
+            updateRouteProgress(progress, null);
         }
         try {
             await sleep(1);
@@ -1978,21 +1940,23 @@ async function runPath(fullPath, map_name, pm, pe) {
             if (lines.length) log.debug(lines.join('\n'));
         }
         await fakeLog(`${fileName}`, false);
-        state.running = false;
         return { result: runRes, returned };
-    })();
+    })().finally(() => {
+        // 取消可能打断日志中的等待，也要让所有伴随任务结束后再退出本组。
+        state.running = false;
+    });
 
     /* ---------- 伴随任务 ---------- */
     const pickupTask = (async () => {
         if (pickup_Mode.includes("模板匹配")) {
             await recognizeAndInteract();
         }
-        // bgi原版拾取：拾取由 BetterGI AutoPick 实时触发器完成（见 processPathingsByGroup 中的 AddTrigger("AutoPick")）。
+        // bgi原版拾取：拾取由 BetterGI AutoPick 实时触发器完成（见 startPathGroup 中的 AddTrigger("AutoPick")）。
         // BGI 原版拾取由 AutoPick 实时触发器处理，脚本不维护拾取历史。
     })();
 
     const eatMedecineTask = (async () => {
-        if (settings.detectRevival || settings.detectHealthBar) {
+        if (runSettings.detectRevival || runSettings.detectHealthBar) {
             let eatRevivalMedecineCount = 0;
             let eatHealthBarMedecineCount = 0;
             let eatRevivalMedecineconfirmCount = 0;
@@ -2016,7 +1980,7 @@ async function runPath(fullPath, map_name, pm, pe) {
                     }
                 }
                 if (!await isMainUI(MAIN_UI_CHECK_TIMEOUT_MS)) continue;//不在主界面不判定吃药
-                let shouldTakeMedicineRes = await shouldTakeMedicine(settings.detectRevival && settings.detectRevival > 0, settings.detectHealthBar && settings.detectHealthBar > 0);
+                let shouldTakeMedicineRes = await shouldTakeMedicine(runSettings.detectRevival && runSettings.detectRevival > 0, runSettings.detectHealthBar && runSettings.detectHealthBar > 0);
                 eatRevivalMedecineconfirmCount = adjustConfirmCount(
                     eatRevivalMedecineconfirmCount,
                     shouldTakeMedicineRes.shouldTake && shouldTakeMedicineRes.medicineType === "revival"
@@ -2028,7 +1992,7 @@ async function runPath(fullPath, map_name, pm, pe) {
 
                 if (eatRevivalMedecineconfirmCount >= MEDICINE_CONFIRM_THRESHOLD) {
                     eatRevivalMedecineconfirmCount = 0;
-                    if (eatRevivalMedecineCount < settings.detectRevival) {
+                    if (eatRevivalMedecineCount < runSettings.detectRevival) {
                         keyPress("Z");
                         log.info(`交互或拾取："使用复活料理"`);
                         eatRevivalMedecineCount++;
@@ -2036,7 +2000,7 @@ async function runPath(fullPath, map_name, pm, pe) {
                 }
                 if (eatHealthBarMedecineconfirmCount >= MEDICINE_CONFIRM_THRESHOLD) {
                     eatHealthBarMedecineconfirmCount = 0;
-                    if (eatHealthBarMedecineCount < settings.detectHealthBar) {
+                    if (eatHealthBarMedecineCount < runSettings.detectHealthBar) {
                         keyPress("Z");
                         log.info(`交互或拾取："使用回血料理"`);
                         eatHealthBarMedecineCount++;
@@ -2051,7 +2015,14 @@ async function runPath(fullPath, map_name, pm, pe) {
         while (state.running) {
             if (errorProcessCount % ERROR_CHECK_INTERVAL_LOOPS === 0) {
                 //每约250毫秒进行一次冻结检测和白芙检测
-                if (await findAndClick(frozenRo, false, FAST_MATCH_TIMEOUT_MS, FAST_MATCH_INTERVAL_MS)) {
+                const check = await findAndClick(frozenRo, false, FAST_MATCH_TIMEOUT_MS, FAST_MATCH_INTERVAL_MS, 2);
+                // 只复用本条追踪期间成功检测的画面。取消、检测异常或旧缓存均不能唤起窗口。
+                if (state.progress) {
+                    // 等待期间若拾取任务刚换了新帧，保持现状，下一轮再判断。
+                    if (!check || !state.progressFrame) updateRouteProgress(state.progress, null);
+                    else if (check.frame === state.progressFrame) updateRouteProgress(state.progress, check.frame);
+                }
+                if (check?.found) {
                     log.info("检测到冻结，尝试挣脱");
                     for (let m = 0; m < FREEZE_ESCAPE_PRESS_COUNT; m++) {
                         keyPress("VK_SPACE");
@@ -2195,7 +2166,7 @@ async function runPath(fullPath, map_name, pm, pe) {
     /* ---------- 泥头车任务 ---------- */
     let dumperTask = null;
     if (dumpers.length > 0) {
-        dumperTask = dumper(fullPath, map_name);
+        dumperTask = dumper(positions, map_name, currentPathing.map_match_method);
     }
 
     /* ---------- 并发等待 ---------- */
@@ -2208,7 +2179,8 @@ async function runPath(fullPath, map_name, pm, pe) {
         dumperTask
     ].filter(Boolean));
     // 主任务完成后返回宿主结果和调用状态，用于区分旧版宿主的空返回值与执行异常。
-    return results[0].status === "fulfilled" ? results[0].value : undefined;
+    if (results[0].status === "rejected") throw results[0].reason;
+    return results[0].value;
 }
 
 /**
@@ -2340,25 +2312,17 @@ async function recognizeAndInteract() {
 /**
  * 读取路线的第一个有效坐标，供晶蝶辅助传送使用。
  */
-function readRouteStartPosition(pathFilePath) {
-    try {
-        const raw = file.readTextSync(pathFilePath);
-        const json = JSON.parse(raw);
-        const firstPosition = Array.isArray(json.positions)
-            ? json.positions.find(position =>
-                Number.isFinite(position?.x ?? position?.X) &&
-                Number.isFinite(position?.y ?? position?.Y))
-            : null;
-        if (firstPosition) {
-            return {
-                X: firstPosition.x ?? firstPosition.X,
-                Y: firstPosition.y ?? firstPosition.Y
-            };
-        }
-        log.error(`路线文件中未找到有效起点坐标：${pathFilePath}`);
-    } catch (error) {
-        log.error(`读取路线文件获取初始坐标失败：${error.message}`);
+function readRouteStartPosition(pathFilePath, positions) {
+    const firstPosition = positions.find(position =>
+        Number.isFinite(position?.x ?? position?.X) &&
+        Number.isFinite(position?.y ?? position?.Y));
+    if (firstPosition) {
+        return {
+            X: firstPosition.x ?? firstPosition.X,
+            Y: firstPosition.y ?? firstPosition.Y
+        };
     }
+    log.error(`路线文件中未找到有效起点坐标：${pathFilePath}`);
     return null;
 }
 
@@ -2427,14 +2391,11 @@ async function crystalflyAssistedTeleport(currentPos, routeStartPosition) {
  * 返回前内部定义 isRevivalUI 用于自救
  * 依赖全局：state、dumpers、lastDumperTimer、dumperCD
  */
-async function dumper(pathFilePath, map_name) {
+async function dumper(positions, map_name, map_match_method) {
     //log.info("开始泥头车");
     let lastDumperTimer = 0;
     const dumperCD = DUMPER_COOLDOWN_MS;
     try {
-        const pathingContent = await file.readText(pathFilePath);
-        const parsedContent = JSON.parse(pathingContent);
-        const positions = parsedContent.positions;
         // 初始化 disableDumper 为 false
         let disableDumper = false;
 
@@ -2457,9 +2418,6 @@ async function dumper(pathFilePath, map_name) {
                 });
             }
         }
-
-        const info = parsedContent.info;
-        const map_match_method = info.map_match_method || "";
 
         if (!disableDumper) {
             while (state.running) {
@@ -2654,46 +2612,19 @@ async function shouldTakeMedicine(useRevivalMedicine = false, useHealMedicine = 
 
 /**
  * 批量调度与持久化主入口
- * 1. 按用户选择的“路径组X”筛选路线，输出组内总计精英/小怪/收益/时长
+ * 1. 处理当前组的有序路线，输出组内总计精英/小怪/收益/时长
  * 2. 循环执行组内每条路线：CD未到则跳过；否则runPath()并记录真实耗时
  * 3. 坐标偏差校验，失败≥1次且未禁用检查时放弃写入运行数据
  * 4. 计算下次刷新时间（CD）并写回 records/{accountName}.json
  * 依赖：settings、pathings、runPath、updateRecords、isTimeRestricted 等
  */
-async function processPathingsByGroup(pathings, accountName) {
+async function processPathingsByGroup(routes, id, profile) {
     let lastX = 0;
     let lastY = 0;
-
-    // 定义路径组名称到组号的映射（10 个）
-    const groupMapping = {
-        "路径组一": 1,
-        "路径组二": 2,
-        "路径组三": 3,
-        "路径组四": 4,
-        "路径组五": 5,
-        "路径组六": 6,
-        "路径组七": 7,
-        "路径组八": 8,
-        "路径组九": 9,
-        "路径组十": 10
-    };
-
-    // 从全局 settings 中获取用户选择的路径组名称
-    const selectedGroupName = settings.groupIndex || "路径组一"; // 默认值为 "路径组一"
-
-    // 将路径组名称映射到组号
-    const targetGroup = groupMapping[selectedGroupName];
-
-    // 初始化变量，用于标记当前路径是该组的第几个
+    const targetGroup = groupNumber(id);
+    const selectedGroupName = id === "rest" ? "其余路线" : profile.groups.find(g => g.id === id).tags;
     let groupPathCount = 0;
-
-    // 获取该组的总路径数
-    const totalPathsInGroup = pathings.filter(pathing => pathing.group === targetGroup).length;
-
-    if (pickup_Mode === "bgi原版拾取") {
-        dispatcher.AddTrigger(new RealtimeTimer("AutoPick"));
-        rollingDelay = 160;
-    }
+    const totalPathsInGroup = routes.length;
 
     // 初始化统计变量
     let totalElites = 0; // 总精英怪数量
@@ -2701,14 +2632,12 @@ async function processPathingsByGroup(pathings, accountName) {
     let totalGain = 0; // 总收益
     let totalEstimatedTime = 0; // 预计总时间
 
-    // 遍历 pathings 数组，计算当前组的总计精英怪数量、小怪数量、总计收益和预计总时间
-    for (const pathing of pathings) {
-        if (pathing.group === targetGroup) {
-            totalElites += pathing.e || 0; // 精英怪数量
-            totalMonsters += pathing.m || 0; // 小怪数量
-            totalGain += pathing.mora_e + pathing.mora_m || 0; // 收益
-            totalEstimatedTime += pathing.t || 0; // 预计时间
-        }
+    // 统计当前组的精英、小怪、收益和预计用时
+    for (const pathing of routes) {
+        totalElites += pathing.e || 0; // 精英怪数量
+        totalMonsters += pathing.m || 0; // 小怪数量
+        totalGain += pathing.mora_e + pathing.mora_m || 0; // 收益
+        totalEstimatedTime += pathing.t || 0; // 预计时间
     }
     // 将预计总时间转换为时、分、秒表示
     const hours = Math.floor(totalEstimatedTime / 3600);
@@ -2720,170 +2649,173 @@ async function processPathingsByGroup(pathings, accountName) {
     log.info(`当前组 ${selectedGroupName} 的总计信息：`);
     log.info(`精英怪数量: ${totalElites.toFixed(0)}`);
     log.info(`小怪数量: ${totalMonsters.toFixed(0)}`);
-    if (settings.operationMode != "启用仅指定怪物模式") {
+    if (profile.mode !== "target") {
         log.info(`预计收益: ${totalGain.toFixed(0)} 摩拉`);
     }
     log.info(`预计用时: ${hours} 时 ${minutes} 分 ${seconds.toFixed(0)} 秒`);
 
     const groupStartTime = new Date();
+    const progress = createGroupProgress(routes, profile.mode === "target" ? "仅指定怪物" : selectedGroupName, profile.theme);
     let remainingEstimatedTime = totalEstimatedTime;
     let skippedTime = 0;
 
-    // 遍历 pathings 数组
-    for (const pathing of pathings) {
-        // 检查路径是否属于指定的组
-        if (pathing.group === targetGroup) {
-            // 增加路径计数
-            groupPathCount++;
+    // 只遍历本组，成功时仍用完整路径表写回。
+    for (const pathing of routes) {
+        // 增加路径计数
+        groupPathCount++;
 
-            if (await isTimeRestricted(settings.timeRule, Math.ceil(pathing.t / 40))) {
-                break;
-            }
+        // 输出当前路径的序号信息
+        log.info(`开始处理第 ${targetGroup} 组第 ${groupPathCount}/${totalPathsInGroup} 个${pathing.fileName}`);
 
-            // 输出当前路径的序号信息
-            log.info(`开始处理第 ${targetGroup} 组第 ${groupPathCount}/${totalPathsInGroup} 个${pathing.fileName}`);
+        // 获取当前时间
+        const now = new Date();
 
-            // 获取当前时间
-            const now = new Date();
-
-            // 检查 cdTime 是否晚于当前时间
-            const cdTime = new Date(pathing.cdTime);
-            if (cdTime > now) {
-                log.info(`该路线未刷新，跳过。`);
-                skippedTime += pathing.t;
-                remainingEstimatedTime -= pathing.t;
-                continue;
-            }
-
-            // 输出路径已刷新并开始处理的信息
-            log.info(`该路线已刷新，开始处理。`);
-
-            // 获取当前坐标作为起点参考
-            if (settings.enableCoordCheck) {
-                try {
-                    await genshin.returnMainUi();
-                    needRefreshCoord = true;
-                    const miniMapPosition = await getCachedPosition(pathing.map_name, pathing.map_match_method);
-                    if (miniMapPosition) {
-                        lastX = miniMapPosition.X;
-                        lastY = miniMapPosition.Y;
-                    }
-                } catch (error) {
-                    log.error(`获取坐标时发生错误：${error.message}`);
-                }
-            }
-
-            // 调用 runPath 函数处理路径
-            const attempt = await runPath(pathing.fullPath, pathing.map_name, pathing.m, pathing.e);
-            try {
-                await sleep(1);
-            } catch (error) {
-                break;
-            }
-            // 旧版宿主正常执行也可能返回 undefined，必须先确认地图追踪调用已正常返回。
-            if (!attempt?.returned) {
-                log.error(`路线 ${pathing.fileName} 的地图追踪未正常返回，不记录运行数据`);
-                remainingEstimatedTime -= pathing.t;
-                continue;
-            }
-            const pathRes = attempt.result;
-            const hasHostResult = typeof pathRes?.success === "boolean";
-            const skippedByHost = hasHostResult && !pathRes.success &&
-                /^(地图追踪被手动取消|地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：])/.test(String(pathRes.message || ""));
-            const trackOutcome = (pathRes == null || hasHostResult) && !skippedByHost;
-            const pathTime = new Date() - now;
+        // 检查 cdTime 是否晚于当前时间
+        const cdTime = new Date(pathing.cdTime);
+        if (cdTime > now) {
+            log.info(`该路线未刷新，跳过。`);
+            skippedTime += pathing.t;
             remainingEstimatedTime -= pathing.t;
-            const actualUsedTime = (new Date() - groupStartTime) / 1000;
-            const predictRemainingTime = remainingEstimatedTime * actualUsedTime / (totalEstimatedTime - remainingEstimatedTime - skippedTime);
-            // 将预计剩余时间转换为时、分、秒表示
-            const remaininghours = Math.floor(predictRemainingTime / 3600);
-            const remainingminutes = Math.floor((predictRemainingTime % 3600) / 60);
-            const remainingseconds = predictRemainingTime % 60;
-            log.info(`当前进度：第 ${targetGroup} 组第 ${groupPathCount}/${totalPathsInGroup} 个  ${pathing.fileName}已完成，该组预计剩余: ${remaininghours} 时 ${remainingminutes} 分 ${remainingseconds.toFixed(0)} 秒`);
+            continue;
+        }
 
-            let fileEndX = 0, fileEndY = 0;
-            let coordAbnormal = false;
-            if (hasHostResult) {
-                // 新版本BGI：直接使用返回值判定路线是否成功
-                if (pathRes.success) {
-                    log.info("路线运行成功");
-                } else {
-                    if (trackOutcome) recordRouteOutcome(pathing.fullPath, false);
-                    log.error(`路线运行失败：${pathRes.message}`);
-                    notification.send(`路线${pathing.fileName}:路线未正常完成，不记录运行数据`);
-                    continue;
-                }
-            } else if (settings.enableCoordCheck) {
-                // 旧版本BGI：静默回退到坐标校验
-                try {
-                    const raw = file.readTextSync(pathing.fullPath);
-                    const json = JSON.parse(raw);
-                    if (Array.isArray(json.positions)) {
-                        for (let i = json.positions.length - 1; i >= 0; i--) {
-                            const p = json.positions[i];
-                            if (p.type !== 'orientation' &&
-                                typeof p.x === 'number' &&
-                                typeof p.y === 'number') {
-                                fileEndX = p.x;
-                                fileEndY = p.y;
-                                break;
-                            }
-                        }
-                    }
-                } catch (e) { /* 读文件失败就留 0,0 继续走后面逻辑 */ }
-                try {
-                    await genshin.returnMainUi();
-                    const miniMapPosition = await getCachedPosition(pathing.map_name, pathing.map_match_method);
-                    if (miniMapPosition) {
-                        const diffX = Math.abs(lastX - miniMapPosition.X);
-                        const diffY = Math.abs(lastY - miniMapPosition.Y);
-                        const endDiffX = Math.abs(fileEndX - miniMapPosition.X);
-                        const endDiffY = Math.abs(fileEndY - miniMapPosition.Y);
+        // 地图与节点只在实际执行时需要。坐标校验、晶蝶和泥头车共用本次解析结果。
+        const route = await readRouteForRun(pathing);
+        if (!route) {
+            remainingEstimatedTime -= pathing.t;
+            skippedTime += pathing.t;
+            continue;
+        }
+        if (await isTimeRestricted(runSettings.timeRule, Math.ceil(pathing.t / 40))) break;
+        pathing.map_name = route.info.map_name || "Teyvat";
+        pathing.map_match_method = route.info.map_match_method || "";
 
-                        if ((diffX + diffY) < ROUTE_COORD_SAME_THRESHOLD ||
-                            (endDiffX + endDiffY) > ROUTE_COORD_END_THRESHOLD) {
-                            coordAbnormal = true;
-                        }
-                    }
-                } catch (error) {
-                    log.error(`获取坐标时发生错误：${error.message}`);
-                    coordAbnormal = true;
+        // 输出路径已刷新并开始处理的信息
+        log.info(`该路线已刷新，开始处理。`);
+
+        // 获取当前坐标作为起点参考
+        if (settings.enableCoordCheck) {
+            try {
+                await genshin.returnMainUi();
+                needRefreshCoord = true;
+                const miniMapPosition = await getCachedPosition(pathing.map_name, pathing.map_match_method);
+                if (miniMapPosition) {
+                    lastX = miniMapPosition.X;
+                    lastY = miniMapPosition.Y;
                 }
+            } catch (error) {
+                log.error(`获取坐标时发生错误：${error.message}`);
             }
-            await genshin.returnMainUi();
-            let mainUiRes = await isMainUI(ROUTE_COMPLETION_UI_TIMEOUT_MS);
-            let reconnectRes = await findAndClick(["assets/确认.png", "assets/重新连接服务器.png"], true, RECONNECT_CHECK_TIMEOUT_MS);
-            if ((coordAbnormal && settings.enableCoordCheck) || !mainUiRes || reconnectRes) {
+        }
+
+        // 调用 runPath 函数处理路径
+        const attempt = await runPath(pathing.fullPath, pathing.map_name, pathing.m, pathing.e,
+            progress?.start(groupPathCount, now.getTime()), route.positions);
+        try {
+            await sleep(1);
+        } catch (error) {
+            return false;
+        }
+        // 旧版宿主正常执行也可能返回 undefined，必须先确认地图追踪调用已正常返回。
+        if (!attempt?.returned) {
+            log.error(`路线 ${pathing.fileName} 的地图追踪未正常返回，不记录运行数据`);
+            remainingEstimatedTime -= pathing.t;
+            continue;
+        }
+        const pathRes = attempt.result;
+        const hasHostResult = typeof pathRes?.success === "boolean";
+        if (hasHostResult && !pathRes.success && /^地图追踪被手动取消/.test(String(pathRes.message || ""))) return false;
+        const skippedByHost = hasHostResult && !pathRes.success &&
+            /^地图追踪(?:文件不存在|文件读取失败| JSON 解析失败)[:：]/.test(String(pathRes.message || ""));
+        const trackOutcome = (pathRes == null || hasHostResult) && !skippedByHost;
+        const pathTime = new Date() - now;
+        remainingEstimatedTime -= pathing.t;
+        const actualUsedTime = (new Date() - groupStartTime) / 1000;
+        const predictRemainingTime = remainingEstimatedTime * actualUsedTime / (totalEstimatedTime - remainingEstimatedTime - skippedTime);
+        // 将预计剩余时间转换为时、分、秒表示
+        const remaininghours = Math.floor(predictRemainingTime / 3600);
+        const remainingminutes = Math.floor((predictRemainingTime % 3600) / 60);
+        const remainingseconds = predictRemainingTime % 60;
+        log.info(`当前进度：第 ${targetGroup} 组第 ${groupPathCount}/${totalPathsInGroup} 个  ${pathing.fileName}已完成，该组预计剩余: ${remaininghours} 时 ${remainingminutes} 分 ${remainingseconds.toFixed(0)} 秒`);
+
+        let fileEndX = 0, fileEndY = 0;
+        let coordAbnormal = false;
+        if (hasHostResult) {
+            // 新版本BGI：直接使用返回值判定路线是否成功
+            if (pathRes.success) {
+                log.info("路线运行成功");
+            } else {
                 if (trackOutcome) recordRouteOutcome(pathing.fullPath, false);
-                log.error("路线未正常完成、坐标获取异常或不处于主界面，不记录运行数据");
-                notification.send(`路线${pathing.fileName}:路线未正常完成、坐标获取异常或不处于主界面，不记录运行数据`);
+                log.error(`路线运行失败：${pathRes.message}`);
+                notification.send(`路线${pathing.fileName}:路线未正常完成，不记录运行数据`);
                 continue;
             }
-
-            if (trackOutcome) recordRouteOutcome(pathing.fullPath, true);
-            // 所有成功条件通过后，才将本次运行时长写入历史记录
-            pathing.records = [...pathing.records, pathTime / 1000].slice(-RUN_RECORD_LIMIT);
-
-            // 计算下一个 UTC 时间的晚上 8 点（即北京时间凌晨四点）
-            let newCDTime = new Date(now);
-            newCDTime.setUTCHours(20, 0, 0, 0); // 设置为 UTC 时间的 20:00
-            if (newCDTime <= now) {
-                // 如果设置的时间小于等于当前时间，说明需要取下一个晚上 8 点
-                newCDTime.setUTCHours(20 + 24, 0, 0, 0); // 设置为下一个 UTC 时间的 20:00
-            }
-            if (pathing.m !== 0 && !pathing.tags.includes("传奇")) {
-                const nowPlus12h = new Date(now.getTime() + 12 * 3600 * 1000); // now + 12h
-                if (newCDTime < nowPlus12h) {
-                    newCDTime = nowPlus12h;
+        } else if (settings.enableCoordCheck) {
+            // 旧版本BGI：静默回退到坐标校验
+            for (let i = route.positions.length - 1; i >= 0; i--) {
+                const p = route.positions[i];
+                if (p && p.type !== 'orientation' &&
+                    typeof p.x === 'number' &&
+                    typeof p.y === 'number') {
+                    fileEndX = p.x;
+                    fileEndY = p.y;
+                    break;
                 }
             }
-            // 更新路径的 cdTime
-            pathing.cdTime = newCDTime.toLocaleString();
-            if (!localeTimeSupported) pathing.cdTime = newCDTime.toISOString();
+            try {
+                await genshin.returnMainUi();
+                const miniMapPosition = await getCachedPosition(pathing.map_name, pathing.map_match_method);
+                if (miniMapPosition) {
+                    const diffX = Math.abs(lastX - miniMapPosition.X);
+                    const diffY = Math.abs(lastY - miniMapPosition.Y);
+                    const endDiffX = Math.abs(fileEndX - miniMapPosition.X);
+                    const endDiffY = Math.abs(fileEndY - miniMapPosition.Y);
 
-            await updateRecords(pathings, accountName);
+                    if ((diffX + diffY) < ROUTE_COORD_SAME_THRESHOLD ||
+                        (endDiffX + endDiffY) > ROUTE_COORD_END_THRESHOLD) {
+                        coordAbnormal = true;
+                    }
+                }
+            } catch (error) {
+                log.error(`获取坐标时发生错误：${error.message}`);
+                coordAbnormal = true;
+            }
         }
+        await genshin.returnMainUi();
+        let mainUiRes = await isMainUI(ROUTE_COMPLETION_UI_TIMEOUT_MS);
+        let reconnectRes = await findAndClick(["assets/确认.png", "assets/重新连接服务器.png"], true, RECONNECT_CHECK_TIMEOUT_MS);
+        if ((coordAbnormal && settings.enableCoordCheck) || !mainUiRes || reconnectRes) {
+            if (trackOutcome) recordRouteOutcome(pathing.fullPath, false);
+            log.error("路线未正常完成、坐标获取异常或不处于主界面，不记录运行数据");
+            notification.send(`路线${pathing.fileName}:路线未正常完成、坐标获取异常或不处于主界面，不记录运行数据`);
+            continue;
+        }
+
+        if (trackOutcome) recordRouteOutcome(pathing.fullPath, true);
+        progress?.success(groupPathCount, pathTime);
+        // 所有成功条件通过后，才将本次运行时长写入历史记录
+        pathing.records = [...pathing.records, pathTime / 1000].slice(-RUN_RECORD_LIMIT);
+
+        // 计算下一个 UTC 时间的晚上 8 点（即北京时间凌晨四点）
+        let newCDTime = new Date(now);
+        newCDTime.setUTCHours(20, 0, 0, 0); // 设置为 UTC 时间的 20:00
+        if (newCDTime <= now) {
+            // 如果设置的时间小于等于当前时间，说明需要取下一个晚上 8 点
+            newCDTime.setUTCHours(20 + 24, 0, 0, 0); // 设置为下一个 UTC 时间的 20:00
+        }
+        if (pathing.m !== 0 && !pathing.tags.includes("传奇")) {
+            const nowPlus12h = new Date(now.getTime() + 12 * 3600 * 1000); // now + 12h
+            if (newCDTime < nowPlus12h) {
+                newCDTime = nowPlus12h;
+            }
+        }
+        // 更新路径的 cdTime
+        pathing.cdTime = newCDTime.toLocaleString();
+        if (!localeTimeSupported) pathing.cdTime = newCDTime.toISOString();
+
+        await updateRecords(pathings, accountName);
     }
+    return true;
 }
 
 /**
@@ -2892,16 +2824,15 @@ async function processPathingsByGroup(pathings, accountName) {
  *   - 为每条路线赋予 cdTime（本地或UTC）与最近7次运行时长
  *   - 拾取历史仅保留最后20个不重复项
  * 若记录文件缺失则初始化为7条-1
- * 依赖：file、accountName、localeTimeSupported
+ * 依赖：本账户完整记录和本机时间格式支持状态
  */
-async function initializeCdTime(pathings, accountName) {
-    const records = await readRouteRecords(accountName);
+function initializeCdTime(pathings, records, preview) {
     const recordMap = new Map(records.map(record => [record.fileName, record]));
     pathings.forEach(pathing => {
         const entry = recordMap.get(pathing.fileName);
         const date = new Date(entry?.cdTime ?? 0);
         if (Number.isNaN(date.getTime())) {
-            log.warn(`路线 ${pathing.fileName} 的 CD 时间无效，仅重置该路线的 CD`);
+            if (!preview) log.warn(`路线 ${pathing.fileName} 的 CD 时间无效，仅重置该路线的 CD`);
             pathing.cdTime = defaultHoeingCdTime();
         } else {
             pathing.cdTime = localeTimeSupported ? date.toLocaleString() : date.toISOString();
@@ -2911,7 +2842,6 @@ async function initializeCdTime(pathings, accountName) {
         pathing.records = [...new Array(RUN_RECORD_LIMIT - loaded.length).fill(-1), ...loaded];
         pathing.items = [...new Set(entry?.items || [])].slice(-PICKUP_HISTORY_LIMIT);
     });
-    return records;
 }
 
 /**
@@ -2954,10 +2884,8 @@ async function updateRecords(pathings, accountName) {
 async function loadBlacklist() {
     blacklistWritable = false;
     try {
-        const items = await readAccountArray(`blacklists/${accountName}.json`);
-        if (items.some(item => typeof item !== "string")) throw new Error("物品黑名单应为字符串数组");
-        blacklistSet = new Set(items);
-        blacklist = [...blacklistSet];
+        blacklist = await readItemBlacklist(accountName);
+        blacklistSet = new Set(blacklist);
         blacklistWritable = true;
     } catch (error) {
         log.error(`读取物品黑名单失败，本轮禁止覆盖原文件：${error.message}`);
@@ -3075,12 +3003,18 @@ async function switchPartyIfNeeded(partyName) {
             return false;
         }
 
-        if (!checkMembers) return true;
+        if (!checkMembers) {
+            if (shouldSwitchFurina) {
+                try { updateFurinaAfterSwitch(Array.from(getAvatars() || [])); } catch { /* 无法判断时沿用原有形态处理 */ }
+            }
+            return true;
+        }
         try {
             // 只有切队成功后才校验成员，不能用旧队伍的成员抵消切队失败。
             const validationResult = await validateTeamMembersInParty(validateTeamMembers);
             lastValidationResult = validationResult;
             if (validationResult.success) {
+                updateFurinaAfterSwitch(validationResult.currentTeam);
                 log.info("队伍校验通过：" + validationResult.currentTeam.join("、"));
                 return true;
             } else {
@@ -3107,6 +3041,14 @@ async function switchPartyIfNeeded(partyName) {
     log.error(errorMsg);
     notification.error(errorMsg);
     return false;
+}
+
+// 上一组最后一条路线留下的白芙提示只适用于新队伍仍有芙宁娜的情况。
+function updateFurinaAfterSwitch(members) {
+    if (shouldSwitchFurina && members.length && !members.includes("芙宁娜")) {
+        shouldSwitchFurina = false;
+        furinaDetectedMap = "";
+    }
 }
 
 /**
@@ -3272,8 +3214,9 @@ async function readFolder(folderPath, ext = '') {
                     if (fileExt !== targetExt) continue;
                 }
 
-                const fileName = filePath.split('\\').pop();
-                const folderPathArray = filePath.split('\\').slice(0, -1);
+                const parts = filePath.split(/[\\/]/);
+                const fileName = parts.pop();
+                const folderPathArray = parts;
                 files.push({ fullPath: filePath, fileName, folderPathArray });
             }
         }
@@ -3432,10 +3375,10 @@ async function isTimeRestricted(timeRule, threshold = 5) {
  * @param {boolean}  [doClick=true]                是否点击
  * @param {number}   [timeout=3000]                识别时间上限（ms）
  * @param {number}   [interval=50]                 识别间隔（ms）
- * @param {number}   [retType=0]                   0-返回布尔；1-返回 Region 结果
+ * @param {number}   [retType=0]                   0-返回布尔；1-返回 Region 结果；2-返回匹配状态和检测帧
  * @param {number}   [preClickDelay=50]            点击前等待
  * @param {number}   [postClickDelay=50]           点击后等待
- * @returns {boolean|Region}  根据 retType 返回是否成功或最终 Region
+ * @returns {boolean|Region|Object|null}  模式 2 在取消或检测异常时返回 null
  */
 async function findAndClick(target,
     doClick = true,
@@ -3461,12 +3404,14 @@ async function findAndClick(target,
 
         const start = Date.now();
         let found = null;
+        let frame;
 
         while (Date.now() - start <= timeout) {
-            try { await sleep(1); } catch (error) { break; }
+            try { await sleep(1); } catch (error) { return retType === 0 ? false : null; }
             // 依次尝试每一个 ro
             for (const ro of ros) {
-                const res = (await getGameRegion()).find(ro);
+                frame = await getGameRegion();
+                const res = frame.find(ro);
                 if (!res.isEmpty()) {          // 找到
                     found = res;
                     if (doClick) {
@@ -3482,6 +3427,7 @@ async function findAndClick(target,
         }
 
         // 3. 按需返回
+        if (retType === 2) return { found: !!found, frame };
         return retType === 0 ? !!found : (found || null);
 
     } catch (error) {
@@ -3536,6 +3482,7 @@ async function getGameRegion(minInterval = 17, asyncDispose = false) {
             gameRegionManager.lastCapture = new Date();
             const newRegion = captureGameRegion();
             gameRegionManager.cache.push(newRegion);
+            if (state?.progress) state.progressFrame = newRegion;
 
             // 根据参数决定是否等待释放完成
             if (asyncDispose) {
@@ -3545,6 +3492,7 @@ async function getGameRegion(minInterval = 17, asyncDispose = false) {
             }
         }
     } catch (error) {
+        if (state) state.progressFrame = null;
         log.error(`获取游戏区域截图失败: ${error.message}`);
     } finally {
         gameRegionManager.isCapturing = false;

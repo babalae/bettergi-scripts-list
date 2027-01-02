@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="浅蓝">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>锄地一条龙 · 路线进度</title>
+<style>
+:root {
+    --start: rgba(14, 39, 60, .93);
+    --end: rgba(23, 65, 94, .87);
+    --accent: #a6e1ff;
+    --ink: #dbf0ff;
+}
+:root[data-theme="粉红"] {
+    --start: rgba(59, 26, 45, .93);
+    --end: rgba(105, 46, 74, .87);
+    --accent: #ffbedc;
+    --ink: #ffe5ef;
+}
+:root[data-theme="深灰"] {
+    --start: rgba(26, 29, 36, .93);
+    --end: rgba(53, 60, 71, .89);
+    --accent: #dae2ed;
+    --ink: #edf1f6;
+}
+:root[data-theme="绿色"] {
+    --start: rgba(12, 44, 38, .93);
+    --end: rgba(20, 78, 63, .87);
+    --accent: #9cebd2;
+    --ink: #d8faf0;
+}
+* { box-sizing: border-box; pointer-events: none; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+/* 1920 × 1080 下宽 800，底部留 130 给血条。按短边等比缩放。 */
+#panel {
+    position: fixed;
+    left: 50%;
+    bottom: 12.04%;
+    transform: translateX(-50%);
+    width: 40em;
+    padding: .75em 1.2em;
+    border: 1px solid rgba(255, 255, 255, .48);
+    border-radius: .75em;
+    background: linear-gradient(120deg, var(--start), var(--end));
+    box-shadow: 0 .3em 1em rgba(0, 10, 20, .25);
+    font: min(1.041667vw, 1.851852vh) / 1.4 "Microsoft YaHei", sans-serif;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+    font-variant-numeric: tabular-nums;
+}
+header, footer, .timing, .group {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+}
+header, footer { justify-content: space-between; gap: .7em; }
+#name, #group { overflow: hidden; text-overflow: ellipsis; }
+#name {
+    font-size: 1.2em;
+    font-weight: 700;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.group {
+    flex: none;
+    max-width: 45%;
+    gap: .65em;
+    padding: .18em .75em;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 2em;
+    background: rgba(255, 255, 255, .08);
+    color: var(--accent);
+    font-size: .9em;
+}
+#index { flex: none; color: #fff; }
+#description:not([hidden]) {
+    margin-top: .45em;
+    color: var(--ink);
+    font-size: .95em;
+    line-height: 1.36;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    overflow: hidden;
+}
+footer {
+    margin-top: .65em;
+    padding-top: .5em;
+    border-top: 1px solid rgba(255, 255, 255, .23);
+    color: var(--accent);
+    font-size: .9em;
+}
+.timing { gap: .45em; }
+.timing svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.timing b { color: #fff; font-size: 1.16em; }
+</style>
+</head>
+<body>
+<section id="panel" hidden>
+    <header>
+        <span id="name"></span>
+        <span class="group"><span id="group"></span><span id="index"></span></span>
+    </header>
+    <div id="description" hidden></div>
+    <footer>
+        <span class="timing">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/></svg>
+            本条已用 <b id="elapsed"></b>
+        </span>
+        <span class="timing">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14M5 21h14M7 3v3c0 3 3 4 5 6s5 3 5 6v3M17 3v3c0 3-3 4-5 6s-5 3-5 6v3M8 18h8"/></svg>
+            本组预计剩余 <b id="remaining"></b>
+        </span>
+    </footer>
+</section>
+<script>
+const byId = id => document.getElementById(id);
+let timer;
+
+function duration(seconds) {
+    const pad = n => String(n).padStart(2, "0");
+    const hours = Math.floor(seconds / 3600);
+    return (hours ? hours + ":" : "") + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+}
+
+function render(data) {
+    clearInterval(timer);
+    byId("panel").hidden = data?.visible !== true;
+    if (byId("panel").hidden) return;
+    document.documentElement.dataset.theme = data.theme;
+    byId("name").textContent = data.routeName;
+    byId("group").textContent = data.group;
+    byId("index").textContent = "第 " + data.index + "/" + data.total + " 条";
+    byId("description").hidden = !data.description;
+    byId("description").textContent = data.description;
+
+    function tick() {
+        const elapsed = Math.max(0, (Date.now() - data.startedAt) / 1000);
+        // 本条超时不会消耗后续路线的预算，读条后按原起点恢复计时。
+        const remaining = Math.ceil(Math.max(0, data.currentSeconds - elapsed) + data.followingSeconds);
+        byId("elapsed").textContent = duration(Math.floor(elapsed));
+        byId("remaining").textContent = remaining > 0 ? duration(remaining) : "已超预估";
+    }
+    tick();
+    timer = setInterval(tick, 1000);
+}
+
+if (window.htmlMask) {
+    window.htmlMask.onMessage = message => {
+        if (message.url === "/progress") render(message.data?.data || message.data);
+    };
+}
+window.addEventListener("pagehide", () => clearInterval(timer));
+</script>
+</body>
+</html>
