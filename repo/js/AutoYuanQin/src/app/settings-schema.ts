@@ -18,6 +18,7 @@ export const SETTINGS_SCHEMA: FieldSchema[] = [
     { name: 'auto_switch', type: 'checkbox', label: '演奏前自动更换推荐乐器', default: true },
     { name: 'disable_chord_keys', type: 'checkbox', label: '禁用和弦键（全部改用单音键，仍自动移调；与锁定八度互斥）', default: false },
     { name: 'lock_octave', type: 'checkbox', label: '锁定八度（不整体移调，和弦键仅在原八度发声；与禁用和弦键互斥）', default: false },
+    { name: 'migrate_legacy_scores', type: 'checkbox', label: '读取旧版乐谱时自动迁移并写回新版（旧 yuanqin→staff、旧 midi→新版 midi；默认：禁用）', default: false },
     { name: 'music_queue', type: 'input-text', label: '队列执行（输入曲名或文件名，空格隔开，不填默认不启用）' },
     { name: 'music_interval', type: 'input-text', label: '队列内间隔时间（单位：s, 队列模式中有效）' },
     { name: 'music_repeat', type: 'input-text', label: '循环执行次数（值为0时无限循环 默认：1）' },

@@ -11,7 +11,7 @@ description: 使用 AutoYuanQin 的曲谱命令行工具为游戏乐器制谱、
 
 先定位 AutoYuanQin 仓库根目录（含 `tools/score-cli.mjs`、`package.json`）；本工作区的仓库通常在 `E:/Program Files/BetterGI/BetterGI/User/JsScript/AutoYuanQin`。以下用 `node tools/score-cli.mjs` 表示在仓库根目录执行；从别处调用可写 CLI 的绝对路径，但 cwd 应保持在仓库根目录，方便相对路径输出。
 
-- CLI 有 `instruments`、`check`、`convert`、`export`、`render` 五个子命令；用 `node tools/score-cli.mjs --help` 查看参数。旧 `yuanqin`/旧 D/U `midi` 需先用 `convert <旧谱.json> --to <staff|jianpu|midi> --output <文件或目录>` 按推荐乐器反推为新格式 JSON，再对产物运行 `check`/`render`/`export`。曲库读取层会在读取曲谱时自动把旧 `yuanqin` 迁移为 `staff`、旧 D/U `midi` 迁移为新版 `midi` 并写回文件，`keyboard` 保留旧格式；迁移失败保留原文件并按旧路径读取。
+- CLI 有 `instruments`、`check`、`convert`、`export`、`render` 五个子命令；用 `node tools/score-cli.mjs --help` 查看参数。旧 `yuanqin`/旧 D/U `midi` 需先用 `convert <旧谱.json> --to <staff|jianpu|midi> --output <文件或目录>` 按推荐乐器反推为新格式 JSON，再对产物运行 `check`/`render`/`export`。曲库读取层迁移默认禁用（设置项 `migrate_legacy_scores` 默认 `false`），关闭时旧文件不改写并仍按保留的旧解析器读取播放；只有显式启用时，读取曲谱才把旧 `yuanqin` 迁移为 `staff`、旧 D/U `midi` 迁移为新版 `midi` 并写回文件，`keyboard` 保留旧格式；迁移失败保留原文件并按旧路径读取。
 - 输入只接受 `.json`（曲谱库对象）或 `.abc`（按五线谱工法编写）。`.mid`/`.midi` 不由 CLI 解析。
 - `render` 需要构建后的 `离线制谱工具.html` 和本机 Chrome/Edge。产物不存在时先在仓库运行 `npm run build`。浏览器不在默认位置时设置 `AUTO_YUANQIN_BROWSER` 为可执行文件绝对路径。
 

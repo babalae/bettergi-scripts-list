@@ -284,7 +284,31 @@ test('旧 MIDI 字符串与新 MIDI 音符列表分别使用旧转换和音高�
     assert.ok(catalog[newName].duration > 0);
 });
 
-test('曲库扫描读取旧 yuanqin 与旧 midi 时自动迁移并原地写回，keyboard 保留旧格式', () => {
+test('曲库扫描默认不迁移旧谱，关闭迁移时仍保留原文件并按旧解析路径播放', () => {
+    const oldYuanqin = { name: '旧五线谱', author: '测试', type: 'yuanqin', bpm: '120', time_signature: '4/4', instrument: '风物之诗琴', notes: 'Q[4]W[4]' };
+    const oldMidi = { name: '旧MIDI', author: '测试', type: 'midi', bpm: 90, time_signature: '4/4', ticks: 480, instrument: '风物之诗琴', notes: '*90|DAB240|UAB240' };
+    const storage = makeStorage({
+        'assets/score_file/旧五线谱.json': JSON.stringify(oldYuanqin),
+        'assets/score_file/旧MIDI.json': JSON.stringify(oldMidi),
+    });
+    const names = scanLibrary(storage, 'assets/score_file/');
+    const staffName = names.find((name) => name.startsWith('旧五线谱 - '));
+    const midiName = names.find((name) => name.startsWith('旧MIDI - '));
+    assert.ok(staffName && midiName);
+    const staffRaw = JSON.parse(storage.readText(`assets/score_file/${staffName}.json`));
+    const midiRaw = JSON.parse(storage.readText(`assets/score_file/${midiName}.json`));
+    assert.equal(staffRaw.type, 'yuanqin');
+    assert.equal(typeof staffRaw.notes, 'string');
+    assert.equal(midiRaw.type, 'midi');
+    assert.equal(typeof midiRaw.notes, 'string');
+    assert.ok(compileScore(staffRaw, staffRaw.instrument).events.length > 0);
+    assert.ok(compileScore(midiRaw, midiRaw.instrument).events.length > 0);
+    const loaded = readScore(storage, 'assets/score_file/', staffName);
+    assert.equal(loaded.raw.type, 'yuanqin');
+    assert.equal(typeof loaded.raw.notes, 'string');
+});
+
+test('启用迁移时曲库扫描把旧 yuanqin 与旧 midi 迁移并原地写回，keyboard 保留旧格式', () => {
     const oldYuanqin = { name: '旧五线谱', author: '测试', type: 'yuanqin', bpm: '120', time_signature: '4/4', instrument: '风物之诗琴', notes: 'Q[4]W[4]' };
     const oldMidi = { name: '旧MIDI', author: '测试', type: 'midi', bpm: 90, time_signature: '4/4', ticks: 480, instrument: '风物之诗琴', notes: '*90|DAB240|UAB240' };
     const keyboard = { name: '旧键盘', author: '测试', type: 'keyboard', bpm: 120, time_signature: '4/4', instrument: '风物之诗琴', notes: 'Q---W---/[ER]--' };
@@ -293,7 +317,7 @@ test('曲库扫描读取旧 yuanqin 与旧 midi 时自动迁移并原地写回�
         'assets/score_file/旧MIDI.json': JSON.stringify(oldMidi),
         'assets/score_file/旧键盘.json': JSON.stringify(keyboard),
     });
-    const names = scanLibrary(storage, 'assets/score_file/');
+    const names = scanLibrary(storage, 'assets/score_file/', true);
     const staffName = names.find((name) => name.startsWith('旧五线谱 - '));
     const midiName = names.find((name) => name.startsWith('旧MIDI - '));
     const keyboardName = names.find((name) => name.startsWith('旧键盘 - '));
@@ -315,17 +339,23 @@ test('曲库扫描读取旧 yuanqin 与旧 midi 时自动迁移并原地写回�
     assert.equal(typeof keyboardRaw.notes, 'string');
 });
 
-test('按曲名读取缺省 type 的旧谱会在读取层迁移，无法迁移时保留原文件', () => {
+test('按曲名读取缺省 type 的旧谱仅在启用迁移时迁移，无法迁移时保留原文件', () => {
     const storage = makeStorage({
         'assets/score_file/缺省类型.json': JSON.stringify({ name: '缺省类型', bpm: '120', time_signature: '4/4', instrument: '风物之诗琴', notes: 'K[4]Q[4]' }),
         'assets/score_file/鼓旧谱.json': JSON.stringify({ name: '鼓旧谱', type: 'yuanqin', bpm: '120', time_signature: '4/4', instrument: '荒泷·盛世豪鼓', notes: 'A[4]B[4]' }),
     });
-    const migrated = readScore(storage, 'assets/score_file/', '缺省类型');
+    const untouched = readScore(storage, 'assets/score_file/', '缺省类型');
+    assert.equal(untouched.raw.type, undefined);
+    assert.equal(typeof untouched.raw.notes, 'string');
+    assert.equal(JSON.parse(storage.readText('assets/score_file/缺省类型.json')).type, undefined);
+    assert.ok(compileScore(untouched.raw).events.length > 0);
+
+    const migrated = readScore(storage, 'assets/score_file/', '缺省类型', true);
     assert.equal(migrated.raw.type, 'staff');
     assert.ok(Array.isArray(migrated.raw.notes));
     assert.equal(JSON.parse(storage.readText('assets/score_file/缺省类型.json')).type, 'staff');
 
-    const fallback = readScore(storage, 'assets/score_file/', '鼓旧谱');
+    const fallback = readScore(storage, 'assets/score_file/', '鼓旧谱', true);
     assert.equal(fallback.raw.type, 'yuanqin');
     assert.equal(typeof fallback.raw.notes, 'string');
     assert.equal(JSON.parse(storage.readText('assets/score_file/鼓旧谱.json')).type, 'yuanqin');

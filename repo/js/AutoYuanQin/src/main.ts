@@ -2,7 +2,7 @@ import { HOST_PANEL_ID, HOST_PANEL_PAGE, OPERATION_SNAPSHOT_PATH, SCORE_DIR, SET
 import { createHostStorage, errorMessage, hostSleep, monotonicNow } from './core/host.ts';
 import type { Storage } from './core/host.ts';
 import { SETTINGS_SCHEMA } from './app/settings-schema.ts';
-import { normalizePauseHotkey, parsePlaybackSettings } from './app/playback-settings.ts';
+import { normalizeMigrationEnabled, normalizePauseHotkey, parsePlaybackSettings } from './app/playback-settings.ts';
 import type { PlaybackSettings } from './app/playback-settings.ts';
 import { loadOperationSnapshot, saveOperationSnapshot } from './app/operation-snapshot.ts';
 import { buildCatalog, readScore, saveScoreToLibrary, scanLibrary, syncMusicSelector } from './app/library.ts';
@@ -66,7 +66,7 @@ function libraryPayload(): Record<string, unknown> {
 }
 
 function refreshLibrary(): boolean {
-    libraryNames = scanLibrary(storage, SCORE_DIR);
+    libraryNames = scanLibrary(storage, SCORE_DIR, normalizeMigrationEnabled(currentConfig.migrate_legacy_scores));
     const sync = syncMusicSelector(storage, SETTINGS_PATH, libraryNames);
     catalog = buildCatalog(storage, SCORE_DIR, libraryNames);
     return sync.updated;
@@ -77,6 +77,16 @@ function updatePlaybackConfig(raw: Record<string, unknown>): void {
     if (!saveOperationSnapshot(storage, OPERATION_SNAPSHOT_PATH, currentConfig)) log.warn('保存操作快照失败');
 }
 
+/** 从默认禁用切换为启用时立即扫描曲库执行迁移；已经启用或关闭状态不触发写回。 */
+function applyConfigUpdate(incoming: Record<string, unknown>): boolean {
+    const wasEnabled = normalizeMigrationEnabled(currentConfig.migrate_legacy_scores);
+    updatePlaybackConfig(incoming);
+    const enabled = normalizeMigrationEnabled(currentConfig.migrate_legacy_scores);
+    if (wasEnabled || !enabled) return false;
+    refreshLibrary();
+    return true;
+}
+
 if (!storedSnapshot.exists) {
     if (!saveOperationSnapshot(storage, OPERATION_SNAPSHOT_PATH, currentConfig)) log.warn('保存操作快照失败');
 }
@@ -85,7 +95,7 @@ async function runPlayback(): Promise<void> {
     const config: PlaybackSettings = parsePlaybackSettings(currentConfig, libraryNames);
     const scores: LoadedScore[] = [];
     for (const name of config.musicQueue) {
-        try { scores.push(readScore(storage, SCORE_DIR, name)); } catch (error) { log.error(`乐曲 ${name} 信息有误，已跳过：${errorMessage(error)}`); }
+        try { scores.push(readScore(storage, SCORE_DIR, name, config.migrateLegacyScores)); } catch (error) { log.error(`乐曲 ${name} 信息有误，已跳过：${errorMessage(error)}`); }
     }
     if (scores.length === 0) { send('/playback/state', { playing: false, paused: false, hotkey: config.pauseHotkey, message: '没有可演奏的乐曲' }); return; }
     if (!activeSession) return;
@@ -224,18 +234,21 @@ async function main(): Promise<void> {
                         respond({ ok: true });
                         break;
                     case '/config/update':
+                        let migrated = false;
                         if (data && typeof data === 'object') {
                             const incoming = (data as { settings?: Record<string, unknown> }).settings ?? data as Record<string, unknown>;
-                            updatePlaybackConfig(incoming);
+                            migrated = applyConfigUpdate(incoming);
                         }
-                        send('/config/update', { status: 'saved', msg: '设置已保存', ...libraryPayload(), settings: currentConfig });
+                        send('/config/update', { status: 'saved', msg: migrated ? '设置已保存，旧版乐谱已迁移' : '设置已保存', ...libraryPayload(), settings: currentConfig });
                         respond({ ok: true });
                         break;
                     case '/config/snapshot': {
+                        let migrated = false;
                         if (data && typeof data === 'object') {
                             const incoming = (data as { settings?: Record<string, unknown> }).settings ?? data as Record<string, unknown>;
-                            updatePlaybackConfig(incoming);
+                            migrated = applyConfigUpdate(incoming);
                         }
+                        if (migrated) send('/config/library', libraryPayload());
                         respond({ ok: true });
                         break;
                     }
@@ -245,7 +258,10 @@ async function main(): Promise<void> {
                             respond({ ok: true });
                             break;
                         }
-                        if (data && typeof data === 'object') updatePlaybackConfig(data as Record<string, unknown>);
+                        if (data && typeof data === 'object') {
+                            const migrated = applyConfigUpdate(data as Record<string, unknown>);
+                            if (migrated) send('/config/library', libraryPayload());
+                        }
                         send('/frame/minimize', 'minimize');
                         htmlMask.setClickThrough(winId, true);
                         startPlayback({ ...currentConfig });

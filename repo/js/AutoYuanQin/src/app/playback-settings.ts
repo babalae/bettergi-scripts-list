@@ -21,6 +21,12 @@ export interface PlaybackSettings {
     randomRhythmOffset: string;
     disableChordKeys: boolean;
     lockOctave: boolean;
+    migrateLegacyScores: boolean;
+}
+
+/** 旧谱迁移默认禁用；只有设置项显式为 true 时才在读取文件时迁移并写回。 */
+export function normalizeMigrationEnabled(value: unknown): boolean {
+    return value === true;
 }
 
 /** 禁用和弦键与锁定八度互斥；两者同时存在时保留更严格的锁定八度。 */
@@ -84,6 +90,7 @@ export function parsePlaybackSettings(raw: Record<string, unknown>, libraryNames
         pauseHotkey: normalizePauseHotkey(raw.pause_hotkey),
         instrument: typeof raw.instrument === 'string' ? raw.instrument.trim() : '',
         randomRhythmOffset: typeof raw.random_rhythm_offset === 'string' ? raw.random_rhythm_offset : '0.05 10',
+        migrateLegacyScores: normalizeMigrationEnabled(raw.migrate_legacy_scores),
         ...pitchFlags,
     };
 }

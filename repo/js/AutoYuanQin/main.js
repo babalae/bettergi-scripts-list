@@ -280,6 +280,7 @@ var SETTINGS_SCHEMA = [
   { name: "auto_switch", type: "checkbox", label: "演奏前自动更换推荐乐器", default: true },
   { name: "disable_chord_keys", type: "checkbox", label: "禁用和弦键（全部改用单音键，仍自动移调；与锁定八度互斥）", default: false },
   { name: "lock_octave", type: "checkbox", label: "锁定八度（不整体移调，和弦键仅在原八度发声；与禁用和弦键互斥）", default: false },
+  { name: "migrate_legacy_scores", type: "checkbox", label: "读取旧版乐谱时自动迁移并写回新版（旧 yuanqin→staff、旧 midi→新版 midi；默认：禁用）", default: false },
   { name: "music_queue", type: "input-text", label: "队列执行（输入曲名或文件名，空格隔开，不填默认不启用）" },
   { name: "music_interval", type: "input-text", label: "队列内间隔时间（单位：s, 队列模式中有效）" },
   { name: "music_repeat", type: "input-text", label: "循环执行次数（值为0时无限循环 默认：1）" },
@@ -295,6 +296,9 @@ var PlayType = {
   QueueMusicOnce: 2,
   QueueMusicRepeat: 3
 };
+function normalizeMigrationEnabled(value) {
+  return value === true;
+}
 function normalizePitchFlags(disableChordKeys, lockOctave) {
   const lock = lockOctave === true;
   return { disableChordKeys: lock ? false : disableChordKeys === true, lockOctave: lock };
@@ -375,6 +379,7 @@ function parsePlaybackSettings(raw, libraryNames2) {
     pauseHotkey: normalizePauseHotkey(raw.pause_hotkey),
     instrument: typeof raw.instrument === "string" ? raw.instrument.trim() : "",
     randomRhythmOffset: typeof raw.random_rhythm_offset === "string" ? raw.random_rhythm_offset : "0.05 10",
+    migrateLegacyScores: normalizeMigrationEnabled(raw.migrate_legacy_scores),
     ...pitchFlags
   };
 }
@@ -2775,8 +2780,9 @@ function legacyMigrationTarget(raw) {
   if (type === "midi") return "midi";
   return null;
 }
-function readScoreFile(storage2, path) {
+function readScoreFile(storage2, path, migrateLegacyScores) {
   const raw = JSON.parse(storage2.readText(path));
+  if (!migrateLegacyScores) return raw;
   const target = legacyMigrationTarget(raw);
   if (!target) return raw;
   try {
@@ -2800,7 +2806,7 @@ function readScoreFile(storage2, path) {
 function scoreDuration(raw) {
   return compileScore(raw).durationMs;
 }
-function scanLibrary(storage2, basePath) {
+function scanLibrary(storage2, basePath, migrateLegacyScores = false) {
   const names = [];
   let entries;
   try {
@@ -2815,7 +2821,7 @@ function scanLibrary(storage2, basePath) {
     const name = fileName.replace(/\.json$/i, "");
     let raw;
     try {
-      raw = readScoreFile(storage2, entry);
+      raw = readScoreFile(storage2, entry, migrateLegacyScores);
     } catch (error) {
       logError(`读取文件失败: ${entry}, 错误: ${error}`);
       continue;
@@ -2847,8 +2853,8 @@ function scanLibrary(storage2, basePath) {
   names.sort((a, b) => a.localeCompare(b));
   return names;
 }
-function readScore(storage2, basePath, name) {
-  const raw = readScoreFile(storage2, `${basePath}${name}.json`);
+function readScore(storage2, basePath, name, migrateLegacyScores = false) {
+  const raw = readScoreFile(storage2, `${basePath}${name}.json`, migrateLegacyScores);
   return { info: scoreInfoFromRaw(raw), raw };
 }
 function syncMusicSelector(storage2, settingsPath, names) {
@@ -3316,7 +3322,7 @@ function libraryPayload() {
   return { catalog, tracks: libraryNames, instruments: INSTRUMENT_NAMES, hotkey: normalizePauseHotkey(currentConfig.pause_hotkey) };
 }
 function refreshLibrary() {
-  libraryNames = scanLibrary(storage, SCORE_DIR);
+  libraryNames = scanLibrary(storage, SCORE_DIR, normalizeMigrationEnabled(currentConfig.migrate_legacy_scores));
   const sync = syncMusicSelector(storage, SETTINGS_PATH, libraryNames);
   catalog = buildCatalog(storage, SCORE_DIR, libraryNames);
   return sync.updated;
@@ -3324,6 +3330,14 @@ function refreshLibrary() {
 function updatePlaybackConfig(raw) {
   currentConfig = { ...currentConfig, ...raw };
   if (!saveOperationSnapshot(storage, OPERATION_SNAPSHOT_PATH, currentConfig)) log.warn("保存操作快照失败");
+}
+function applyConfigUpdate(incoming) {
+  const wasEnabled = normalizeMigrationEnabled(currentConfig.migrate_legacy_scores);
+  updatePlaybackConfig(incoming);
+  const enabled = normalizeMigrationEnabled(currentConfig.migrate_legacy_scores);
+  if (wasEnabled || !enabled) return false;
+  refreshLibrary();
+  return true;
 }
 if (!storedSnapshot.exists) {
   if (!saveOperationSnapshot(storage, OPERATION_SNAPSHOT_PATH, currentConfig)) log.warn("保存操作快照失败");
@@ -3333,7 +3347,7 @@ async function runPlayback() {
   const scores = [];
   for (const name of config.musicQueue) {
     try {
-      scores.push(readScore(storage, SCORE_DIR, name));
+      scores.push(readScore(storage, SCORE_DIR, name, config.migrateLegacyScores));
     } catch (error) {
       log.error(`乐曲 ${name} 信息有误，已跳过：${errorMessage(error)}`);
     }
@@ -3503,18 +3517,21 @@ async function main() {
             respond({ ok: true });
             break;
           case "/config/update":
+            let migrated = false;
             if (data && typeof data === "object") {
               const incoming = data.settings ?? data;
-              updatePlaybackConfig(incoming);
+              migrated = applyConfigUpdate(incoming);
             }
-            send("/config/update", { status: "saved", msg: "设置已保存", ...libraryPayload(), settings: currentConfig });
+            send("/config/update", { status: "saved", msg: migrated ? "设置已保存，旧版乐谱已迁移" : "设置已保存", ...libraryPayload(), settings: currentConfig });
             respond({ ok: true });
             break;
           case "/config/snapshot": {
+            let migrated2 = false;
             if (data && typeof data === "object") {
               const incoming = data.settings ?? data;
-              updatePlaybackConfig(incoming);
+              migrated2 = applyConfigUpdate(incoming);
             }
+            if (migrated2) send("/config/library", libraryPayload());
             respond({ ok: true });
             break;
           }
@@ -3524,7 +3541,10 @@ async function main() {
               respond({ ok: true });
               break;
             }
-            if (data && typeof data === "object") updatePlaybackConfig(data);
+            if (data && typeof data === "object") {
+              const migrated2 = applyConfigUpdate(data);
+              if (migrated2) send("/config/library", libraryPayload());
+            }
             send("/frame/minimize", "minimize");
             htmlMask.setClickThrough(winId, true);
             startPlayback({ ...currentConfig });

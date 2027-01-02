@@ -45,3 +45,12 @@ test('禁用和弦键与锁定八度可分别启用，同时存在时按锁定�
     assert.equal(both.lockOctave, true);
     assert.deepEqual(normalizePitchFlags('true', 1), { disableChordKeys: false, lockOctave: false });
 });
+
+test('旧版乐谱迁移默认禁用，只有显式启用时才允许迁移', () => {
+    const defaults = parsePlaybackSettings({}, []);
+    assert.equal(defaults.migrateLegacyScores, false);
+    const stringValue = parsePlaybackSettings({ migrate_legacy_scores: 'true' }, []);
+    assert.equal(stringValue.migrateLegacyScores, false);
+    const enabled = parsePlaybackSettings({ migrate_legacy_scores: true }, []);
+    assert.equal(enabled.migrateLegacyScores, true);
+});

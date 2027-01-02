@@ -26,9 +26,10 @@ function legacyMigrationTarget(raw: RawScore): 'staff' | 'midi' | null {
     return null;
 }
 
-/** 曲谱文件读取层：解到旧版本乐谱就迁移为新格式并原地写回，失败则保留原文件按旧格式继续读取。 */
-function readScoreFile(storage: Storage, path: string): RawScore {
+/** 曲谱文件读取层：仅在启用迁移时把旧版本乐谱迁移为新格式并原地写回，失败则保留原文件按旧格式继续读取。 */
+function readScoreFile(storage: Storage, path: string, migrateLegacyScores: boolean): RawScore {
     const raw = JSON.parse(storage.readText(path)) as RawScore;
+    if (!migrateLegacyScores) return raw;
     const target = legacyMigrationTarget(raw);
     if (!target) return raw;
     try {
@@ -54,7 +55,7 @@ function scoreDuration(raw: RawScore): number {
     return compileScore(raw).durationMs;
 }
 
-export function scanLibrary(storage: Storage, basePath: string): string[] {
+export function scanLibrary(storage: Storage, basePath: string, migrateLegacyScores = false): string[] {
     const names: string[] = [];
     let entries: string[];
     try { entries = storage.readPathSync(basePath); } catch { return names; }
@@ -65,7 +66,7 @@ export function scanLibrary(storage: Storage, basePath: string): string[] {
         const name = fileName.replace(/\.json$/i, '');
         let raw: RawScore;
         try {
-            raw = readScoreFile(storage, entry);
+            raw = readScoreFile(storage, entry, migrateLegacyScores);
         } catch (error) {
             logError(`读取文件失败: ${entry}, 错误: ${error}`);
             continue;
@@ -92,8 +93,8 @@ export function scanLibrary(storage: Storage, basePath: string): string[] {
     return names;
 }
 
-export function readScore(storage: Storage, basePath: string, name: string): LoadedScore {
-    const raw = readScoreFile(storage, `${basePath}${name}.json`);
+export function readScore(storage: Storage, basePath: string, name: string, migrateLegacyScores = false): LoadedScore {
+    const raw = readScoreFile(storage, `${basePath}${name}.json`, migrateLegacyScores);
     return { info: scoreInfoFromRaw(raw), raw };
 }
 

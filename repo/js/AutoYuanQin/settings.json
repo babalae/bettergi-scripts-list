@@ -228,6 +228,12 @@
     "default": false
   },
   {
+    "name": "migrate_legacy_scores",
+    "type": "checkbox",
+    "label": "读取旧版乐谱时自动迁移并写回新版（旧 yuanqin→staff、旧 midi→新版 midi；默认：禁用）",
+    "default": false
+  },
+  {
     "name": "music_queue",
     "type": "input-text",
     "label": "队列执行（填写曲名，空格隔开，不填默认不启用）"
