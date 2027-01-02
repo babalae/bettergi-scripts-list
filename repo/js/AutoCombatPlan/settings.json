@@ -1,0 +1,20 @@
+[
+  {
+    "name": "mode",
+    "type": "select",
+    "label": "运行模式",
+    "options": [
+      "直接运行",
+      "打开配置面板",
+      "参数探针"
+    ],
+    "default": "打开配置面板"
+  },
+  {
+    "name": "uid",
+    "type": "select",
+    "label": "账号 UID（账号配置文件名，脚本只按它定位）",
+    "options": [],
+    "default": ""
+  }
+]
