@@ -1,0 +1,51 @@
+<!-- 五线谱 / 简谱共用模板；同目录的 notation.css 为样式，notation.ts 为逻辑，runtime.ts 为渲染入口。 -->
+<div class="wrap">
+<div class="card">
+    <div class="row-title">
+        <h2 id="page-title">制谱器</h2><span>notes 以字符串列表保存</span>
+    </div>
+    <div class="grid">
+        <div class="field"><label for="score_name">曲名</label><input type="text" id="score_name" value="未命名曲谱">
+        </div>
+        <div class="field"><label for="score_author">录谱人</label><input type="text" id="score_author"
+                value="未填写"></div>
+        <div class="field"><label for="score_instrument">推荐乐器</label><select id="score_instrument"></select>
+        </div>
+        <div class="field"><label for="score_bpm">BPM</label><input type="text" id="score_bpm" value="120">
+        </div>
+        <div class="field"><label for="score_time_signature">拍号</label><input type="text"
+                id="score_time_signature" value="4/4"></div>
+        <div class="field"><label for="score_composer">作曲</label><input type="text" id="score_composer"
+                value="无"></div>
+        <div class="field"><label for="score_arranger">编曲</label><input type="text" id="score_arranger"
+                value="无"></div>
+        <div class="field wide"><label for="score_description">描述</label><input type="text"
+                id="score_description" value="无"></div>
+        <div class="field wide">
+            <label for="notes">乐谱文法（每行一个字符串）</label>
+            <textarea id="notes" spellcheck="false"></textarea>
+            <div class="hint" id="help"></div>
+        </div>
+    </div>
+</div>
+<div class="actions">
+    <button class="btn primary" id="btn-analyse" type="button">解析与预检查</button>
+    <button class="btn" id="btn-copy-report" type="button" title="复制预检查结果和当前谱面文字，可整段粘给 AI">复制反馈</button>
+    <button class="btn" id="btn-export" type="button">导出 JSON</button>
+    <button class="btn" id="btn-copy-json" type="button">复制 JSON</button>
+    <button class="btn" id="btn-import" type="button">读取 JSON</button>
+    <input type="file" id="file-input" accept=".json,application/json" style="display:none">
+</div>
+    <div class="status ok" id="status" role="status" aria-live="polite">等待乐谱文法</div>
+<ul class="diagnostics" id="diagnostics"></ul>
+<div class="card">
+    <div class="row-title">
+        <h2>本地渲染预览</h2>
+        <div class="preview-actions">
+            <span>复制为图片后，可直接粘贴给 AI 对照原图修订</span>
+            <button class="btn small" id="btn-copy-preview" type="button" disabled title="将当前预览复制为 PNG 图片">复制预览图</button>
+        </div>
+    </div>
+    <div class="preview" id="preview"></div>
+</div>
+    </div>

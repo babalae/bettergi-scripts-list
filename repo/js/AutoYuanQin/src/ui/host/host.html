@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="浅蓝">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>原琴 · 自动演奏与制谱</title>
+    <style>
+        /*__CSS__*/
+    </style>
+</head>
+
+<body>
+    <div class="shell">
+        <aside class="rail">
+            <h1>原琴</h1>
+            <nav class="tabs" aria-label="页面导航">
+                <button class="tab active" data-tab="play" type="button">自动演奏</button>
+                <button class="tab" data-tab="tools" type="button">制谱工具</button>
+            </nav>
+            <div class="theme-picker" role="radiogroup" aria-label="主题色">
+                <input type="radio" name="htmlTheme" value="浅蓝" aria-label="浅蓝">
+                <input type="radio" name="htmlTheme" value="粉红" aria-label="粉红">
+                <input type="radio" name="htmlTheme" value="深灰" aria-label="深灰">
+                <input type="radio" name="htmlTheme" value="绿色" aria-label="绿色">
+            </div>
+            <div class="hint" style="padding:0 8px">曲谱保存在 assets/score_file，制谱页可直接写入曲谱库。</div>
+        </aside>
+        <main class="main">
+            <section class="section active" data-section="play">
+                <div class="topbar">
+                    <h2>自动演奏</h2>
+                    <button class="btn" id="btnClose" type="button">关闭</button>
+                </div>
+                <div class="card">
+                    <div class="grid" id="form"></div>
+                </div>
+                <div class="music-layout">
+                    <div class="card" id="musicPicker"></div>
+                    <div class="card" id="trackInfo" aria-live="polite"></div>
+                </div>
+                <div class="actions">
+                    <button class="btn primary" id="btnPlay" type="button">开始演奏</button>
+                    <button class="btn" id="btnPause" type="button" disabled>暂停（F8）</button>
+                    <button class="btn" id="btnSave" type="button">更新曲谱列表</button>
+                    <button class="btn" id="btnReset" type="button">重置</button>
+                    <button class="btn" id="btnMinimize" type="button">最小化</button>
+                </div>
+            </section>
+            <section class="section" data-section="tools">
+                <div class="topbar">
+                    <h2>制谱工具</h2><span class="hint">导出时直接保存到曲谱库</span>
+                </div>
+                <div class="toolbar" id="toolTabs" role="tablist" aria-label="制谱工具">
+                    <button class="tab active" data-tool="staff" type="button">五线谱</button>
+                    <button class="tab" data-tool="jianpu" type="button">简谱</button>
+                    <button class="tab" data-tool="midi" type="button">MIDI</button>
+                    <button class="tab" data-tool="keyboard" type="button">键盘谱</button>
+                </div>
+                <div class="tool-frame tool-host" id="toolHost" role="region" aria-label="制谱工具"></div>
+            </section>
+        </main>
+    </div>
+    <button class="float-ball" id="floatBall" type="button" title="恢复面板">🎵</button>
+    <div class="toast" id="toast" role="status"></div>
+    <!--TOOL_SCRIPTS-->
+    <!--TOOL_TEMPLATES-->
+    <script>/*__APP__*/</script>
+</body>
+
+</html>
