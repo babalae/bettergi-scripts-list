@@ -3,5 +3,17 @@
         "name": "partyName",
         "type": "input-text",
         "label": "指定队伍的名称，若未设置则不执行"
+    },
+    {
+        "name": "fiveStarFirst",
+        "type": "checkbox",
+        "label": "五星优先：先选好感未满的五星角色，不足4人再选四星",
+        "default": false
+    },
+    {
+        "name": "newFirst",
+        "type": "checkbox",
+        "label": "新角色优先：好感未满的角色按上线时间从新到旧选（要逐个读取角色名，会多花一些时间）",
+        "default": false
     }
 ]
