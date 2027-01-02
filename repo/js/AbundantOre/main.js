@@ -451,6 +451,47 @@ async function close_expired_stuff_popup_window() {
     game_region.dispose();
 }
 
+// OCR 偶尔会把数字认成全角（如“３”），直接 Number() 会得到 NaN。先转成半角，仍不是纯数字时返回 null
+function parse_ore_count(text) {
+    const s = (text || "").replace(/\s/g, "").replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    return /^[0-9]+$/.test(s) ? Number(s) : null;
+}
+
+// 读取矿石图标下方的数量，没认出数字时重新截图再认，每次把识别框稍微放大；始终认不出时返回 null
+async function read_ore_count(game_region, x, y) {
+    const max_retries = 3;
+    for (let retry = 0; ; ++retry) {
+        const region = retry === 0 ? game_region : captureGameRegion();
+        const ocr_res = region.find(RecognitionObject.ocr(x - 3 * retry, y - retry, 120 + 6 * retry, 40 + 2 * retry));
+        const text = ocr_res ? ocr_res.text : "";
+        if (retry > 0) {
+            region.dispose();
+        }
+        const count = parse_ore_count(text);
+        if (count !== null || retry >= max_retries) {
+            return count;
+        }
+        log.debug("矿石数量识别为“{t}”，不是数字，重新识别", text);
+        await sleep(400);
+    }
+}
+
+// 计算从开始到现在一共挖了多少个，数量不可信时返回 null
+function get_mined_amount(original_inventory, current_inventory) {
+    let mined = 0;
+    for (const [name, original] of Object.entries(original_inventory)) {
+        const current = current_inventory[name];
+        if (original === null && current === null) {
+            continue; // 两次都认不出，视为没有变化
+        }
+        if (original === null || current === null || current < original) {
+            return null;
+        }
+        mined += current - original;
+    }
+    return mined;
+}
+
 async function get_inventory() {
     const ore_image_map = {
         amethyst_lumps: "assets/images/amethyst_lump.png",
@@ -483,16 +524,7 @@ async function get_inventory() {
             if (match_res.isExist()) {
                 log.debug(`Found ${name} image at (${match_res.x}, ${match_res.y})`);
 
-                const text_x = match_res.x - 0;
-                const text_y = match_res.y + 120;
-                const text_w = 120;
-                const text_h = 40;
-
-                const ocr_res = game_region.find(RecognitionObject.ocr(text_x, text_y, text_w, text_h));
-
-                if (ocr_res) {
-                    inventory_result[name] = Number(ocr_res.text);
-                }
+                inventory_result[name] = await read_ore_count(game_region, match_res.x, match_res.y + 120);
                 break;
             }
         }
@@ -992,10 +1024,12 @@ async function main() {
             if (target_yield !== null && estimated_yield >= target_yield + 5) {
                 const current_inventory = await get_inventory();
                 cached_inventory_data = current_inventory;
-                accurate_yield += current_inventory.crystal_chunks - original_inventory.crystal_chunks;
-                accurate_yield += current_inventory.condessence_crystals - original_inventory.condessence_crystals;
-                accurate_yield += current_inventory.amethyst_lumps - original_inventory.amethyst_lumps;
-                accurate_yield += current_inventory.rainbowdrop_crystals - original_inventory.rainbowdrop_crystals;
+                // 每次都是和开始时的数量比较，得到的已经是总产出，不能累加
+                const mined_amount = get_mined_amount(original_inventory, current_inventory);
+                if (mined_amount === null) {
+                    log.warn("背包矿石数量识别不准，本次按预计产出计算");
+                }
+                accurate_yield = mined_amount === null ? estimated_yield : mined_amount;
                 estimated_yield = accurate_yield;
             }
             if (target_yield !== null && accurate_yield >= target_yield) {
@@ -1027,6 +1061,12 @@ async function main() {
     const running_minutes = (end_time - start_time) / 1000 / 60;
     let total_yield_str = [];
     const latest_inventory = cached_inventory_data ? cached_inventory_data : (await get_inventory());
+    for (const name of Object.keys(latest_inventory)) {
+        // 数量不可信的矿石不计入收获
+        if (original_inventory[name] === null || latest_inventory[name] === null || latest_inventory[name] < original_inventory[name]) {
+            latest_inventory[name] = original_inventory[name];
+        }
+    }
     if (latest_inventory.crystal_chunks - original_inventory.crystal_chunks) {
         total_yield_str.push(`${latest_inventory.crystal_chunks - original_inventory.crystal_chunks}水晶块`);
     }
