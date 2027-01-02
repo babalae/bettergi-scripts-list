@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>选择刷怪目标</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10151d; --panel:#18212d; --line:#2b3949; --text:#eaf0f6; --muted:#8fa0b4; --accent:#51c7b5; --accent2:#1d756c; --danger:#ff7b7b; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; }
+    body { display:grid; place-items:center; background:rgba(4,8,13,.62); color:var(--text); font:14px/1.45 "Microsoft YaHei UI","Microsoft YaHei",sans-serif; }
+    button,input { font:inherit; }
+    button { color:var(--text); background:#233040; border:1px solid #344559; border-radius:8px; padding:8px 16px; cursor:pointer; }
+    button:hover { border-color:#4a6078; background:#2a394b; }
+    button:disabled { opacity:.45; cursor:default; }
+    .panel { width:min(900px,92vw); height:min(780px,90vh); display:flex; flex-direction:column; overflow:hidden; background:var(--bg); border:1px solid #334458; border-radius:16px; box-shadow:0 24px 80px rgba(0,0,0,.55); }
+    header { display:flex; align-items:flex-start; justify-content:space-between; padding:20px 24px 14px; }
+    h1 { margin:0; font-size:22px; font-weight:650; letter-spacing:.02em; }
+    .sub { margin-top:4px; color:var(--muted); font-size:13px; }
+    .icon-btn { width:36px; height:36px; padding:0; font-size:22px; line-height:1; background:transparent; border-color:transparent; color:var(--muted); }
+    .toolbar { display:flex; gap:12px; padding:0 24px 14px; }
+    .search { position:relative; flex:1; }
+    .search input { width:100%; height:42px; padding:0 40px 0 14px; color:var(--text); background:#111923; border:1px solid #35475b; border-radius:10px; outline:none; }
+    .search input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(81,199,181,.12); }
+    .clear { position:absolute; right:5px; top:5px; width:32px; height:32px; padding:0; border:0; background:transparent; color:var(--muted); font-size:18px; display:none; }
+    .modes { display:flex; padding:3px; background:#111923; border:1px solid #35475b; border-radius:10px; }
+    .modes button { padding:6px 12px; border:0; background:transparent; color:var(--muted); }
+    .modes button.active { background:var(--accent2); color:#fff; }
+    .party-row { display:flex; align-items:center; gap:10px; padding:0 24px 14px; }
+    .party-row label { color:var(--muted); white-space:nowrap; }
+    .party-row input { flex:1; height:36px; padding:0 12px; color:var(--text); background:#111923; border:1px solid #35475b; border-radius:9px; outline:none; }
+    .party-row input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(81,199,181,.12); }
+    .party-row small { color:#718398; white-space:nowrap; }
+    .tabs { display:flex; gap:4px; padding:0 24px; border-bottom:1px solid var(--line); }
+    .tabs button { border:0; border-bottom:2px solid transparent; border-radius:8px 8px 0 0; background:transparent; color:var(--muted); padding:9px 14px; }
+    .tabs button.active { color:var(--text); border-bottom-color:var(--accent); }
+    .tabs small { margin-left:5px; color:var(--accent); }
+    .list-wrap { position:relative; flex:1; min-height:0; }
+    .list { height:100%; overflow:auto; padding:10px 16px 16px 24px; scrollbar-color:#40556d transparent; }
+    .section { margin:14px 8px 6px; color:var(--muted); font-size:12px; font-weight:600; letter-spacing:.08em; }
+    .item { display:grid; grid-template-columns:22px 58px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:43px; margin:3px 0; padding:6px 12px; border:1px solid transparent; border-radius:9px; cursor:pointer; }
+    .item:hover { background:#1d2937; border-color:#2d3d50; }
+    .item.checked { background:rgba(81,199,181,.1); border-color:rgba(81,199,181,.38); }
+    .item input { width:17px; height:17px; margin:0; accent-color:var(--accent); }
+    .badge { justify-self:start; padding:2px 7px; border-radius:999px; font-size:11px; color:#b7c7d8; background:#273647; }
+    .badge.monster { color:#d7c69c; background:#403822; }
+    .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .count { color:var(--muted); font-size:12px; white-space:nowrap; }
+    .empty { height:100%; display:grid; place-items:center; text-align:center; color:var(--muted); padding:30px; }
+    .empty strong { display:block; margin-bottom:5px; color:#c7d2de; font-size:15px; }
+    footer { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 24px; border-top:1px solid var(--line); background:#151d27; }
+    .stats { min-width:0; color:var(--muted); }
+    .stats strong { color:var(--text); font-size:16px; }
+    .stats span { white-space:nowrap; }
+    .actions { display:flex; gap:10px; }
+    .primary { color:#06211d; background:var(--accent); border-color:var(--accent); font-weight:650; }
+    .primary:hover { background:#6ad7c6; border-color:#6ad7c6; }
+    .toast { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); padding:7px 12px; border-radius:8px; background:#26384a; color:#dbe7f2; box-shadow:0 6px 24px rgba(0,0,0,.35); display:none; }
+    @media (max-width:620px) { .toolbar { flex-direction:column; } .item { grid-template-columns:22px 52px minmax(0,1fr); } .count { display:none; } footer { align-items:flex-start; flex-direction:column; } .actions { align-self:flex-end; } }
+  </style>
+</head>
+<body>
+  <main class="panel" role="dialog" aria-modal="true" aria-labelledby="title">
+    <header>
+      <div><h1 id="title">选择要刷的怪物</h1><div class="sub" id="subtitle">正在读取路线索引…</div></div>
+      <button class="icon-btn" id="close" title="关闭">×</button>
+    </header>
+    <section class="toolbar">
+      <div class="search"><input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="搜索怪物，例如：重机、丘丘、树妖"><button class="clear" id="clear" title="清空">×</button></div>
+      <div class="modes" role="group" aria-label="搜索方式"><button data-mode="模糊搜索" class="active">模糊</button><button data-mode="精确搜索">精确</button></div>
+    </section>
+    <div class="party-row">
+      <label for="party-name">切换队伍</label>
+      <input id="party-name" type="text" maxlength="50" autocomplete="off" placeholder="留空则不切换队伍">
+      <small>填写游戏内的队伍名称</small>
+    </div>
+    <div class="party-row">
+      <label for="route-blacklist">跳过关键词</label>
+      <input id="route-blacklist" type="text" autocomplete="off" placeholder="多个关键词用空格、逗号或分号分隔">
+      <small>命中路线名、标签或怪物名时跳过</small>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button data-tab="categories" class="active">怪物大类<small id="cat-count"></small></button>
+      <button data-tab="types">具体怪物<small id="type-count"></small></button>
+      <button data-tab="selected">已选<small id="selected-count"></small></button>
+    </nav>
+    <div class="list-wrap"><div class="list" id="list"></div><div class="toast" id="toast"></div></div>
+    <footer>
+      <div class="stats"><strong id="route-count">0</strong> 条路线命中 <span id="selection-summary"></span></div>
+      <div class="actions"><button id="cancel">取消</button><button class="primary" id="save">保存并跑图</button></div>
+    </footer>
+  </main>
+  <script>
+    const state = { model:null, tab:'categories', mode:'模糊搜索', query:'', partyName:'', keywordBlacklist:'', busy:false, categories:new Set(), types:new Set() };
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const norm = (value) => String(value ?? '').replace(/[・•‧]/g,'·').replace(/\s+/g,'').toLowerCase();
+    function normalizeResponse(value) { return value && value.data !== undefined ? value.data : value; }
+    async function request(url, data) {
+      const value = normalizeResponse(await window.htmlMask.request(url, data));
+      return typeof value === 'string' ? JSON.parse(value) : value;
+    }
+    function showToast(text) { const el=$('toast'); el.textContent=text; el.style.display='block'; clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>el.style.display='none',1800); }
+    function matches(name) {
+      const query=norm(state.query); if(!query) return true;
+      const target=norm(name); return state.mode === '精确搜索' ? target === query : target.includes(query);
+    }
+    function routeSet() {
+      if (state.categories.has('全部打怪路线')) return new Set(Array.from({length:state.model?.totalRoutes||0},(_,i)=>i));
+      const indices=new Set();
+      for(const item of state.model?.categories||[]) if(state.categories.has(item.name)) item.routeIndices.forEach(i=>indices.add(i));
+      for(const item of state.model?.types||[]) if(state.types.has(item.name)) item.routeIndices.forEach(i=>indices.add(i));
+      return indices;
+    }
+    function itemHtml(item, kind) {
+      const selected = kind === 'category' ? state.categories.has(item.name) : state.types.has(item.name);
+      return `<label class="item ${selected?'checked':''}"><input type="checkbox" data-kind="${kind}" data-name="${esc(item.name)}" ${selected?'checked':''}><span class="badge ${kind==='type'?'monster':''}">${kind==='category'?'大类':'怪物'}</span><span class="name">${esc(item.name)}</span><span class="count">${item.routeIndices.length} 条路线</span></label>`;
+    }
+    function render() {
+      if(!state.model) return;
+      const query=norm(state.query);
+      const catMatches=(state.model.categories||[]).filter(item=>matches(item.name));
+      const typeMatches=(state.model.types||[]).filter(item=>matches(item.name));
+      let html='';
+      if(state.tab==='selected'){
+        const cats=(state.model.categories||[]).filter(item=>state.categories.has(item.name)&&matches(item.name));
+        const types=(state.model.types||[]).filter(item=>state.types.has(item.name)&&matches(item.name));
+        if(cats.length){html+='<div class="section">已选大类</div>'+cats.map(item=>itemHtml(item,'category')).join('');}
+        if(types.length){html+='<div class="section">已选具体怪物</div>'+types.map(item=>itemHtml(item,'type')).join('');}
+      } else if(query) {
+        if(catMatches.length){html+='<div class="section">怪物大类 · '+catMatches.length+'</div>'+catMatches.map(item=>itemHtml(item,'category')).join('');}
+        if(typeMatches.length){html+='<div class="section">具体怪物 · '+typeMatches.length+'</div>'+typeMatches.map(item=>itemHtml(item,'type')).join('');}
+      } else if(state.tab==='categories') {
+        html=catMatches.map(item=>itemHtml(item,'category')).join('');
+      } else {
+        html=typeMatches.map(item=>itemHtml(item,'type')).join('');
+      }
+      const emptyText=state.tab==='selected'&&!query?'还没有选择怪物':'没有匹配结果';
+      const hint=state.mode==='精确搜索'&&query?'精确模式要求完整怪物名，可切换到“模糊”尝试简称。':'';
+      $('list').innerHTML=html||`<div class="empty"><div><strong>${emptyText}</strong>${esc(hint||'换个关键词，或切换搜索方式。')}</div></div>`;
+      updateStats();
+    }
+    function updateStats() {
+      const routes=routeSet();
+      $('route-count').textContent=String(routes.size);
+      $('selection-summary').textContent=` · 大类 ${state.categories.size}，具体怪物 ${state.types.size}`;
+      $('cat-count').textContent=state.categories.size?` ${state.categories.size}`:'';
+      $('type-count').textContent=state.types.size?` ${state.types.size}`:'';
+      $('selected-count').textContent=(state.categories.size+state.types.size)?` ${state.categories.size+state.types.size}`:'';
+      $('clear').style.display=state.query?'block':'none';
+      $('save').disabled=state.busy;
+    }
+    function toggle(kind,name,checked) {
+      const set=kind==='category'?state.categories:state.types;
+      if(kind==='category'&&name==='全部打怪路线'&&checked){
+        state.categories.clear(); state.types.clear(); state.categories.add(name);
+      } else {
+        state.categories.delete('全部打怪路线');
+        checked?set.add(name):set.delete(name);
+      }
+      render();
+    }
+    async function save() {
+      if(state.busy) return; state.busy=true; updateStats();
+      try {
+        const result=await request('/save',{categories:Array.from(state.categories),types:Array.from(state.types),partyName:String(state.partyName||'').trim(),keywordBlacklist:String(state.keywordBlacklist||'').trim()});
+        if(!result?.ok) throw new Error((result?.errors||['保存失败']).join('；'));
+        showToast('已保存');
+      } catch(error) { state.busy=false; updateStats(); showToast(error.message||'保存失败'); }
+    }
+    async function cancel() { if(state.busy) return; state.busy=true; try{await request('/cancel',{});}catch(_){} }
+    $('search').oninput=(event)=>{state.query=event.target.value;render();};
+    $('party-name').oninput=(event)=>{state.partyName=event.target.value;};
+    $('route-blacklist').oninput=(event)=>{state.keywordBlacklist=event.target.value;};
+    $('clear').onclick=()=>{state.query='';$('search').value='';$('search').focus();render();};
+    document.querySelectorAll('.modes button').forEach(btn=>btn.onclick=()=>{state.mode=btn.dataset.mode;document.querySelectorAll('.modes button').forEach(x=>x.classList.toggle('active',x===btn));render();});
+    document.querySelectorAll('.tabs button').forEach(btn=>btn.onclick=()=>{state.tab=btn.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===btn));render();});
+    $('list').addEventListener('change',(event)=>{const input=event.target.closest('input[data-kind]');if(input)toggle(input.dataset.kind,input.dataset.name,input.checked);});
+    $('save').onclick=save; $('cancel').onclick=cancel; $('close').onclick=cancel;
+    document.addEventListener('keydown',(event)=>{
+      if(event.key==='Escape'){event.preventDefault();cancel();}
+      if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();save();}
+      if(event.key==='/'&&document.activeElement!==$('search')){event.preventDefault();$('search').focus();}
+    });
+    window.htmlMask.onMessage=(message)=>{
+      if(message.url!=='/init') return;
+      state.model=message.data?.data||message.data;
+      state.categories=new Set(state.model.selectedCategories||[]);
+      state.types=new Set(state.model.selectedTypes||[]);
+      state.partyName=String(state.model.partyName||''); $('party-name').value=state.partyName;
+      state.keywordBlacklist=String(state.model.keywordBlacklist||''); $('route-blacklist').value=state.keywordBlacklist;
+      if(state.categories.has('全部打怪路线')){state.categories=new Set(['全部打怪路线']);state.types.clear();}
+      $('subtitle').textContent=`共 ${state.model.totalRoutes} 条可跑路线 · 保存后立即开始跑图`;
+      render(); $('search').focus();
+    };
+  </script>
+</body>
+</html>
