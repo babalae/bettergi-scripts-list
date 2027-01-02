@@ -1,0 +1,6 @@
+// 作者:AZ
+// 描述:测试配置安娜丝塔夏(2+1)、沃雅妮莎(0+0)、奥黛塔(0+0)、八重神子(1+0)，适用于副本（实测精通秘境「荒坠的圣迹」通关时间约24秒，战斗耗时约16秒）。手法：八重3E->奥2E->沃E->安娜长E->平A满Q->Q->5A->3E循环，推荐开启「战斗中持续索敌」。
+八重神子 e,wait(0.5),keydown(A),wait(0.5),e,keyup(A),wait(0.5),keydown(D),wait(0.5),e,keyup(D),check
+奥黛塔 e,wait(0.5),e,wait(0.5),check
+沃雅妮莎 e,wait(0.5),check
+安娜丝塔夏 attack(0.1),e(hold),wait(0.5),attack(1.8),check,keypress(q),wait(0.1),keypress(q),wait(0.1),keypress(q),ready,check,wait(0.2),attack(2.2),check,e,wait(0.65),e,wait(0.65),e,wait(0.5),check,wait(0.3)
