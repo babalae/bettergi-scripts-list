@@ -1,0 +1,14 @@
+// ============ 第一轮 ============
+达妮卡 e, wait(0.1), check
+迪奥娜 e, wait(0.1), check
+阿罗夏 e, wait(0.1), check
+达妮卡 q, wait(0.1), ready,check
+阿罗夏 q, wait(0.1), ready,check
+安娜丝塔夏 e(hold), wait(0.3), attack(3), wait(0.2), check,q, wait(0.1), ready, attack(3.5), wait(0.2), check,e, e, e(hold),e, wait(0.5), check
+
+// ============ 第二轮 ============
+迪奥娜 e, wait(0.1), q, wait(0.1), ready,check
+阿罗夏 e, wait(0.1), check
+达妮卡 q, wait(0.1), ready,check
+阿罗夏 q, wait(0.1), ready,check
+安娜丝塔夏 e(hold), wait(0.3), attack(3), wait(0.2), check,q, wait(0.1), ready, attack(3.5), wait(0.2), check,e, e,e(hold), e,wait(0.5),check
