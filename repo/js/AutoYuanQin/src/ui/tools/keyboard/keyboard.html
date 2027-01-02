@@ -1,0 +1,93 @@
+<!-- 键盘谱转换器模板；同目录的 keyboard.css 为样式，keyboard.ts 为逻辑。 -->
+<main>
+    <h1>键盘谱转换器</h1>
+    <div class="sub">
+        把键盘谱（原神乐器键位字母）转成可直接演奏的曲谱 JSON：填好 <b>BPM</b> 与 <b>几分音符</b>，把键盘谱粘进输入框，导出即可放进
+        <code>AutoYuanQin/assets/score_file</code> 使用。
+    </div>
+
+    <div class="panel">
+        <h2>1. 曲谱参数</h2>
+        <div class="row">
+            <div class="field"><label for="scoreName">曲名</label><input type="text" id="scoreName"
+                    placeholder="未命名曲谱"></div>
+            <div class="field"><label for="scoreAuthor">录谱人</label><input type="text" id="scoreAuthor"
+                    placeholder="键盘谱转换器"></div>
+            <div class="field"><label for="scoreBpm">BPM</label><input type="number" id="scoreBpm" min="1"
+                    max="1000" step="1" value="120"></div>
+            <div class="field"><label for="noteValue">几分音符</label>
+                <select id="noteValue">
+                    <option value="1">1 分音符（全音符）</option>
+                    <option value="2">2 分音符</option>
+                    <option value="4" selected>4 分音符（默认）</option>
+                    <option value="8">8 分音符</option>
+                    <option value="16">16 分音符</option>
+                    <option value="32">32 分音符</option>
+                </select>
+            </div>
+            <div class="field"><label for="timeSignature">拍号</label>
+                <select id="timeSignature">
+                    <option value="4/4" selected>4/4</option>
+                    <option value="3/4">3/4</option>
+                    <option value="2/4">2/4</option>
+                    <option value="6/8">6/8</option>
+                    <option value="3/8">3/8</option>
+                    <option value="2/2">2/2</option>
+                    <option value="1/4">1/4</option>
+                </select>
+            </div>
+            <div class="field"><label for="instrument">乐器</label>
+                <select id="instrument"></select>
+            </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+            <div class="field"><label for="scoreComposer">曲师</label><input type="text" id="scoreComposer"
+                    placeholder="无"></div>
+            <div class="field"><label for="scoreArranger">谱师</label><input type="text" id="scoreArranger"
+                    placeholder="无"></div>
+            <div class="field" style="flex:1"><label for="scoreDescription">描述</label><input type="text"
+                    id="scoreDescription" style="width:100%" placeholder="无"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+            <label class="check"><input type="checkbox" id="spaceAsRest">空格算作休止符（网格谱写法）</label>
+            <label class="check"><input type="checkbox" id="strictKeys" checked>严格校验所选乐器可用键位</label>
+            <label class="check"><input type="checkbox" id="barPerLine" checked>每个小节单独一行</label>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="panel">
+            <h2>2. 键盘谱输入</h2>
+            <textarea id="scoreInput" spellcheck="false"
+                placeholder="例如：&#10;Z Z B B | N N B - | V V C C | X X Z - |&#10;(QH) - - - | A A @ @ |"></textarea>
+            <div class="row keyboard-actions" style="margin-top:8px">
+                <button id="btnExample">载入示例</button>
+                <button id="btnClear">清空</button>
+                <button id="btnConvert" class="primary">转换</button>
+            </div>
+            <div class="hint">键位提示（点击可插入）：</div>
+            <div class="keysheet" id="keySheet"></div>
+            <div class="hint">
+                <code>-</code> 延长前一个音 · <code>|</code> 小节线 · <code>/</code> 拍位分隔 · <code>@</code> 休止 ·
+                <code>(QH)</code> 和弦 · <code>A[8]</code> 单独指定时值 · <code>//</code> 注释
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>3. 校验与统计</h2>
+            <div id="report" class="muted">尚未转换。</div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>4. 输出</h2>
+        <div class="row">
+            <button id="btnDownload" class="primary" disabled>下载 JSON</button>
+            <button id="btnCopy" disabled>复制 JSON</button>
+        </div>
+        <div class="hint">notes 预览：</div>
+        <pre id="notesPreview">—</pre>
+        <div class="hint">完整 JSON：</div>
+        <pre id="jsonPreview">—</pre>
+    </div>
+</main>

@@ -1,0 +1,100 @@
+<!-- MIDI 制谱器模板；同目录的 midi.css 为样式，midi.ts 为逻辑。 -->
+<div class="card">
+    <section class="bgi-notice" id="midi-bgi-notice" hidden>
+        <h1>MIDI 文件选择在当前环境不可用</h1>
+        <p>受 BetterGI 限制，BGI 面板内无法调用文件选择 API，因此这里不提供 MIDI 文件选择，也不生成曲谱内容。</p>
+        <p>需要使用 MIDI 制谱时，请在普通浏览器中打开仓库根目录的“离线制谱工具.html”。</p>
+    </section>
+    <h1>MIDI制谱器<small>for JS脚本: AutoYuanQin</small></h1>
+    <div class="sub">支持多音轨勾选合并，独立八度偏移</div>
+
+    <!-- 文件上传区 -->
+    <div class="upload-area">
+        <label for="midiFile" class="file-label">选择 MIDI 文件</label>
+        <input type="file" id="midiFile" accept=".mid,.midi" style="display: none;">
+        <span id="file-name">未选择任何文件</span>
+    </div>
+
+    <!-- 左右两列：轨道列表 + 元信息编辑 -->
+    <div class="two-cols">
+        <!-- 左侧：通道选择 + 预览控制 + 八度偏移显示 + 自动偏移开关 -->
+        <div class="track-panel">
+            <div class="section-title"><span>音轨通道</span><span class="badge" id="track-count">0</span></div>
+            <div id="track-list-container" class="track-list">
+                <!-- 动态生成轨道选项 -->
+            </div>
+            <div class="hint" style="padding:6px 0;">勾选需要合并的音轨（多选）</div>
+            <div class="range-info">
+                <span>原始范围: </span><span id="note-range-orig">—</span><br>
+                <span>合并偏移: </span><span id="best-shift">各轨独立计算</span><br>
+                <span>调整后范围: </span><span id="note-range-adjusted">—</span>
+            </div>
+            <!-- 独立偏移详细列表 -->
+            <div id="shift-detail-container" class="shift-detail" style="display: none;"></div>
+
+            <!-- 自动八度偏移开关 + 信息图标 -->
+            <div class="shift-option">
+                <input type="checkbox" id="auto-shift-checkbox" checked>
+                <label for="auto-shift-checkbox">启用自动八度偏移 (仅预览用)</label>
+                <span class="info-icon" id="shift-info-icon" title="点击查看说明">?</span>
+            </div>
+
+            <!-- 预览控制按钮组 -->
+            <div class="preview-controls">
+                <button class="preview-btn play" id="play-preview-btn">播放</button>
+                <button class="preview-btn stop" id="stop-preview-btn">停止</button>
+            </div>
+            <div class="shift-indicator" id="shift-info">自动八度偏移已启用（仅预览）</div>
+        </div>
+
+        <!-- 右侧：曲谱元信息编辑 + 只读元数据显示 -->
+        <div class="info-panel">
+            <div class="section-title">曲谱元信息</div>
+            <div class="input-grid">
+                <label>歌曲名</label>
+                <input type="text" id="score-name" value="默认曲谱" placeholder="自定义曲谱名称">
+
+                <label>乐器</label>
+                <select id="score-instrument" class="dropdown">
+                </select>
+
+                <label>曲谱信息</label>
+                <textarea id="score-description" placeholder="例如：原神风物之诗琴独奏">曲谱信息</textarea>
+
+                <label>曲师</label>
+                <input type="text" id="score-composer" value="曲师">
+
+                <label>谱师</label>
+                <input type="text" id="score-arranger" value="谱师">
+
+                <!-- 新增作者（录谱人）输入框，默认MidiTrans -->
+                <label>作者（录谱人）</label>
+                <input type="text" id="score-author" value="MidiTrans" placeholder="填写录谱人">
+            </div>
+            <!-- 只读元数据区域（BPM已改为可编辑输入框，保留隐藏span供内部使用） -->
+            <div class="meta-readonly">
+                <span><strong>BPM:</strong> <input type="number" id="bpm-input" min="1" max="400" value="120"> <span
+                        id="meta-bpm" style="display:none;">120</span></span>
+                <span><strong>拍号:</strong> <span id="meta-timesig">4/4</span></span>
+                <span><strong>Ticks:</strong> <span id="meta-ticks">—</span></span>
+                <span><strong>类型:</strong> midi</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 操作按钮组 (按钮文字已修改) -->
+    <div class="action-buttons">
+        <button class="btn" id="preview-btn">预览选中轨道</button>
+        <button class="btn btn-primary" id="convert-btn">生成 JSON 曲谱</button>
+    </div>
+
+    <!-- 预览与下载 -->
+    <div class="preview-area">
+        <div class="preview-header">
+            <span>预览输出的JSON文件</span>
+            <button class="download-btn" id="download-btn">下载 JSON</button>
+        </div>
+        <div id="json-output">点击「生成」查看结果</div>
+    </div>
+    <div class="footer-note">author: 提瓦特钓鱼玳师</div>
+</div>

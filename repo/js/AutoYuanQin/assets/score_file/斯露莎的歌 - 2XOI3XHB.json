@@ -3,11 +3,28 @@
   "author": "指尖灬旋律丿（原谱）/ Codex（格式与尾声变速适配）",
   "instrument": "风物之诗琴",
   "description": "《斯露莎的歌》（Sorush's Purity）21键原琴改编。依据指尖灬旋律丿公开演奏视频及附谱画面逐小节录入，保留双声部和弦、主体旋律与尾声。原谱主体为四分音符 88 BPM、尾声降至 60 BPM；本脚本以十六分音符步进 352 BPM 播放，并用拉长尾声步进模拟原谱降速，预计演奏时长约 1 分 43 秒。演奏与附谱：https://www.bilibili.com/video/BV1Sv4y1H7WT/；原曲：https://music.apple.com/id/song/1682626867。受风物之诗琴自然音阶和21键音域限制，沿用原谱的原琴近似编配",
-  "type": "keyboard",
-  "bpm": "352",
+  "type": "staff",
+  "bpm": 352,
   "time_signature": "4/4",
+  "ticks": 480,
   "composer": "丁谦 Qian Ding (HOYO-MiX)",
   "arranger": "指尖灬旋律丿（21键原琴编配）",
-  "notes": "    /    /    /T   /(AW)   /  Q /E   /    /M   /    /  G /Q W /(NW)   /  T /E   /    /B   /    /  E /R T /(VQ)   /(HQ)   /  G /  T /(CW)   /(GQ)   /    /A S /(XD)   /(NF)   /    /(FQ)   /(XBD)   /    /S   /    /(GJ)   /    /    /G   /(ZSGW)   /  Q /E   /    /(MSG)   /  E /(BSGR) E /W Q /(NADW)   /  T /E   /    /(BASQ)   /  E /(BSGR) E /R T /(VAQ)   /(HQ)   /    /  T /(CSW)   /(GQ)   /    /Q R /(XE)   /(NW) E /(BAW)   /S Q /(ZBFQ)   /    /D   /    /(AGQ)   /    /    /M   /(VA)   /    /H   /    /(BM)   /    /  H /G F /(CSG)   /    /S   /    /(CNA)   /    /    /A   /(VG)   /A F /Q   /N   /(VAS)   /    /  G /F Q /(XW)   /N   /A   /S E /(BSGJ)   /    /    /  G /(AW)   /G Q /E   /G   /M   /G   /  G /(GQ) W /(NW)   /G T /E   /G   /B   /G   /  E /(GR) T /(VW)   /(GQ)   /    /G Y /(CT)   /(GQ)   /J   /(GQ) R /(XR)   /E C /(VE) N /(SW) E /(BSFW)   /    /M   /    /    /Q   /(ZQ)   /    /S  D  /G  W  /Q     /T-----/",
-  "ticks": 480
+  "notes": [
+    "X:1",
+    "T:斯露莎的歌",
+    "M:4/4",
+    "L:1/4",
+    "Q:1/4=352",
+    "K:C",
+    "V:1",
+    "z12001/1000 g z3 [C d] z5 c z e z7 B, z9 G z c z d z [A, d] z5 g z e z7 G, z9 e z f z g z [F, c] z3 [A c] z5 G",
+    "z3 g z [E, d] z3 [G c] z7 C z D z [D, E] z3 [A, F] z7 [F c] z3 [D, G, E] z7 D z7 [G B] z11 G z3 [C, D G d] z5",
+    "c z e z7 [B, D G] z5 e z [G, D G f] z e z d z c z [A, C E d] z5 g z e z7 [G, C D c] z5 e z [G, D G f] z e z f",
+    "z g z [F, C c] z3 [A c] z9 g z [E, D d] z3 [G c] z7 c z f z [D, e] z3 [A, d] z e z [G, C d] z3 D z c z",
+    "[C, G, F c] z7 E z7 [C G c] z11 B, z3 [F, C] z7 A z7 [G, B,] z9 A z G z F z [E, D G] z7 D z7 [E, A, C] z11 C",
+    "z3 [F, G] z3 C z F z c z3 A, z3 [F, C D] z9 G z F z c z [D, d] z3 A, z3 C z3 D z e z [G, D G B] z13 G z [C d]",
+    "z3 G z c z e z3 G z3 B, z3 G z5 G z [G c] z d z [A, d] z3 G z g z e z3 G z3 G, z3 G z5 e z [G f] z g z [F, d]",
+    "z3 [G c] z7 G z a z [E, g] z3 [G c] z3 B z3 [G c] z f z [D, f] z3 e z E, z [F, e] z A, z [D d] z e z",
+    "[G, D F d] z7 B, z11 c z3 [C, c] z7 D z2 E z2 G z2 d z2 c z5 g6"
+  ]
 }

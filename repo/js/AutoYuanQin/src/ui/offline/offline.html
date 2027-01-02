@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="浅蓝">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>离线制谱工具 - AutoYuanQin</title>
+    <style>
+        /*__CSS__*/
+    </style>
+</head>
+
+<body class="offline">
+    <div class="shell">
+        <aside class="rail">
+            <h1>离线制谱</h1>
+            <nav class="tabs" id="toolTabs" aria-label="制谱工具">
+                <button class="tab active" data-tool="staff" type="button">五线谱</button>
+                <button class="tab" data-tool="jianpu" type="button">简谱</button>
+                <button class="tab" data-tool="midi" type="button">MIDI</button>
+                <button class="tab" data-tool="keyboard" type="button">键盘谱</button>
+            </nav>
+            <div class="theme-picker" role="radiogroup" aria-label="主题色">
+                <input type="radio" name="htmlTheme" value="浅蓝" aria-label="浅蓝">
+                <input type="radio" name="htmlTheme" value="粉红" aria-label="粉红">
+                <input type="radio" name="htmlTheme" value="深灰" aria-label="深灰">
+                <input type="radio" name="htmlTheme" value="绿色" aria-label="绿色">
+            </div>
+            <div class="hint" style="padding:0 8px">离线版只读取和导出 JSON；生成的曲谱请放到 assets/score_file。</div>
+        </aside>
+        <main class="main">
+            <div class="tool-frame tool-host" id="toolHost" role="region" aria-label="制谱工具"></div>
+        </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <!--TOOL_SCRIPTS-->
+    <!--TOOL_TEMPLATES-->
+    <script>/*__APP__*/</script>
+</body>
+
+</html>

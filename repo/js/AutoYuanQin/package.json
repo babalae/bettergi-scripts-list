@@ -1,0 +1,20 @@
+{
+  "name": "auto-yuan-qin",
+  "version": "3.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs && node tools/build-page.mjs host > assets/index.html && node tools/build-page.mjs offline > 离线制谱工具.html",
+    "pretest": "node tools/build.mjs",
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "check": "node --check main.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "abcjs": "^6.7.3"
+  }
+}
