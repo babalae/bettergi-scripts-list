@@ -815,8 +815,8 @@ function actionRefused(s, m, action) {
     actionRerollGoal,rerollCounter,enemyCount,gamblerRemaining,skillElement,dendroReaction,sproutAvailable,activeKeqingInfusion,damageAgainst };
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="raiden";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -2554,8 +2554,8 @@ function actionRefused(s, m, action) {
   };
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="iansan";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -4384,6 +4384,7 @@ const projectionBudget = (() => {
   };
 })();
   const {roster:team,cards,techniques}=root.TCGMoonCatalog;
+  const enhancedThreshold=4;
   const byId=Object.fromEntries(cards.map(c=>[c.id,c]));
   const initialNames=new Set(cards.filter(c=>c.copies>0).map(c=>c.name));
   const countdownFamily=["countdown3","countdown2","countdown1","show"];
@@ -4766,7 +4767,7 @@ function actionRefused(s, m, action) {
       sleepy:0,weaponDiscount:0,supports:[],canopyPoints:[],researchRemaining:0,played:[],
       seedboxRemaining:0,seedboxUsed:false,lensRemaining:0,lensUsed:false,seelieRemaining:0,
       lumenRemaining:0,lumenCards:0,lumenUsed:false,fanUsed:false,fanSwitch:false,foodDrawUsed:false,
-      lunarMinimum:fact(0,"confirmed-action"),kernelLedger:null,enhancedUsed:false,passiveUsed:false,overgrowUsed:false,
+      lunarMinimum:fact(0,"confirmed-action"),kernelLedger:null,enhancedUsed:false,overgrowUsed:false,
       sashimi:[false,false,false],holyBlade:[false,false,false],frost:null,ripple:null,paleHymn:null,domain:null,branch:null,
       adventureMap:null,
       enemyAliveCount:null,lastActive:null,handTop:null,countdownStock:null,axis:"reaction",kernelProduced:fact(0,"unknown")};
@@ -4784,7 +4785,7 @@ function actionRefused(s, m, action) {
     m.round++;m.food=[false,false,false];m.sashimi=[false,false,false];m.uncertainActions=[];m.refusedActions=[];m.probeKeys=[];
     m.skillCosts=null;m.weaponDiscount=0;m.seedboxUsed=false;m.lensUsed=false;
     m.lumenCards=0;m.lumenUsed=false;m.fanUsed=false;m.foodDrawUsed=false;
-    m.enhancedUsed=false;m.passiveUsed=false;m.overgrowUsed=false;m.kernelProduced=fact(0,"confirmed-round");
+    m.enhancedUsed=false;m.overgrowUsed=false;m.kernelProduced=fact(0,"confirmed-round");
     if(m.frost||m.ripple){
       if(m.paleHymn)m.paleHymn.value=null;
       if(m.domain)m.domain.value=null;
@@ -4808,9 +4809,9 @@ function actionRefused(s, m, action) {
       base=skill==="T"?techniques[m.techniques[who]?.id]?.damage||0:kernel?4:
         skill==="Q"?(name==="奈芙尔"?4+Math.min(2,seeds(s).length):name==="哥伦比娅"?3:0):1;
     const state=target?JSON.parse(JSON.stringify(target)):null,events=[],queue=[],
-      columbina=role("哥伦比娅"),normal=skill==="NA"||kernel;
+      normal=skill==="NA"||kernel;
     let direct=0,lunarReactions=0,paleUsed=0,domainUsed=0,
-      passive=m.passiveUsed,overgrow=m.overgrowUsed,enhancedReady=false,
+      overgrow=m.overgrowUsed,enhancedReady=false,
       hymn=known(m.paleHymn?.value)?m.paleHymn.value:0,
       domain=name==="哥伦比娅"&&skill==="Q"?3:known(m.domain?.value)?m.domain.value:0,
       unknownReaction=!!state&&state.auraKnown!==true&&element!=="Physical",replacementRequired=false,
@@ -4838,12 +4839,7 @@ function actionRefused(s, m, action) {
           if(r.consumed)state.aura=state.aura.filter(a=>a!==r.consumed);
           else if(state.auraKnown&&!["Physical","Anemo","Geo"].includes(hit.element))state.aura=[...new Set([...state.aura,hit.element])];
         }
-        if(r.lunar){
-          lunarReactions++;
-          if(passive===false&&alive(s.characters[columbina])){
-            passive=true;queue.push({base:1,element:r.name==="lunar-bloom"?"Dendro":"Electro",owner:columbina,normal:false,source:"passive"});
-          }
-        }
+        if(r.lunar)lunarReactions++;
         if(r.name&&m.supports.includes("overgrow")&&overgrow===false){
           overgrow=true;queue.push({base:1,element:"Hydro",owner:null,normal:false,source:"overgrow"});
         }
@@ -4852,7 +4848,7 @@ function actionRefused(s, m, action) {
     };
     drain();
     enhancedReady=name==="哥伦比娅"&&skill==="NA"&&m.enhancedUsed===false&&state?.hp>0&&
-      m.lunarMinimum.value+lunarReactions>=3&&s.hand.some(hasReduction);
+      m.lunarMinimum.value+lunarReactions>=enhancedThreshold&&s.hand.some(hasReduction);
     if(enhancedReady){queue.push({base:1,element:"Dendro",owner:who,normal:true,source:"enhanced"});drain();}
     // Ordinary NA is charged when the pre-action dice count is even. A kernel
     // invokes a hidden skill after card payment; do not assume that parity here.
@@ -4862,7 +4858,7 @@ function actionRefused(s, m, action) {
     const first=events[0],reacts=unknownReaction&&!lunarReactions?null:lunarReactions>0,
       guaranteedDirect=target?.defenseKnown===true&&!unknownReaction?direct:null;
     return {direct,guaranteedDirect,element,target,targetAfter:state,reacts,enhancedReady,events,lunarReactions,paleUsed,domainUsed,
-      passiveUsed:passive,overgrowUsed:overgrow,unknownReaction,handReactionUnknown,replacementRequired,
+      overgrowUsed:overgrow,unknownReaction,handReactionUnknown,replacementRequired,
       firstReaction:first?.reaction||null};
   }
   function cardTriggers(h,m) {
@@ -5065,9 +5061,8 @@ function actionRefused(s, m, action) {
   function commitCombatEffects(m,hit,b,s,who,skill) {
     const observed=damaged(b,s);
     if(observed)m.lunarMinimum.value+=hit.lunarReactions;
-    m.passiveUsed=hit.passiveUsed;m.overgrowUsed=hit.overgrowUsed;
+    m.overgrowUsed=hit.overgrowUsed;
     if(hit.unknownReaction){
-      if(m.passiveUsed===false)m.passiveUsed=null;
       if(m.supports.includes("overgrow")&&m.overgrowUsed===false)m.overgrowUsed=null;
       if(m.paleHymn)m.paleHymn.value=null;
       if(m.domain)m.domain.value=null;
@@ -5075,7 +5070,7 @@ function actionRefused(s, m, action) {
     for(const [key,used]of [["paleHymn",hit.paleUsed],["domain",hit.domainUsed]])
       if(known(m[key]?.value))m[key].value=Math.max(0,m[key].value-used);
     if(team[who].name==="哥伦比娅"&&skill==="NA"){
-      // A lower bound below three cannot prove the native passive was locked.
+      // The confirmed reaction count is only a lower bound.
       // An available reduced card may already have been returned by this NA.
       m.enhancedUsed=hit.enhancedReady?true:m.enhancedUsed===false&&b.hand.some(h=>
         h.attachments?.source!=="native"||hasReduction(h))?null:m.enhancedUsed;
@@ -5282,7 +5277,7 @@ function actionRefused(s, m, action) {
         randomDice>0?"random-refund":
         triggers&&(m.canopyPoints.length||m.researchRemaining!==0)&&(!triggers.known||triggers.total>0)?"random-refund":null};
   }
-  root.TCG={projectionBudget,team,cards,techniques,byId,initialNames,norm,identify,observedCard,handCardKnown,characterName,role,
+  root.TCG={projectionBudget,enhancedThreshold,team,cards,techniques,byId,initialNames,norm,identify,observedCard,handCardKnown,characterName,role,
     diceOrder,total,size,known,alive,enemyCount,bag,indexedHand,reconcileHand,actionRefused,blockAction,
     skillQuote,skillProbeAttempted,recordSkillCost,clearSkillCosts,refreshSkillCosts,drawConsumptionProven,
     drawPayment:(s,a,m)=>byId[a.id]?.type==="draw"&&(cardTriggers(s.hand[a.index],m).total===0||countdownFamily.includes(a.id))?cardInputCost(s,a,m):null,
@@ -5299,8 +5294,8 @@ function actionRefused(s, m, action) {
       "heal-dice":["请选择一个角色","对所选角色生效"],heal:["请选择一个角色","对所选角色生效"]}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="moonbloom";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -5373,7 +5368,7 @@ globalThis.TCG.deckLabel="赚骰爆发";
   function positionValue(s,m) {
     const energy=s.characters.reduce((n,c)=>n+(T.alive(c)?c.energy*5:0),0);
     return energy+(m.frost?m.frost.value.uses*(m.frost.value.damage||1)*10:0)+
-      (m.ripple?m.ripple.value*9:0)+Math.min(3,m.lunarMinimum.value)*4;
+      (m.ripple?m.ripple.value*9:0)+Math.min(T.enhancedThreshold,m.lunarMinimum.value)*4;
   }
   function extendRoute(node,p,a,s,m) {
     const hit=p.hit,damage=hit?Math.min(hit.direct,hit.target?.hp??hit.direct):0,
@@ -6105,7 +6100,7 @@ case "mozailu": {
 (function(root) {
   "use strict";
   const team=[
-    {name:"莫娜",element:"Hydro",maxHp:10,maxEnergy:3,weapon:"catalyst",skills:{NA:"因果点破",E:"水中幻愿",Q:"星命定轨"}},
+    {name:"莫娜",element:"Hydro",maxHp:11,maxEnergy:3,weapon:"catalyst",skills:{NA:"因果点破",E:"水中幻愿",Q:"星命定轨"}},
     {name:"早柚",element:"Anemo",maxHp:10,maxEnergy:2,weapon:"claymore",skills:{NA:"忍刀·终末番",E:"呜呼流·风隐急进",Q:"呜呼流·影貉缭乱"}},
     {name:"迪卢克",element:"Pyro",maxHp:10,maxEnergy:3,weapon:"claymore",skills:{NA:"淬炼之剑",E:"逆焰之刃",Q:"黎明"}}
   ];
@@ -6699,8 +6694,8 @@ function actionRefused(s, m, action) {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(a.id,a.target,m,s):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="mozailu";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -6766,14 +6761,14 @@ globalThis.TCG.deckLabel="扩散清场";
     return order.find(i=>T.alive(s.characters[i])&&!s.characters[i].frozen)??s.active;
   }
   function wolfInvestment(s,m,who) {
-    return (who===carry(s,m)?2.5:1.1)*s.characters[who].hp/10;
+    return (who===carry(s,m)?2.5:1.1)*s.characters[who].hp/T.team[who].maxHp;
   }
   function artifactValue(s,m,who) {
     const id=m.artifactKinds[who];
     if(id==="gilded")return 1;
     if(id==="troupe")return (who!==s.active&&m.round<=2&&(who!==0||m.used[0]===0)?1.2:.1)+(m.troupe[who]||0)*.3;
     if(id==="gambler")return (who===carry(s,m)&&living(s).some(e=>e.hp<=6)?1.2:.05)*
-      Math.min(T.gamblerRemaining(m,who),Math.max(0,living(s).length-1))/3*s.characters[who].hp/10;
+      Math.min(T.gamblerRemaining(m,who),Math.max(0,living(s).length-1))/3*s.characters[who].hp/T.team[who].maxHp;
     return 0;
   }
   function sayuSummonValue(s,m,hit) {
@@ -6794,8 +6789,8 @@ globalThis.TCG.deckLabel="扩散清场";
       after.enemies.forEach(x=>{x.active=x===e;});
       return damageEstimate(after,clean,1,"Q").total;
     })):0;
-    const healing=s.characters.filter(T.alive).reduce((v,c)=>v+
-      Math.min(extra*2,Math.max(0,10-c.hp-m.sayuSummon*2))*.2,0);
+    const healing=s.characters.reduce((v,c,i)=>T.alive(c)?v+
+      Math.min(extra*2,Math.max(0,T.team[i].maxHp-c.hp-m.sayuSummon*2))*.2:v,0);
     return Math.min(damage*extra,candidates.reduce((n,e)=>n+e.hp,0))*.55+healing;
   }
   function projectedPayment(s,cost) {
@@ -7773,8 +7768,8 @@ function actionRefused(s, m, action) {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(a.id,a.target,m):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="ailin";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -9058,8 +9053,8 @@ const projectionBudget = (() => {
     refusalCost:(s,m,a)=>a.type==="skill"?skillCost(a.who,a.skill,m,s):a.type==="card"?cardCost(s,a,m):a.type==="switch"?switchCost(m):{}};
 })(globalThis);
 
-globalThis.TCG.version="2.1.4";
-globalThis.TCG.sharedVersion="2.1.4";
+globalThis.TCG.version="2.1.6";
+globalThis.TCG.sharedVersion="2.1.6";
 globalThis.TCG.deckId="consecrated";
 globalThis.TCG.defaultStrategy="default";
 (function (T) {
@@ -10632,7 +10627,6 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
           wanted: goal?.element || TCG.team[before.active].element,
           transitioned: false,
           previousDice: null,
-          blankReady: false,
           blankSent: false,
         };
       const session = this.tossSession,
@@ -10649,21 +10643,17 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
             if (phase.phase !== "roll") return { phase };
             const text = this.ocr(f, this.roi("bottom", counterROI)),
               remaining = TCG.rerollCounter(text);
-            const blank = remaining === null && TCG.norm(text) === "";
+            const uncounted = remaining === null;
             return {
               phase,
               text,
               remaining,
-              blank,
-              blankHeader: blank
-                ? TCG.norm(this.ocr(f, this.roi("header", [844, 167, 232, 65]))) === "重投骰子" &&
-                  TCG.norm(this.ocr(f, this.roi("header", [700, 230, 520, 50]))) === "请选择要重投的骰子"
-                : false,
+              uncounted,
               buttons: this.matches(f, "core/确定", this.roi("bottom", [500, 900, 920, 150])),
               dice:
                 !session.selection &&
                 (remaining === session.expected ||
-                  (blank && session.sent === 1) ||
+                  (uncounted && session.sent < 2) ||
                   (session.blankSent && session.sent === 2 && remaining === 1))
                   ? this.diceIn(f, true, count, true)
                   : null,
@@ -10719,10 +10709,8 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
         }
         const diceKey = page.dice ? JSON.stringify(page.dice.items) : null;
         const blankOK =
-          page.blank &&
-          page.blankHeader &&
-          session.sent === 1 &&
-          (session.blankReady ||
+          page.uncounted && session.sent < 2 &&
+          (session.sent === 0 || session.selection ||
             session.transitioned ||
             (diceKey !== null && diceKey !== session.previousDice));
         // A counterless page may be either the second selection or an interim
@@ -10749,9 +10737,7 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
           );
           // Persist selection BEFORE any input. A delayed OCR/control cannot
           // cause a second click to toggle the same die back off.
-          session.blankReady = blankOK;
           session.selection = {
-            remaining: page.remaining,
             selected: bad.length,
             diceKey,
             blank: blankOK,
@@ -10765,8 +10751,6 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
           await sleep(250);
           continue;
         }
-        // Fresh same-frame phase, exact counter and unique control after dice
-        // selection. Empty OCR retries read-only; no selection replay.
         const b = page.buttons[0];
         this.clickAt(b.x + b.w / 2, b.y + b.h / 2);
         // 1440 can restore the raised fan on leaving reroll. Let the existing
@@ -10774,12 +10758,11 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
         const actual = this.captureGeometry?.actualSize;
         if (actual?.width === 2560 && [1440,1600].includes(actual.height)) this.handNeedsReset = true;
         session.sent++;
-        session.expected = page.remaining === null ? 0 : page.remaining - 1;
+        session.expected = 2 - session.sent;
         const selected = session.selection.selected;
         session.previousDice = session.selection.diceKey;
-        session.blankSent ||= session.selection.blank;
+        session.blankSent = session.sent === 2 && session.selection.blank;
         session.selection = null;
-        session.blankReady = false;
         session.transitioned = false;
         this.trace("action-reroll-confirmed", {
           remaining: page.remaining,
@@ -12945,13 +12928,16 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
           action.target === before.active || before.characters[action.target].dead !== false)
         throw new Error("切换目标非法");
     }
-    async inputEnd() {
+    async inputEnd(recovery = false) {
       let button;
       const phase = this.phase((f, p) => {
-        if (p.phase === "board" && p.turn === "user")
-          button = this.matches(f, "core/回合结束", this.roi("viewport", [0, 0, 384, 1080]))[0];
+        if (p.phase === "board" && p.turn === "user") {
+          const buttons = this.matches(f, "core/回合结束", this.roi("viewport", [0, 0, 384, 1080]));
+          if (buttons.length === 1) button = buttons[0];
+        }
       });
       if (!button) {
+        if (recovery) return;
         this.autoRisk = true;
         const error = new Error("结束回合入口已变化，重新观察当前页面");
         error.code = phase.phase === "board" && phase.turn === "user"
@@ -12971,8 +12957,6 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
         this.trace("button-clicked", { asset: "回合结束", point });
         await sleep(200);
       }
-      // A submitted click now belongs to confirmPending, including a delayed
-      // handoff or defeat pick. Do not resubmit because the old icon remains.
     }
     async prepareHandInput(expected, priceIndex = null, requireReusableCount = false, deferToTitle = false) {
       // execute already normalized and verified the board; do not blank-click
@@ -13119,6 +13103,8 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
         sampledAt = Date.now();
         const p = this.phase();
         lastPhase = p;
+        if (action.type === "end" && (p.phase !== "board" || p.turn !== "user"))
+          session.endBoardLeft = true;
         if (p.result) return { ...p, confirmed: true };
         if (p.choiceKind === "support-discard") {
           const error = new Error("支援区已满，卡牌尚未完成出牌；停止本局，不自动弃置已有支援或重复出牌");
@@ -13148,10 +13134,22 @@ function panelRegion(layoutKey, panel, rect, observed = false) {
         }
         if (p.turn === "enemy") session.transition = true;
         if (action.type === "end" && TCG.verify(action, before, p)) return { ...p, confirmed: true };
-        // End-turn confirmation is a phase transition, not a hand effect.
-        // While its animation still reports our board, keep the same submitted
-        // session; no full observation, hand invalidation or second click.
-        if (action.type === "end" && p.phase === "board" && p.turn === "user") { await waitForSample(450); continue; }
+        if (action.type === "end" && p.phase === "board" && p.turn === "user") {
+          // The popup expires after 5 s. Reopen once only on an uninterrupted user turn.
+          if (!session.endBoardLeft && sampledAt - session.submittedAt >= 5000) {
+            if (!session.endRetryAt) {
+              this.trace("end-turn-recovery", { elapsedMs: sampledAt - session.submittedAt });
+              await this.inputEnd(true);
+              session.endRetryAt = Date.now();
+            } else if (sampledAt - session.endRetryAt >= 5000 && !session.endNotified) {
+              session.endNotified = true;
+              this.trace("end-turn-manual", { phase: p.phase, turn: p.turn });
+              log.warn("仍是我方行动，请手动点击结束回合，脚本会继续观察。");
+            }
+          }
+          await waitForSample(450);
+          continue;
+        }
         if (p.phase === "pick") {
           if (session.plan?.mode === "unchanged") this.acceptHand(session.plan.hand, "forced-pick-unchanged-action");
           else this.invalidateHand("forced-character-pick-hand-changing-action");
